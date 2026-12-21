@@ -1,0 +1,40 @@
+name: 缺陷报告
+description: 记录可复现的错误行为、回归或文档与实现不一致
+title: "[缺陷] "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: observed
+    attributes:
+      label: 实际现象
+      description: 发生了什么？如有错误文本，请贴出关键内容。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+      description: 应该发生什么？以哪条规则或文档为依据？
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 给出最短步骤、初始状态及必要的前置条件。
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 环境与证据
+      description: 版本/提交、运行方式、相关测试、日志或截图路径；脱敏后再贴入。
+  - type: textarea
+    id: boundary
+    attributes:
+      label: 影响范围与回退方式
+      description: 涉及模拟、界面、存档还是美术？存档问题不要附真实用户存档。

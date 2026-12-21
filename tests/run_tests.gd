@@ -1,0 +1,44 @@
+extends SceneTree
+## 无界面回归入口（隔离存档；不会写入 _local_saves）：
+##   godot --headless --path . --script res://tests/run_tests.gd
+
+const TestSim := preload("res://tests/test_sim.gd")
+const TestI18n := preload("res://tests/test_i18n.gd")
+const TestArt := preload("res://tests/test_art.gd")
+const TestSave := preload("res://tests/test_save.gd")
+const TestUI := preload("res://tests/test_ui.gd")
+const TestWendao := preload("res://tests/test_wendao.gd")
+const TestWendaoUI := preload("res://tests/test_wendao_ui.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("=== 开脉仙门自动化测试 ===")
+	var suites: Array = []
+	suites.append(TestSim.new())
+	suites.append(TestI18n.new())
+	suites.append(TestArt.new())
+	suites.append(TestSave.new())
+	suites.append(TestUI.new())
+	suites.append(TestWendao.new())
+	suites.append(TestWendaoUI.new())
+	var failed: int = 0
+	var total_passed: int = 0
+	var selected: PackedStringArray = OS.get_environment("KAISHAN_TEST_SUITES").split(",", false)
+	for suite in suites:
+		var suite_name: String = str(suite.get_script().resource_path).get_file().get_basename().trim_prefix("test_")
+		if not selected.is_empty() and not selected.has(suite_name):
+			continue
+		var suite_failed: int = await suite.run_all(self)
+		failed += suite_failed
+		total_passed += suite.passed
+		print("SUITE %s: %d passed, %d failed" % [str(suite.get_script().resource_path).get_file(), suite.passed, suite_failed])
+	if failed > 0:
+		print("TESTS FAILED: %d failed, %d passed" % [failed, total_passed])
+		quit(1)
+	else:
+		print("ALL TESTS PASSED: %d checks" % total_passed)
+		quit(0)

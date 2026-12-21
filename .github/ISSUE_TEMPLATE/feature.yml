@@ -1,0 +1,47 @@
+name: 功能或改进
+description: 提出已明确范围的新功能、内容切片或体验调整
+title: "[功能] "
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标与玩家价值
+      description: 要解决什么问题，玩家会得到什么可观察的变化？
+      placeholder: 当前……；希望……
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与明确不做
+      description: 本次要交付什么，哪些相邻功能不在本次范围？
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 主要范围
+      options:
+        - 模拟与规则
+        - 界面与交互
+        - 美术与表现
+        - 存档与兼容
+        - 文案与本地化
+        - 工程与文档
+        - 跨模块
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 写出可检查的行为、边界和需要的验证。
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 设计依据、风险与回滚
+      description: 关联 GDD/设计分册；说明数值、兼容、存档或旧发布包影响。

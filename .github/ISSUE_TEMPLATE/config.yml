@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 当前设计与已知边界
+    url: https://github.com/QingYunYo/kaishan-xianmen/blob/main/docs/GDD.md
+    about: 提问或立项前先核对现行 GDD；未锁定建议记录在 docs/design-backlog.md。

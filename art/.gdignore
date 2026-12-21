@@ -1,0 +1,4 @@
+# Stage 1 美术包流水线自管目录：阻止 Godot 编辑器自动扫描/导入 art/ 下的 PNG，
+# 避免在包目录里生成 .import 附属文件而破坏 pack.json 的逐文件校验和。
+# Stage 2 接入时由游戏运行时直接读取 PNG 字节（Image.load_from_file + ImageTexture），
+# 不走 Godot 资源导入管线；导出打包时需显式包含所需美术包或外置加载。

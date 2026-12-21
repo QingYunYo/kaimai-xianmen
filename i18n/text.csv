@@ -1,0 +1,488 @@
+keys,zh_CN
+game.title,开脉仙门 · 墨青灵脉
+item.qi.name,灵气
+item.qi.short,气
+item.lingye.name,灵液
+item.lingye.short,液
+item.qingya_cao.name,青芽草
+item.qingya_cao.short,芽
+item.chiyang_hua.name,赤阳花
+item.chiyang_hua.short,花
+item.juqi_dan.name,聚气丹
+item.juqi_dan.short,丹
+item.lingshi.name,灵石
+item.lingshi.short,石
+item.zhuji_dan.name,筑基丹
+item.zhuji_dan.short,筑
+item.peiyuan_dan.name,培元丹
+item.peiyuan_dan.short,培
+item.xuanyin_shen.name,玄阴参
+item.xuanyin_shen.short,参
+item.zixia_zhi.name,紫霞芝
+item.zixia_zhi.short,芝
+item.ningjin_dan.name,凝金丹
+item.ningjin_dan.short,凝
+tool.belt,灵渠
+recipe.lingye.name,灵液
+recipe.juqi_dan.name,聚气丹
+recipe.zhuji_dan.name,筑基丹
+recipe.peiyuan_dan.name,培元丹
+recipe.ningjin_dan.name,凝金丹
+recipe.lingshi.name,灵石
+building.lingyan_a.name,灵眼·甲
+building.lingyan_a.short,灵眼甲
+building.lingyan_a.desc,固定地标，每 2 秒从大地汲取 1 份灵气。
+building.julingzhen.name,聚灵阵
+building.julingzhen.short,聚灵阵
+building.julingzhen.desc,引气化液：灵气×2 → 灵液×1（4 秒）。
+building.danlu.name,丹炉
+building.danlu.short,丹炉
+building.danlu.desc,炼制灵液、灵草与丹丸。默认制作聚气丹；首位弟子筑基后可选筑基丹、培元丹与凝金丹。
+building.xiulian.name,修炼室
+building.xiulian.short,修炼室
+building.xiulian.desc,安排弟子入室修炼。炼气每 10 秒服 1 颗聚气丹，修为 +10，满 100 后筑基；筑基每 8 秒服 1 颗培元丹，修为 +25，满 300 后服凝金丹结丹。
+building.lingyan_b.name,灵眼·乙
+building.lingyan_b.short,灵眼乙
+building.lingyan_b.desc,沉睡的第二灵眼。首位弟子筑基后苏醒，每 2 秒汲取 1 份灵气。
+building.julingshi.name,聚灵石阵
+building.julingshi.short,聚灵石
+building.julingshi.desc,将灵液凝为灵石：灵液×2 → 灵石×1（8 秒）。首位弟子筑基后解锁。
+building.quanyan.name,地脉·灵泉
+building.quanyan.short,灵泉
+building.quanyan.desc,向沉睡的地脉投入灵石；集齐 20 份后永久唤醒，全图灵眼产出 +25%。
+building.qingya_field.name,青芽草野生灵田
+building.qingya_field.short,青芽田
+building.qingya_field.desc,固定野生灵田，每 6 秒生长青芽草×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.chiyang_field.name,赤阳花野生灵田
+building.chiyang_field.short,赤阳田
+building.chiyang_field.desc,固定野生灵田，每 8 秒开花产出赤阳花×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.xuanyin_field.name,玄阴参引种药圃
+building.xuanyin_field.short,玄阴圃
+building.xuanyin_field.desc,首位弟子筑基后开放的固定引种药圃，每 12 秒产出玄阴参×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.zixia_field.name,紫霞芝引种药圃
+building.zixia_field.short,紫霞圃
+building.zixia_field.desc,首位弟子筑基后开放的固定引种药圃，每 12 秒产出紫霞芝×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+disciple.qinglan.name,青岚
+disciple.qinglan.spirit_root,木灵根
+disciple.yanzhou.name,砚舟
+disciple.yanzhou.spirit_root,火灵根
+realm.lianqi,炼气
+realm.zhuji,筑基
+realm.jindan,金丹
+hud.keys_help.line1,数字键建造：1 灵渠、2 聚灵阵、3 丹炉、4 修炼室、5 聚灵石阵、6 问道台、0 取消
+hud.keys_help.line2,右键取消，滚轮缩放，WASD 或方向键平移，中键拖动。F 全图，H 归位 1×，P 暂停
+hud.keys_help.line3,野生灵田不可拆除；带锁地标尚未解锁，点击可看条件；暗格已封印不可建造；空格跳过破境演出
+hud.speed.pause,暂停
+hud.speed.resume,继续
+hud.speed.1,1×
+hud.speed.2,2×
+hud.speed.3,3×
+hud.toolbar.button,%d %s
+hud.assign_button,安排 %s 入驻
+hud.leave_button,让弟子离开
+hud.disciple_line,%s（%s）
+hud.status.breaking,破境中…
+hud.status.realm_done,%s境（道途待后续开放）
+hud.status.cultivation_realm,%s：修为 %d/%d
+hud.status.in_room,在修炼室
+hud.status.needs_pill,候丹中
+hud.banner.charge,%s 正在冲击%s，聚气中…（点击或按空格跳过）
+hud.banner.burst,%s 冲击%s！灵光绽放…（点击或按空格跳过）
+hud.desc.source_progress,进度 %d%%，输出缓冲 %s×%d
+hud.desc.wild_progress,生长 %d%%，待收 %s×%d
+hud.desc.lingyan_b_sleeping,沉睡（首位弟子筑基后苏醒）
+hud.desc.input_part,%s %d/%d（进料 / 单炉所需）
+hud.desc.output_part,%s %d/%d（单炉产出），累计 %d
+hud.desc.wild_buffer,待收缓冲：%s %d/%d（满则暂停生长）
+hud.desc.wild_total,累计产出：%s ×%d
+hud.desc.state_crafting,状态：炼制或生长中 %d%%
+hud.desc.state_idle,状态：未开工（等待原料或输出缓冲空位）
+hud.desc.state_vacant,状态：空置
+hud.desc.product,预计产物：%s
+hud.desc.daily_buffer,%s缓冲：%d/%d
+hud.desc.peiyuan_buffer,%s缓冲：%d/%d
+hud.desc.ningjin_buffer,%s备药：%d/%d
+hud.desc.occupant_empty,入驻：空（点下方按钮安排弟子）
+hud.desc.occupant_line,入驻：%s（%s，%s）
+hud.desc.cultivation_full_pill,修为圆满，候%s破境
+hud.desc.cultivation_value,%s修为 %d/%d
+hud.desc.realm_rule,每 %d 秒服 1 颗%s，修为 +%d；修满 %d 后破境需%s×1。
+hud.desc.daily_intake,日常丹药缓冲：%d/%d；室内待服：%d 颗
+hud.desc.breakthrough_buffer,破境丹备药：%s %d/%d
+view.buffer_short,%s%d
+view.cultivation_ratio,%d/%d
+view.status.empty,空
+view.status.breaking,破境中
+view.status.jindan,金丹
+view.status.waiting_pill,候丹
+view.locked_tag,未解锁
+toast.breakthrough_settled,%s 破境成功，晋入%s境！
+toast.jindan_reached,%s 已结成金丹并出关；现有宗门传承与后续境界暂告一段落。
+toast.honor,宗门雅号：双璧
+toast.first_unlock,首批传承已解封：筑基丹丹方、聚灵石阵、灵眼·乙，以及凡阶营造匣×6。
+toast.second_unlock,宗门雅号：双璧。第二位弟子筑基礼成，问道台已解锁，按 6 择地落台。
+toast.vein_awake,地脉·灵泉已苏醒！洞天复苏 1/4，全图灵眼产出 +25%。
+toast.landmark_locked.lingyan_b,灵眼·乙仍被封印：首位弟子筑基成功后自动苏醒。
+toast.landmark_locked.quanyan,地脉·灵泉仍被封印：首位弟子筑基后解锁，再向它投入 20 份灵石唤醒。
+hint.done,已有金丹弟子坐镇，问道台也为宗门续得新缘。你可继续自由扩建产线、招纳门徒，更多道途静待来日。
+hint.breakthrough_active,%s 正在冲击%s。观察聚气与绽放，可按空格或点击横幅跳过演出。
+hint.waiting_pill,%s 修为已圆满，正候%s破境。请把对应破境丹沿灵渠送入修炼室。
+hint.waiting_first_pill,%s 修为已圆满。首位弟子由掌门赐下筑基丹，稍候即可破境。
+hint.peiyuan_dan,首位弟子筑基后，选中丹炉改选培元丹：青芽草×1 + 赤阳花×1 + 灵液×2，一炉 8 秒。
+hint.peiyuan_cultivation,把培元丹送入修炼室；筑基弟子每 8 秒服 1 颗，每颗 +25 修为，服满 12 颗至 300。
+hint.ningjin_dan,选中丹炉改选凝金丹：赤阳花×2 + 玄阴参×1 + 紫霞芝×1 + 灵液×4，一炉 16 秒。丹成后送往修炼室，助首位弟子结丹。
+hint.jindan,把凝金丹沿灵渠送入修炼室。筑基修为圆满 300 后，弟子服丹破境，结成金丹。
+hint.locked_building,聚灵石阵需要宗门首位弟子筑基后才可建造。
+hint.lingqi,先引灵入渠：按 1 从灵眼·甲旁铺出灵渠，让第一份灵气沿渠流动。
+hint.lingye,按 2 建聚灵阵，用灵渠把灵气送进去；两份灵气凝成一份灵液。
+hint.lingcao,野生灵田会自行生长。让灵渠贴着青芽草田或赤阳花田，才能接住灵草。
+hint.juqi_dan,按 3 建丹炉，用灵渠分别送入灵液与青芽草，炉火会制成聚气丹。
+hint.room_empty,按 4 建修炼室并把聚气丹接入，再选中修炼室安排弟子入室。
+hint.cultivating,%s 正在修炼：修为 %d/%d，聚气丹缓冲 %d/%d。
+hint.peiyuan_progress,%s 正以培元丹温养根基：修为 %d/%d，缓冲 %d/%d。
+hint.room_waiting_cultivation,让弟子在修炼室安心修炼；保持聚气丹供应，修为每满 10 点便会增长。
+hint.quanyan_build,首位筑基开启新篇章：按 5 建聚灵石阵，将灵液凝成灵石，沿灵渠送往地脉·灵泉。
+hint.quanyan_feed,灵石已被灵泉吸收 %d/%d 份；集齐 20 份，地脉便会苏醒。
+hint.zhuji_dan,选中丹炉改选筑基丹：灵液×3 + 青芽草×2 + 赤阳花×1，一炉 12 秒。新丹方供后续弟子使用。
+hint.second,安排砚舟入室修炼；制成筑基丹并沿灵渠送入修炼室备好 1 颗，修为圆满即可破境。
+hint.sect,仙门初立即将成就：让灵泉苏醒，并助第二位弟子筑基。两条路可并行。
+hint.production_ok,灵液已流入丹炉。保持灵液与灵草两路供应，聚气丹会沿灵渠送往修炼室。
+hud.desc.recipe,切换丹方仅影响之后的新一炉
+hud.desc.recipe_now,当前丹方：%s
+hud.recipe.juqi_dan,聚气丹：1 灵液、1 青芽草
+hud.recipe.zhuji_dan,筑基丹：3 灵液、2 青芽草、1 赤阳花
+hud.recipe.peiyuan_dan,培元丹：1 青芽草、1 赤阳花、2 灵液
+hud.recipe.ningjin_dan,凝金丹：1 玄阴参、1 紫霞芝、2 赤阳花、4 灵液
+hud.desc.vein,地脉进度：%d/%d 灵石
+hud.desc.vein_sleeping,状态：沉睡（将灵石送入相邻灵渠）
+hud.desc.vein_awake,状态：已苏醒（全图灵眼产出 +25%）
+hud.guide.toggle.expand,展开手札
+hud.guide.toggle.collapse,合上手札
+hud.guide.toggle.tip,只显示下一步提示，留出地图空间
+hud.recipe.hint,丹炉默认制作聚气丹；首位弟子筑基后解锁筑基丹、培元丹与凝金丹丹方
+hud.recipe.current_mark,（当前）
+hud.recipe.crafting_mark,（炼制中）
+hud.recipe.locked_mark,（锁定）
+hud.recipe.locked_note,此丹方尚未解锁。
+hud.assign.reason.room_occupied,（此室有人）
+hud.assign.reason.elsewhere,（已在别处修炼）
+hud.actions_note.room_occupied,此修炼室已有弟子入驻。要先让当前弟子离开，才能安排另一名弟子。
+hud.actions_note.elsewhere,灰色按钮的弟子已在另一间修炼室修炼并享用丹药。请先到该修炼室让他离开，再安排到这里。
+hud.caskets,凡阶营造匣 ×%d
+hud.caskets_hint,每建一座建筑耗 1 枚；整座拆除返还 1 枚。灵渠不耗不返。
+hud.codex.open,宗门志
+hud.codex.title,宗门志
+hud.codex.subtitle,宗门纪事、弟子名录、灵物图鉴
+hud.codex.tab.disciples,弟子
+hud.codex.tab.items,灵物
+hud.codex.tab.vein,地脉
+hud.codex.close,合上
+hud.codex.seal,双璧
+hud.codex.honor.title,宗门雅号：双璧
+hud.codex.honor.lore,一门双璧，道脉相承。此誉归于宗门，不增一产，不假外物。
+hud.codex.honor.none,宗门题头虚位以待。第二位弟子筑基时，将为宗门添上「双璧」之印。
+hud.codex.items.head,灵物图鉴：已识 %d / %d
+hud.codex.items.unknown,未得（尚未在宗门现世）
+hud.codex.items.known,%s，累计产出 %d
+hud.codex.items.source,产地：%s
+hud.codex.items.recipe,丹方：%s，%s
+hud.codex.items.raw,制法：无需炉炼，由产地直接所得
+hud.codex.items.use,用途：%s
+hud.codex.items.use.qi,供聚灵阵化为灵液；每份灵液需灵气×2
+hud.codex.items.use.lingye,炼制灵液之外各类丹丸与灵石的通用原料
+hud.codex.items.use.qingya_cao,与灵液合制聚气丹；亦入筑基丹、培元丹方
+hud.codex.items.use.chiyang_hua,筑基丹与培元丹的辅材；凝金丹亦需此花
+hud.codex.items.use.juqi_dan,弟子入修炼室后每 10 秒服 1 颗，修为 +10
+hud.codex.items.use.lingshi,经灵渠送入灵泉；累计 20 份永久唤醒地脉
+hud.codex.items.use.zhuji_dan,首位弟子用掌门遗丹破境；此后炼气弟子修为圆满时，消耗修炼室备好的筑基丹×1
+hud.codex.items.use.peiyuan_dan,筑基弟子每 8 秒服 1 颗，修为 +25；修满 300 后候凝金丹破境
+hud.codex.items.use.xuanyin_shen,凝金丹辅材；与紫霞芝、赤阳花、灵液同炉炼制
+hud.codex.items.use.zixia_zhi,凝金丹辅材；与玄阴参、赤阳花、灵液同炉炼制
+hud.codex.items.use.ningjin_dan,筑基修为圆满时送入修炼室，供弟子破境结成金丹
+hud.codex.vein.head,地脉纪要
+hud.codex.vein.well,地脉·灵泉：%s（灵石 %d / %d）
+hud.codex.vein.awake,已苏醒
+hud.codex.vein.sleeping,沉睡
+hud.codex.vein.bonus,灵泉苏醒后，全图灵眼产出永久 +25%（每 2 秒的汲取周期缩短为 1.6 秒），不影响其他建筑与灵渠。
+hud.codex.vein.landmarks,环谷三景：灵眼·甲、灵眼·乙、地脉·灵泉。另有四块野生药圃：青芽草田、赤阳花田，以及首位弟子筑基后显现的玄阴参圃与紫霞芝圃。
+hud.codex.vein.roots,地脉有灵，草木自生。首位弟子结成金丹后，现有道途暂告圆满；后续界域将续录于此。
+hud.codex.disciple.head,%s｜%s｜%s
+hud.codex.disciple.progress,修为 %d / %d；%s缓冲 %d / %d；%s备药 %d / %d
+hud.codex.disciple.realm_done,%s（道途待后续开放）
+hud.codex.disciple.idle,尚未入室
+hud.codex.disciple.room,入室修炼于%s
+hud.codex.disciple.none,尚无弟子入门。
+hud.demolish.banner,拆除模式：单击拆一座，长按拖动框选；退格或右键退出
+toast.demolish_on,拆除模式已开启：单击拆一座，长按拖动框选；退格或右键退出
+toast.demolish_off,已退出拆除模式
+toast.art_reloaded,美术包已重载
+toast.art_reload_failed,美术重载失败，保留原画面
+toast.auto_saved,自动存档已保存
+toast.save_failed,存档失败，请检查磁盘空间或写入权限
+toast.save_failed_detail,存档失败（错误码 %d）：请检查存储空间或写入权限
+honor.shuangbi.title,双璧
+honor.shuangbi.line,宗门雅号：双璧
+honor.shuangbi.lore,一门双璧，道脉相承。此誉归于宗门，不增一产，不假外物。
+card.first.title,%s突破筑基
+card.first.line.recipe,丹方传承：筑基丹，灵液×3 + 青芽草×2 + 赤阳花×1
+card.first.line.building,建筑解锁：聚灵石阵，灵液×2 → 灵石×1
+card.first.line.landmark,地标苏醒：灵眼·乙重现青玉灵光
+card.first.line.casket,首位筑基礼匣：凡阶营造匣 ×6
+card.second.title,双璧同辉，问道台开启
+card.second.line.honor,宗门雅号：双璧。一门双璧，道脉相承。
+card.second.line.wendao,建筑解锁：问道台。落成即测灵一位候补，此后每 30 秒更新；新徒自炼气起步，须待炼气名额有空缺方可招收入门。
+card.second.line.guide,问道台耗凡阶营造匣×1。落成后可择一候补结缘，也可寄存灵石引荐下一轮的灵根；整座拆除返还营造匣×1。
+card.second.lore,双璧之誉归于宗门；问道台则在此后承接新的缘分。
+card.dismiss,收入宗门志
+card.auto_hint,三息后自动收入宗门志
+guide.tips.title,掌门手札：下一步
+guide.title_line,目标：%s
+guide.progress,%d / %d
+guide.all_done,金丹坐镇，问道新缘
+guide.lingqi.title,引灵入渠
+guide.lingqi.desc,从灵眼·甲旁铺出灵渠，让第一份灵气沿渠流动。
+guide.lingye.title,凝出第一滴灵液
+guide.lingye.desc,建一座聚灵阵，用灵渠送入灵气×2；4 秒后凝成灵液×1。
+guide.lingcao.title,收获第一株灵草
+guide.lingcao.desc,野生灵田无需播种：让灵渠邻接青芽草田或赤阳花田，接住第一份灵草。
+guide.juqi_dan.title,制出第一炉聚气丹
+guide.juqi_dan.desc,建一座丹炉，用灵渠接通灵液与青芽草两路；6 秒后凝成聚气丹×1。
+guide.room.title,弟子入驻修炼室
+guide.room.desc,建一座修炼室并接入聚气丹，选中它安排青岚入室。
+guide.cultivation.title,助青岚修为圆满
+guide.cultivation.desc,每 10 秒服 1 颗聚气丹，每颗 +10 修为；圆满 100 即候丹破境。
+guide.quanyan.title,点亮地脉·灵泉
+guide.quanyan.desc,首位弟子筑基后按 5 建聚灵石阵，将灵液凝成灵石，沿灵渠送 20 份到灵泉旁。
+guide.zhuji_dan.title,制出第一枚筑基丹
+guide.zhuji_dan.desc,在丹炉改选筑基丹：灵液×3 + 青芽草×2 + 赤阳花×1，一炉 12 秒。
+guide.second.title,助第二位弟子筑基
+guide.second.desc,安排砚舟入室修炼；把筑基丹沿灵渠送入修炼室备好 1 颗，待其修为圆满。
+guide.sect.title,仙门初立
+guide.sect.desc,让地脉·灵泉苏醒，并助第二位弟子筑基；两项皆成，仙门初立。
+guide.peiyuan_dan.title,炼成第一枚培元丹
+guide.peiyuan_dan.desc,首位弟子筑基后，在丹炉改选培元丹：青芽草×1 + 赤阳花×1 + 灵液×2，一炉 8 秒。
+guide.peiyuan_cultivation.title,助筑基弟子修至圆满
+guide.peiyuan_cultivation.desc,将培元丹送入修炼室；筑基弟子每 8 秒服 1 颗，每颗 +25 修为，服满 12 颗达 300。
+guide.ningjin_dan.title,炼成第一枚凝金丹
+guide.ningjin_dan.desc,在丹炉改选凝金丹：赤阳花×2 + 玄阴参×1 + 紫霞芝×1 + 灵液×4，一炉 16 秒。
+guide.jindan.title,助首位弟子结成金丹
+guide.jindan.desc,筑基修为圆满 300 后，将凝金丹送入修炼室；服丹后经破境演出结成金丹。
+menu.tagline,以灵渠牵动山谷，从一滴灵液到仙门初立
+menu.note,方寸山谷，慢火经营，自动存档守护进度
+menu.continue,继续游戏
+menu.start,开始新游戏
+menu.load,读取存档
+menu.settings,基础设置
+menu.quit,退出游戏
+pause.title,暂停
+pause.note,山谷此刻静了下来。你的产线会停在这里，等你回来。
+pause.resume,继续游戏
+pause.save,手动存档
+pause.load,读取存档
+pause.settings,基础设置
+pause.return_menu,返回主菜单
+pause.quit,退出游戏
+pause.confirm.return,返回主菜单前会自动保存当前进度到自动档。确定返回吗？
+pause.confirm.quit,退出游戏前会自动保存当前进度到自动档。确定退出吗？
+pause.confirm.yes,确定
+pause.confirm.cancel,取消
+pause.confirm.force_return,自动存档仍失败（错误码 %d）。不保存并返回主菜单？当前进度会丢失。
+pause.confirm.force_quit,自动存档仍失败（错误码 %d）。不保存并退出游戏？当前进度会丢失。
+pause.confirm.force_return_yes,不保存，返回主菜单
+pause.confirm.force_quit_yes,不保存，退出游戏
+settings.title,基础设置
+settings.subtitle,调整会立即生效并保存到本机；存档也仅保存在本机。
+settings.back,返回
+settings.restore_defaults,恢复默认
+settings.restored_defaults,已恢复默认设置。
+settings.write_failed,设置已在当前运行生效，但无法写入磁盘；请检查存储空间或写入权限。
+settings.unavailable.window_size,当前屏幕放不下所选窗口尺寸；实际窗口会被限制在屏幕可用区域内，请选择“自动”或更小档位。
+settings.group.display,显示
+settings.group.controls,操作
+settings.group.save,存档
+settings.display.window_mode,窗口模式
+settings.display.window_mode.hint,窗口化或无边框全屏；切换立即生效。
+settings.display.window_size,窗口尺寸
+settings.display.window_size.hint,仅窗口模式使用；“自动”铺满当前屏幕可用区域，固定档位超出屏幕时不会显示。
+settings.display.vsync,垂直同步
+settings.display.vsync.hint,开启可减少画面撕裂；关闭可降低延迟。
+settings.display.art_pack,美术包
+settings.display.art_pack.hint,从 art/ 下已安装且通过校验的像素美术包中选择；切换立即生效，失败保留原画面。
+settings.display.ui_scale,界面缩放
+settings.display.ui_scale.hint,调整 HUD 与菜单的文字和控件大小；不改变地图与镜头缩放。
+settings.controls.pan_speed,镜头平移速度
+settings.controls.pan_speed.hint,影响 WASD 与方向键的平移速度，不改滚轮缩放。
+settings.save.autosave_interval,自动存档间隔
+settings.save.autosave_interval.hint,按真实时间计时，仅游戏进行中累计；默认 5 分钟，最低 1 分钟。
+settings.option.size_auto,自动
+settings.option.windowed,窗口
+settings.option.fullscreen,全屏
+settings.option.size_1280x720,1280 × 720
+settings.option.size_1600x900,1600 × 900
+settings.option.size_1920x1080,1920 × 1080
+settings.option.on,开
+settings.option.off,关
+settings.option.slow,慢
+settings.option.standard,标准
+settings.option.fast,快
+settings.option.minutes_1,1 分钟
+settings.option.minutes_2,2 分钟
+settings.option.minutes_5,5 分钟
+settings.option.minutes_10,10 分钟
+settings.option.scale_75,75%
+settings.option.scale_90,90%
+settings.option.scale_100,100%
+settings.option.scale_110,110%
+settings.option.scale_125,125%
+settings.art_pack.empty,未发现可用的美术包
+settings.art_pack.current,当前正在使用该美术包。
+settings.art_pack.switched,已切换美术包：%s
+settings.art_pack.failed,美术包「%s」加载失败，已保留原画面。
+save.panel.saved,已保存到手动档。
+save.panel.save_failed,存档失败，请检查磁盘空间或写入权限。
+save.panel.save_failed_detail,手动存档失败（错误码 %d）：请检查存储空间或写入权限。
+save.panel.location,存档位置：%s
+save.panel.location_fallback,存档位置：%s（当前使用备用存档目录）
+save.panel.load_failed,读取失败：存档损坏或版本不兼容，当前进度未改变。
+save.panel.title.load,读取存档
+save.panel.title.save,手动存档
+save.panel.hint.load,选择一个可读取的存档载入。损坏或版本不兼容的手动档可删除，不能载入。
+save.panel.hint.save,选择一个手动档写入当前进度。已有内容会被当前进度替换；自动档由系统定时写入。
+save.panel.back,返回
+save.slot.auto,自动档
+save.slot.manual,手动档 %d
+save.tag.auto,定时自动写入
+save.tag.manual,玩家手动写入
+save.meta.first_done,首位已筑基
+save.meta.first_not_yet,首位尚未筑基
+save.meta.line,%s；游戏时长 %s；%s；%s
+save.action.load,读取
+save.action.overwrite,覆盖存档
+save.action.save_here,保存到此档
+save.note.auto_managed,由系统定时写入，无需手动操作
+save.note.cannot_use,此档无法读取。
+save.state.empty,空存档位（尚无记录）
+save.state.corrupt,存档损坏，无法读取（可以删除，或在手动存档中确认覆盖为当前版本）
+save.state.unsupported_version,版本不兼容，无法读取（由更新版本的游戏写入；可以删除或确认覆盖）
+error.title,美术包加载失败
+error.subtitle,无法读取「墨青灵脉」美术包，游戏没有退回旧外观。
+error.reason.pack_missing,找不到美术包文件夹
+error.reason.pack_invalid,美术包清单缺失或无效
+error.reason.terrain_invalid,地貌底图或布局校验失败
+error.reason.asset_invalid,建筑、灵渠或物品素材校验失败
+error.reason.unknown,未知的加载错误
+error.detail,错误位置：%s
+error.retry_hint,修复 art/inkvein_v1 后按 F9 或点「重试加载」，成功会回到主菜单。
+error.retry,重试加载 (F9)
+error.quit,退出游戏
+toast.vein_absorbed,灵石入灵泉：地脉进度 %d / %d
+hud.assign.reason.ascended,（已结丹，静待后续）
+hud.actions_note.ascended,已结成金丹的弟子已完成当前潜修，不再入室；尚在炼气或筑基的弟子仍可入驻。
+hud.book.guide,掌门手札
+hud.book.guide.tip,点按展开或合上；再点一次可完全收起，仅留左右入口
+hud.book.codex,宗门志
+hud.book.codex.tip,查看弟子、灵物与地脉；打开时自动合上手札
+hud.zoom.overview,全图
+hud.zoom.restore,返回
+hud.zoom.overview.tip,全图（F）：整谷入眼，暂时收起遮挡地图的面板
+hud.zoom.restore.tip,返回视野（F）：恢复进入全图前的倍率与位置
+save.action.delete,删除此档
+save.action.overwrite_current,覆盖为当前版本
+save.confirm.delete.title,删除手动档
+save.confirm.delete.body,确定删除「%s」吗？此操作不可恢复。
+save.confirm.delete.ok,确认删除
+save.confirm.delete.cancel,取消
+save.confirm.overwrite.title,覆盖旧档
+save.confirm.overwrite.body,「%s」来自旧版本或已损坏，无法读取。覆盖后会写入当前游戏进度，旧内容不可恢复。是否继续？
+save.confirm.overwrite.ok,确认覆盖
+save.confirm.overwrite.cancel,取消
+save.panel.deleted,已删除手动档。
+save.panel.delete_failed,删除失败：未能移除存档文件，请检查写入权限。
+save.note.error_manual,无法读取。此手动档可删除，或在手动存档中覆盖为当前版本。
+save.note.error_auto,无法读取。此自动档不可在此删除或覆盖。
+hud.advice.title,运转提示
+hud.advice.source_dormant,灵眼尚在沉睡：先助首位弟子突破筑基，苏醒后再把灵气接入灵渠。
+hud.advice.output_full,产物积存已满，已暂时停下：%s %d/%d。请另接一条朝外的灵渠，把产物送走。
+hud.advice.vein_needs_lingshi,蕴泉还差 %d 份灵石。请让聚灵石阵炼出灵石，再经灵渠送到灵泉旁。
+hud.advice.machine_ready,原料齐备，下一息会自动开工。
+hud.advice.machine_missing,暂不能开工：%s。请把所需原料沿灵渠送到设施旁。
+hud.advice.missing_item,%s还差 %d 份
+hud.advice.machine_output_full,成品积压：%s 已存 %d/%d，收不下下一炉。请从设施旁接一条朝外的灵渠，把成品送走。
+hud.advice.cultivation_vacant,此室尚无弟子。请从下方选择一名可修行的弟子入驻。
+hud.advice.cultivation_needs_juqi,室内没有聚气丹。请把丹炉炼成的聚气丹经灵渠送到修炼室旁。
+hud.advice.cultivation_pills_waiting,室内已有 %d 份聚气丹待服，下一息会开始炼化。
+hud.advice.cultivation_needs_zhuji,修为已满，室内尚无筑基丹。请把丹炉按筑基丹方炼成的丹药经灵渠送来。
+hud.advice.cultivation_zhuji_ready,破境丹药已备齐，下一息会开始冲关。
+hud.advice.cultivation_needs_daily,室内没有%s。请把丹炉炼成的%s经灵渠送到修炼室旁。
+hud.advice.cultivation_daily_waiting,室内已有 %d 份%s待服，下一息会开始炼化。
+hud.advice.cultivation_needs_breakthrough,修为已满，室内尚无%s。请让丹炉炼成%s后，经灵渠送到修炼室旁。
+hud.advice.cultivation_breakthrough_ready,破境丹药%s已送入修炼室，下一息便会开始冲关。
+hud.belt_guide.title,灵渠引导
+hud.belt_guide.drag,按住左键拖动可连续铺渠，转弯会自动转向。
+hud.belt_guide.tap,单击空地铺一段，默认朝右；右键取消。
+hud.belt_guide.flow,灵眼经渠送灵；设施从旁边灵渠收原料，成品也要另接出渠。
+building.wendaotai.name,问道台
+building.wendaotai.short,问道台
+building.wendaotai.desc,第二位弟子筑基后解锁。耗凡阶营造匣×1落成；每 30 秒测灵一位候补，新徒自炼气起步，须待炼气名额有空缺方可招收入门。整座拆除返还凡阶营造匣×1。
+wendao.root.metal,金灵根
+wendao.root.wood,木灵根
+wendao.root.water,水灵根
+wendao.root.fire,火灵根
+wendao.root.earth,土灵根
+wendao.root_short.metal,金
+wendao.root_short.wood,木
+wendao.root_short.water,水
+wendao.root_short.fire,火
+wendao.root_short.earth,土
+wendao.name.jingxing,景行
+wendao.name.zhiwei,知微
+wendao.name.yunxiu,云岫
+wendao.name.huaijin,怀瑾
+wendao.name.tinglan,听澜
+wendao.name.mingche,明澈
+wendao.name.ruogu,若谷
+wendao.name.xingye,星野
+wendao.name.shuying,疏影
+wendao.name.guihong,归鸿
+wendao.name.zhixia,知夏
+wendao.name.yanqing,晏清
+hud.wendao.recruit,招收入门
+hud.wendao.full_mark,（名额已满）
+hud.wendao.candidate_name,测灵候选：%s
+hud.wendao.candidate_detail,灵根：%s　入门修为：%d / %d
+hud.wendao.candidate_none,候补：虚位以待
+hud.wendao.candidate_none_detail,下一轮测灵将有新的候补到来。
+hud.wendao.stones,寄存灵石：%d / %d
+hud.wendao.target_locked,已定向：%s（下一轮必得）
+hud.wendao.target_ready,尚未定向：择一种灵根，耗灵石 ×1
+hud.wendao.target_empty,尚未定向：先寄存灵石 ×1 再引荐
+hud.wendao.tip.full,炼气入门名额已满，需先腾出名额再招收入门。
+hud.wendao.tip.no_candidate,当前没有可招收的候补。
+hud.wendao.tip.target_current,已定向：下一轮测灵必得此灵根。
+hud.wendao.tip.target_locked,已定向其他灵根，本轮不可更改。
+hud.wendao.tip.no_stones,寄存灵石不足，尚不能引荐灵根。
+hud.wendao.tip.target_set,耗寄存灵石 ×1，令下一轮测灵必得%s；不可取消或更改。
+hud.wendao.note,每枚灵石可令下一轮测灵必得所选灵根；定向一经寄出，不可取消或更改。
+hud.advice.wendao_full,炼气入门名额已满（%d / %d）。请先让一位炼气弟子筑基腾出名额，再招收入门。
+hud.advice.wendao_candidate,%s（%s）正在候召，炼气名额 %d / %d，可点上方按钮招收入门。
+hud.advice.wendao_target_active,灵石已寄出：下一轮测灵必得%s。当前候补仍保留至期满或招收入门。
+hud.advice.wendao_needs_stones,尚无寄存灵石可供定向。请让聚灵石阵炼出灵石，经相邻灵渠送入问道台旁。
+hud.advice.wendao_target_ready,已寄存灵石 %d 枚，可择一种灵根引荐下一轮，耗灵石 ×%d；余下保留。
+hud.desc.wendao_waiting,状态：暂候测灵
+hud.desc.wendao_candidate,状态：候补待招
+hud.desc.wendao_full,状态：候补待招（名额已满）
+hud.desc.wendao_next,下一轮测灵：约 %d 秒后
+hud.desc.wendao_capacity,炼气弟子名额：%d / %d
+hud.desc.wendao_rule,每 %d 秒测灵一位候补；候补会保留至期满或招收入门。
+guide.wendao_built.title,落成问道台
+guide.wendao_built.desc,第二位弟子筑基后，按 6 择一块 2×2 空地落成问道台，耗凡阶营造匣×1。落成时便有第一位候补接受测灵。
+guide.wendao_recruited.title,结缘首位新弟子
+guide.wendao_recruited.desc,选中问道台，在右侧查看候补的灵根与修为；名额尚有空缺时点「招收入门」，新弟子自炼气起步。也可让聚灵石阵炼出灵石，经相邻灵渠送入寄存，定向下一轮灵根。
+hint.wendao_candidate,问道台候补%s（%s，入门修为 %d/%d）正待结缘。选中问道台点「招收入门」，便可迎入宗门。
+hint.wendao_capacity,问道台候补%s（%s）已候召，但炼气入门名额已满。可先助一位炼气弟子筑基腾出名额，再招收入门。
+hint.wendao_no_candidate,问道台正在等候下一轮测灵，约 %d 秒后会迎来新候补。可先让聚灵石阵炼出灵石，接通灵渠送来寄存。
+hint.wendao_rebuild,问道台已拆除，本步需重建后才能继续招募。按 6 择空地重新落台即可。
+toast.wendao_built,问道台落成，耗凡阶营造匣×1；第一位候补的测灵结果已经显现。
+toast.wendao_recruited,%s 已拜入宗门，灵根：%s，自炼气起步。可选中修炼室为其安排修行。
+toast.wendao_target_set,已寄存灵石定向：下一轮测灵必得%s。
+toast.wendao_demolished,问道台已拆除，返还凡阶营造匣×1。

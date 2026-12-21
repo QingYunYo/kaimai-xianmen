@@ -1,0 +1,19 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+/_local_saves/
+/_tmp/
+/release/
+/tools/.cache/
+/tools/export_templates/
+
+# Local Godot runtime and downloads
+/tools/godot-4.8.exe
+/tools/godot-4.8_console.exe
+/tools/godot-4.8.zip
+
+# Generated import metadata and caches
+*.import
+/i18n/*.translation
+__pycache__/
+*.pyc

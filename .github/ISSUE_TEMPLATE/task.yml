@@ -1,0 +1,27 @@
+name: 文档、美术或工程任务
+description: 安排目标明确的文档、美术、测试、工具或维护工作
+title: "[任务] "
+labels: ["type:maintenance"]
+body:
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: 交付物
+      description: 要新增、修正或整理的具体内容。
+    validations:
+      required: true
+  - type: textarea
+    id: boundary
+    attributes:
+      label: 边界
+      description: 哪些代码、行为、数值、存档或旧发布包明确不改？
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: 完成与核验
+      description: 如何证明已完成；若用户明确不要求验证，也请写明。
+      value: "- [ ] "
+    validations:
+      required: true
