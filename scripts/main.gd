@@ -148,6 +148,7 @@ func _ready() -> void:
 	hud.recruit_requested.connect(_on_hud_recruit)
 	hud.wendao_target_requested.connect(_on_hud_wendao_target)
 	hud.station_requested.connect(_on_hud_station)
+	hud.ring_return_requested.connect(_on_hud_ring_return)
 	hud.card_acknowledged.connect(_on_card_acknowledged)
 	hud.overview_requested.connect(_toggle_overview)
 	hud.overview_exit_requested.connect(_on_overview_exit_requested)
@@ -1045,6 +1046,9 @@ func _drain_events() -> void:
 				for item in returned.keys():
 					returned_parts.append("%s×%d" % [Defs.item_name(str(item)), int(returned[item])])
 				hud.show_toast(Loc.tf("toast.danlu_recipe_returned", [recipe_name, "、".join(returned_parts), world.storage_ring.used_slots(), world.storage_ring.capacity_slots()]))
+		elif t == "ring_item_returned":
+			var sent_item: String = str(ev.get("item", ""))
+			hud.show_toast(Loc.tf("toast.ring_item_returned", [Defs.item_name(sent_item), Defs.building_name(str(ev.get("kind", ""))), int(ev.get("held", 0)), Defs.INPUT_BUFFER_CAP]))
 		elif t == "vein_awake":
 			hud.show_toast(Loc.t("toast.vein_awake"))
 		elif t == "produced":
@@ -1170,6 +1174,17 @@ func _on_hud_recipe(recipe_id: String) -> void:
 			hud.show_toast(Loc.t("toast.danlu_recipe_locked"))
 		elif reason == "ring_full":
 			hud.show_toast(Loc.t("toast.danlu_recipe_ring_full"))
+	_refresh_hud()
+
+
+func _on_hud_ring_return(item_id: String) -> void:
+	if not is_world_interactive():
+		return
+	if selected == null or not world.buildings.has(selected):
+		_refresh_hud()
+		return
+	if world.return_ring_item(selected, item_id):
+		_drain_events()
 	_refresh_hud()
 
 

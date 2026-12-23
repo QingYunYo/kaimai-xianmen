@@ -65,6 +65,7 @@ const QINGYA_PLOT_KIND := "qingya_lingpu"
 const CHIYANG_PLOT_KIND := "chiyang_lingpu"
 const PLAYER_GARDENS := [QINGYA_PLOT_KIND, CHIYANG_PLOT_KIND]
 const STATION_KINDS := ["danlu", TIANGONG_KIND]
+const RING_RETURN_KINDS := ["danlu", TIANGONG_KIND]
 const CASKET_OUTPUT := "creation_casket"
 
 # ---- 营造与宗门荣誉 ----

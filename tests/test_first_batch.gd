@@ -407,7 +407,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	hud._recipe_buttons[0].pressed.emit()
 	m._refresh_hud()
 	_check(furnace.recipe_id == "juqi_dan" and not furnace.crafting and hud._toast.text == Loc.tf("toast.danlu_recipe_selected", [Defs.recipe_name("juqi_dan")]), "点击炼制聚气丹按钮后真实选中该方并给出明确反馈")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("juqi_dan")]) and hud._recipe_buttons[0].text == Loc.t("hud.recipe.juqi_dan") + Loc.t("hud.recipe.current_mark") and not hud._recipe_buttons[0].disabled and not hud._recipe_buttons[1].disabled and not hud._recipe_note.visible, "选定空闲炉显示真实所选产物与当前标记，其他方仍可切换")
+	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and not hud._status_label.text.contains("炼制配方") and hud._recipe_buttons[0].text == Loc.t("hud.recipe.juqi_dan") + Loc.t("hud.recipe.current_mark") and not hud._recipe_buttons[0].disabled and not hud._recipe_buttons[1].disabled and not hud._recipe_note.visible, "选定空闲炉显示真实等待原料状态与当前标记，状态行不重复配方，其他方仍可切换")
 	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.product", [Defs.recipe_name("juqi_dan")])) and hud._detail_label.text.contains(Defs.item_name("lingye")) and hud._detail_label.text.contains(Defs.item_name("qingya_cao")) and not hud._advice_label.text.is_empty() and hud._advice_label.text != Loc.t("hud.advice.recipe_unselected"), "详情只列聚气丹真实用料与进度，建议转入所选方的缺料诊断")
 	var accepted: Dictionary = w._accepted_for(furnace)
 	_check(accepted.size() == 2 and int(accepted.get("lingye", 0)) == 1 and int(accepted.get("qingya_cao", 0)) == 1 and not accepted.has("lingshi") and not accepted.has("chiyang_hua"), "选聚气丹后只接受灵液与青芽草，不收灵石、赤阳花或其他方材料")
@@ -432,7 +432,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._drain_events()
 	m._refresh_hud()
 	_check(not furnace.crafting and int(furnace.output_buf.get("juqi_dan", 0)) == 1 and int(w.stats.get("juqi_dan", 0)) == gi_done + 1 and furnace.recipe_id == "juqi_dan" and furnace.active_recipe_id == "", "六十刻礼成一枚聚气丹，方名保留供续炼而运行态清空")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("juqi_dan")]) and not hud._recipe_buttons[0].disabled and not hud._recipe_buttons[1].disabled and not hud._recipe_note.visible, "礼成后丹炉回到所选方的待料状态，按钮解锁")
+	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and not hud._recipe_buttons[0].disabled and not hud._recipe_buttons[1].disabled and not hud._recipe_note.visible, "礼成后丹炉回到等待原料状态而不重复配方，按钮解锁")
 	furnace.input_buf["lingye"] = 2
 	furnace.input_buf["qingya_cao"] = 1
 	furnace.input_buf["chiyang_hua"] = 1
@@ -443,8 +443,8 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(furnace.recipe_id == "zhuji_dan" and not furnace.crafting and int(furnace.input_buf["lingye"]) == 0 and int(furnace.input_buf["qingya_cao"]) == 0 and int(furnace.input_buf["chiyang_hua"]) == 0, "空闲时真实点击筑基丹可改方，炉前灵液、青芽草、赤阳花整数清回")
 	_check(ring.count("lingye") == 2 and ring.count("qingya_cao") == 1 and ring.count("chiyang_hua") == 1 and ring.used_slots() == 3 and ring.count("lingshi") == 0, "未用的有效原料逐份进入储物戒，成品缓冲与零值键不被卷入")
 	_check(hud._toast.text == Loc.tf("toast.danlu_recipe_returned", [Defs.recipe_name("zhuji_dan"), "灵液×2、青芽草×1、赤阳花×1", 3, 25]), "退料提示报清新方名、各原料实数与戒指已用三格，顺序随炉前物料表")
-	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", ["灵液×2、青芽草×1、赤阳花×1", 3, 25])), "选中丹炉详情实时显示储物戒物品与三比二十五格占用")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("zhuji_dan")]) and hud._recipe_buttons[1].text == Loc.t("hud.recipe.zhuji_dan") + Loc.t("hud.recipe.current_mark"), "退料改方后界面立即显示新选筑基丹，不残留旧方")
+	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", [3, 25])) and not hud._detail_label.text.contains("灵液×2"), "选中丹炉详情实时显示储物戒格数并引导从顶栏查看，不重复罗列物品")
+	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._recipe_buttons[1].text == Loc.t("hud.recipe.zhuji_dan") + Loc.t("hud.recipe.current_mark") and hud._detail_label.text.contains(Defs.recipe_name("zhuji_dan")) and not hud._detail_label.text.contains("炼制配方：炼制聚气丹"), "退料改方后界面立即显示新选筑基丹，状态等待原料，不残留旧方")
 	# 真实点选凝金丹，再令炉前有一枚其专用原料；填满戒指后任何需要新格的退料都必须整笔失败。
 	hud._recipe_buttons[3].pressed.emit()
 	m._refresh_hud()
@@ -452,11 +452,11 @@ func _run_main(tree: SceneTree, m) -> void:
 	furnace.input_buf["xuanyin_shen"] = 1
 	_check(ring.add_many({"qi": 2200}) and ring.used_slots() == 25 and ring.free_slots() == 0, "测试夹具把戒指余下二十二格填满，验证真实满戒边界")
 	m._refresh_hud()
-	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", ["灵气×2200、灵液×2、青芽草×1、赤阳花×1", 25, 25])), "满戒时详情仍完整显示各物堆叠与二十五比二十五格")
+	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", [25, 25])) and not hud._detail_label.text.contains("灵气×2200"), "满戒时详情保持紧凑的二十五比二十五格占用提示，完整堆叠在图鉴式储物戒玉简查看")
 	_check(w.danlu_recipe_block_reason(furnace, "juqi_dan") == "ring_full", "没有空余格容纳炉前玄阴参时配方切换被标为储物戒已满")
 	hud._recipe_buttons[0].pressed.emit()
 	m._refresh_hud()
 	_check(furnace.recipe_id == "ningjin_dan" and int(furnace.input_buf["xuanyin_shen"]) == 1 and ring.count("xuanyin_shen") == 0 and ring.count("qi") == 2200 and ring.used_slots() == 25, "满戒请求被拒后丹方、炉前玄阴参、戒指库存与格数全部原样不变")
 	_check(hud._toast.text == Loc.t("toast.danlu_recipe_ring_full") and not furnace.crafting, "满戒不改方有专门提示，不错误声称已退回或已选新方")
-	_check(hud._recipe_buttons[3].text == Loc.t("hud.recipe.ningjin_dan") + Loc.t("hud.recipe.current_mark") and hud._recipe_buttons[0].disabled and hud._recipe_buttons[0].tooltip_text == Loc.t("hud.recipe.ring_full_lock") and hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("ningjin_dan")]), "被满戒条件锁住的其它方给出空间不足说明，当前方显示不变")
+	_check(hud._recipe_buttons[3].text == Loc.t("hud.recipe.ningjin_dan") + Loc.t("hud.recipe.current_mark") and hud._recipe_buttons[0].disabled and hud._recipe_buttons[0].tooltip_text == Loc.t("hud.recipe.ring_full_lock") and hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._detail_label.text.contains(Defs.recipe_name("ningjin_dan")), "被满戒条件锁住的其它方给出空间不足说明，当前方显示与等待原料状态不变")
 

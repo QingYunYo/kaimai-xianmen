@@ -752,6 +752,35 @@ func set_danlu_recipe(building, recipe_id: String) -> bool:
 	return true
 
 
+## 从储物戒向选中丹炉或天工阁送回一份已选方的原料；拒绝时不扣戒指也不改槽位。
+func ring_return_block_reason(building, item_id: String) -> String:
+	if building == null or not buildings.has(building) or not Defs.RING_RETURN_KINDS.has(str(building.kind)):
+		return "invalid_target"
+	if not Defs.ITEMS.has(item_id):
+		return "unknown_item"
+	if storage_ring.count(item_id) <= 0:
+		return "empty"
+	if str(building.kind) == "danlu" and str(building.recipe_id) == "":
+		return "recipe_unselected"
+	var accepted: Dictionary = _accepted_for(building)
+	if not accepted.has(item_id):
+		return "not_accepted"
+	if int(building.input_buf.get(item_id, 0)) >= Defs.INPUT_BUFFER_CAP:
+		return "input_full"
+	return ""
+
+
+func return_ring_item(building, item_id: String) -> bool:
+	if ring_return_block_reason(building, item_id) != "":
+		return false
+	if not storage_ring.take_one(item_id):
+		return false
+	var held: int = int(building.input_buf.get(item_id, 0)) + 1
+	building.input_buf[item_id] = held
+	events.append({"type": "ring_item_returned", "origin": building.origin, "kind": str(building.kind), "item": item_id, "held": held})
+	return true
+
+
 func available_recipes(b: Building) -> Array[String]:
 	if b == null or not buildings.has(b):
 		return []

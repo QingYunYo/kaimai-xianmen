@@ -76,6 +76,18 @@ func add_many(amounts: Dictionary) -> bool:
 	return true
 
 
+## 取回一份；不满足时保持原样，供炉前送回逐份调用。
+func take_one(item: String) -> bool:
+	var have: int = count(item)
+	if have <= 0:
+		return false
+	if have == 1:
+		items.erase(item)
+	else:
+		items[item] = have - 1
+	return true
+
+
 func to_save() -> Dictionary:
 	return items.duplicate(true)
 

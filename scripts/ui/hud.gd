@@ -14,11 +14,13 @@ signal station_requested(disciple_index: int)
 signal card_acknowledged(card_id: String)
 signal overview_requested()
 signal overview_exit_requested()
+signal ring_return_requested(item_id: String)
 
 const Defs := preload("res://scripts/sim/game_defs.gd")
 const Loc := preload("res://scripts/i18n.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
 const ProductionAdvisor := preload("res://scripts/sim/production_advisor.gd")
+const StorageRingPanel := preload("res://scripts/ui/storage_ring_panel.gd")
 const DANLU_RECIPE_ORDER := ["juqi_dan", "zhuji_dan", "peiyuan_dan", "ningjin_dan"]
 
 var world = null
@@ -31,6 +33,9 @@ var _tool_buttons: Dictionary = {}
 var _speed_buttons: Dictionary = {}
 var _pause_button: Button = null
 var _overview_button: Button = null
+var _ring_button: Button = null
+var _ring_panel = null
+var _ring_selected = null
 var _speed_bar: HBoxContainer = null
 var _toolbar: HBoxContainer = null
 var _overview_active: bool = false
@@ -144,6 +149,7 @@ func _ready() -> void:
 	_build_banner()
 	_build_mode_banner()
 	_build_codex()
+	_build_ring_panel()
 	_build_card()
 	_build_toast()
 	_built = true
@@ -175,6 +181,7 @@ func _apply_ui_scale() -> void:
 	_root.size = get_viewport().get_visible_rect().size / _ui_scale
 	_layout_toolbar()
 	_layout_codex_page()
+	_layout_ring_panel()
 	_sel_fit_queued = false
 	_queue_sel_scroll_fit()
 	_queue_guide_scroll_fit()
@@ -252,6 +259,8 @@ func reset_transient_state() -> void:
 		_card_panel.visible = false
 	if _codex_panel != null:
 		_codex_panel.visible = false
+	if _ring_panel != null:
+		_ring_panel.visible = false
 	_overview_active = false
 	_guide_expanded = true
 	set_demolish_mode(false)
@@ -299,6 +308,9 @@ func _build_top_left() -> void:
 	_overview_button.add_theme_font_size_override("font_size", 11)
 	_overview_button.pressed.connect(_on_overview_pressed)
 	_book_bar.add_child(_overview_button)
+	_ring_button = _make_book_tab("StorageRingButton", false)
+	_ring_button.pressed.connect(_on_ring_pressed)
+	_book_bar.add_child(_ring_button)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_book_bar.add_child(spacer)
@@ -848,6 +860,22 @@ func _layout_codex_page() -> void:
 		_codex_body.custom_minimum_size.x = maxf(280.0, page_size.x - 40.0)
 
 
+func _build_ring_panel() -> void:
+	_ring_panel = StorageRingPanel.new()
+	_root.add_child(_ring_panel)
+	_ring_panel.return_requested.connect(_on_ring_panel_return_requested)
+	_ring_panel.closed.connect(_on_ring_panel_closed)
+	_layout_ring_panel()
+
+
+func _layout_ring_panel() -> void:
+	if _ring_panel == null or _root == null:
+		return
+	var dock_reserve: float = -SEL_DOCK_LEFT
+	var usable_width: float = maxf(248.0, _root.size.x - dock_reserve)
+	_ring_panel.position = Vector2(maxf(8.0, roundf((usable_width - _ring_panel.custom_minimum_size.x) * 0.5)), SEL_DOCK_TOP)
+
+
 func _build_card() -> void:
 	_card_panel = PanelContainer.new()
 	_card_panel.name = "BreakthroughCard"
@@ -1092,6 +1120,14 @@ func _apply_static_texts() -> void:
 	if _casket_label != null:
 		_casket_label.tooltip_text = Loc.t("hud.caskets_hint")
 		_casket_label.text = Loc.tf("hud.caskets", [int(world.creation_caskets) if world != null else 0])
+	if _ring_button != null:
+		var ring_used: int = world.storage_ring.used_slots() if world != null else 0
+		var ring_cap: int = world.storage_ring.capacity_slots() if world != null else Defs.STORAGE_RING_SLOTS
+		_ring_button.text = Loc.tf("hud.ring.button", [ring_used, ring_cap])
+		_ring_button.tooltip_text = Loc.t("hud.ring.tip")
+	if _ring_panel != null and not _ring_panel.visible:
+		_ring_panel._title.text = Loc.t("hud.ring.title")
+		_ring_panel._close_button.text = Loc.t("hud.ring.close")
 	if _codex_button != null:
 		_codex_button.text = Loc.t("hud.book.codex")
 		_codex_button.tooltip_text = Loc.t("hud.book.codex.tip")
@@ -1128,10 +1164,12 @@ func toggle_guide() -> void:
 		_guide_expanded = not _guide_expanded
 		if _guide_expanded:
 			_codex_panel.visible = false
+			close_ring_panel()
 	_sync_book_controls()
 
 
 func _on_overview_pressed() -> void:
+	close_ring_panel()
 	overview_requested.emit()
 
 
@@ -1144,6 +1182,7 @@ func set_overview_active(active: bool) -> void:
 		_overview_return_codex = is_codex_open()
 		_overview_active = true
 		_codex_panel.visible = false
+		close_ring_panel()
 	else:
 		_overview_active = false
 		_guide_expanded = _overview_return_guide
@@ -1176,6 +1215,9 @@ func _sync_book_controls() -> void:
 	if _codex_button != null:
 		_codex_button.set_pressed_no_signal(is_codex_open())
 		_codex_button.tooltip_text = Loc.t("hud.book.codex.tip")
+	if _ring_button != null:
+		_ring_button.set_pressed_no_signal(is_ring_panel_open())
+		_ring_button.modulate = Color(1.0, 0.86, 0.55) if is_ring_panel_open() else Color(1.0, 1.0, 1.0)
 	var show_body: bool = _guide_expanded and not _overview_active and not _guide_hint.is_empty()
 	if _guide_book != null:
 		_guide_book.visible = show_body
@@ -1232,11 +1274,23 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		_building_actions.visible = false
 		_wendao_box.visible = false
 		_wuxing_box.visible = false
+		_ring_selected = null
+		if _ring_panel != null:
+			_ring_panel.visible = false
+		if _ring_button != null:
+			_ring_button.text = Loc.tf("hud.ring.button", [0, Defs.STORAGE_RING_SLOTS])
 		if _card_panel != null:
 			_card_panel.visible = false
+		_sync_book_controls()
 		return
 	_casket_label.text = Loc.tf("hud.caskets", [int(w.creation_caskets)])
 	_casket_label.tooltip_text = Loc.t("hud.caskets_hint")
+	_ring_button.text = Loc.tf("hud.ring.button", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()])
+	_ring_selected = sel if sel != null and w.buildings.has(sel) else null
+	if _ring_panel.visible:
+		_ring_panel.refresh(w, _ring_selected)
+		_ring_panel.reset_size()
+		_layout_ring_panel()
 	_refresh_card(w)
 	if _codex_panel.visible:
 		_refresh_codex(w)
@@ -1626,9 +1680,46 @@ func close_codex() -> void:
 
 
 ## 打开宗门志会收起手札正文，避免两册叠在同一块地图上；资源位始终独立留在入口栏。
+func is_ring_panel_open() -> bool:
+	return _ring_panel != null and _ring_panel.visible
+
+
+func close_ring_panel() -> void:
+	if _ring_panel != null:
+		_ring_panel.visible = false
+	_sync_book_controls()
+
+
+func _on_ring_pressed() -> void:
+	if _ring_panel == null or world == null:
+		return
+	if _overview_active:
+		overview_exit_requested.emit()
+	var opening: bool = not _ring_panel.visible
+	if opening:
+		_codex_panel.visible = false
+		_guide_expanded = false
+		_ring_panel.refresh(world, _ring_selected)
+		_ring_panel.visible = true
+		_ring_panel.reset_size()
+		_layout_ring_panel()
+	else:
+		_ring_panel.visible = false
+	_sync_book_controls()
+
+
+func _on_ring_panel_closed() -> void:
+	_sync_book_controls()
+
+
+func _on_ring_panel_return_requested(item_id: String) -> void:
+	ring_return_requested.emit(item_id)
+
+
 func _on_codex_pressed() -> void:
 	if _codex_panel == null:
 		return
+	close_ring_panel()
 	var was_overview: bool = _overview_active
 	if was_overview:
 		overview_exit_requested.emit()
@@ -1649,6 +1740,9 @@ func _on_codex_close_pressed() -> void:
 
 ## 再点当前册或按 Esc：两册都不保留展开正文，回到只有入口栏与资源位的状态。
 func close_active_book() -> bool:
+	if is_ring_panel_open():
+		close_ring_panel()
+		return true
 	if is_codex_open():
 		close_codex()
 		return true
@@ -1662,7 +1756,7 @@ func close_active_book() -> bool:
 ## 展开任一册时整个游戏区都不响应地图滚轮；录内由 ScrollContainer 消费，到边界也不冒泡。
 ## 折叠后，悬停在可滚动的选中面板或奖励卡上同样不穿透到地图。
 func is_map_wheel_blocked(viewport_pointer: Vector2 = Vector2(-1.0, -1.0)) -> bool:
-	if is_codex_open():
+	if is_codex_open() or is_ring_panel_open():
 		return true
 	var pointer: Vector2 = viewport_pointer
 	if pointer.x < 0.0 or pointer.y < 0.0:
@@ -1856,17 +1950,32 @@ func _describe(b, w) -> Dictionary:
 			if b.crafting:
 				var pct2: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, Defs.recipe_period_ticks(recipe))))
 				status = Loc.tf("hud.desc.state_crafting", [mini(pct2, 100)])
+				color = Defs.COL_OK
 			else:
-				status = Loc.tf("hud.desc.product", [Defs.recipe_name(rid)])
-			color = Defs.COL_OK
-		var ring_bits := PackedStringArray()
-		for ring_item in Defs.ITEMS.keys():
-			if w.storage_ring.count(str(ring_item)) > 0:
-				ring_bits.append("%s×%d" % [Defs.item_name(str(ring_item)), w.storage_ring.count(str(ring_item))])
-		if ring_bits.is_empty():
+				var running: Dictionary = ProductionAdvisor.diagnose(w, b)
+				var running_code: String = str(running.get("code", ""))
+				if running_code == "machine_ready":
+					status = Loc.t("hud.desc.state_machine_ready")
+					color = Defs.COL_OK
+				elif running_code == "machine_idle":
+					var lacks: bool = not (running.get("missing", []) as Array).is_empty()
+					var blocked_out: bool = not (running.get("blocked", []) as Array).is_empty()
+					if lacks and blocked_out:
+						status = Loc.t("hud.desc.state_waiting_both")
+						color = Defs.COL_GOLD
+					elif lacks:
+						status = Loc.t("hud.desc.state_waiting_materials")
+						color = Defs.COL_GOLD
+					else:
+						status = Loc.t("hud.desc.state_waiting_output")
+						color = Defs.COL_GOLD
+				else:
+					status = Loc.t("hud.desc.state_machine_idle")
+					color = Defs.COL_TEXT_DIM
+		if w.storage_ring.used_slots() == 0:
 			lines.append(Loc.tf("hud.desc.storage_ring_empty", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]))
 		else:
-			lines.append(Loc.tf("hud.desc.storage_ring_items", ["、".join(ring_bits), w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]))
+			lines.append(Loc.tf("hud.desc.storage_ring_items", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]))
 	elif cat == "vein":
 		lines.append(Loc.tf("hud.desc.vein", [w.vein_progress, Defs.VEIN_GOAL]))
 		status = Loc.t("hud.desc.vein_awake") if w.vein_awake else Loc.t("hud.desc.vein_sleeping")

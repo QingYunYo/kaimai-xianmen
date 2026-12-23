@@ -170,8 +170,8 @@ def prepare_export_stage(template: Path) -> None:
     if EXPORT_STAGE.exists():
         shutil.rmtree(EXPORT_STAGE)
     EXPORT_STAGE.mkdir(parents=True)
-    for filename in ("project.godot", "icon.svg", "icon.svg.import"):
-        shutil.copy2(ROOT / filename, EXPORT_STAGE / filename)
+    shutil.copy2(ROOT / "project.godot", EXPORT_STAGE / "project.godot")
+    shutil.copytree(ROOT / "assets" / "brand", EXPORT_STAGE / "assets" / "brand", ignore=shutil.ignore_patterns("*.import"))
     for directory in ("scenes", "scripts"):
         shutil.copytree(ROOT / directory, EXPORT_STAGE / directory, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     (EXPORT_STAGE / "i18n").mkdir()

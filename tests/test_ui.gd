@@ -100,7 +100,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	var machine = w.building_at(Vector2i(30, 22))
 	_check(m.selected == machine and m.hud._sel_panel.visible, "clicking any footprint tile selects the building")
 	_check(m.hud._sel_title.text == Defs.building_name("julingzhen"), "selection title uses building name")
-	_check(m.hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("lingye")]), "idle machine explains its product: got [%s] expected [%s]" % [m.hud._status_label.text, Loc.tf("hud.desc.product", [Defs.recipe_name("lingye")])])
+	_check(m.hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and m.hud._detail_label.text.contains(Defs.recipe_name("lingye")), "idle machine explains its state and product in separate lines: got [%s]" % m.hud._status_label.text)
 	_check(m.hud._detail_label.text.contains(Defs.item_name("qi")) and m.hud._detail_label.text.contains("2"), "machine detail lists two qi per lingye")
 	_check(m._demolish_single_tile(Vector2i(30, 22)), "demolish removes the whole two-by-two building")
 	_check(w.creation_caskets == 6 and not w.has_building_kind("julingzhen"), "demolishing returns exactly one casket for a two-by-two building")
@@ -720,10 +720,10 @@ func _check_post_unlock_controls_and_descriptions(m, w, danlu) -> void:
 	danlu.active_recipe_id = ""
 	danlu.progress_ticks = 0
 	m._refresh_hud()
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("juqi_dan")]) and not hud._recipe_buttons[0].disabled and not hud._recipe_buttons[1].disabled, "after collecting the furnace returns idle on its actual chosen recipe with switches enabled again")
+	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._detail_label.text.contains(Defs.recipe_name("juqi_dan")) and not hud._recipe_buttons[0].disabled and not hud._recipe_buttons[1].disabled, "after collecting the furnace returns to waiting for materials on its actual chosen recipe with switches enabled again")
 	m._on_hud_recipe("zhuji_dan")
 	m._refresh_hud()
-	_check(danlu.recipe_id == "zhuji_dan" and hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("zhuji_dan")]), "idle danlu previews the newly chosen foundation product")
+	_check(danlu.recipe_id == "zhuji_dan" and hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._detail_label.text.contains(Defs.recipe_name("zhuji_dan")), "idle danlu reports waiting for materials and lists the newly chosen foundation product once")
 	# All fixed and player-building descriptions resolve, including wild fields.
 	for b in w.buildings:
 		m.selected = b
@@ -847,7 +847,7 @@ func _check_first_jindan_ui(m, w) -> void:
 	m._refresh_hud()
 	_check(furnace.recipe_id == "peiyuan_dan" and hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", [Defs.recipe_name("peiyuan_dan")]), "choosing peiyuan updates the live furnace and recipe label")
 	_check(hud._recipe_buttons[2].text == Loc.t("hud.recipe.peiyuan_dan") + Loc.t("hud.recipe.current_mark") and not hud._recipe_buttons[0].text.contains(Loc.t("hud.recipe.current_mark")), "peiyuan button gains the sole current marker")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("peiyuan_dan")]), "idle furnace previews its selected peiyuan recipe")
+	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._detail_label.text.contains(Defs.recipe_name("peiyuan_dan")) and not hud._status_label.text.contains("炼丹"), "idle furnace reports waiting for materials; peiyuan formula appears only in the detail")
 	var peiyuan_detail: String = "\n".join([
 		Loc.tf("hud.desc.product", [Defs.recipe_name("peiyuan_dan")]),
 		Loc.tf("hud.desc.input_part", ["青芽草", 0, 1]),
@@ -874,14 +874,14 @@ func _check_first_jindan_ui(m, w) -> void:
 	m._refresh_hud()
 	_check(int(furnace.output_buf.get("peiyuan_dan", 0)) == 1 and int(w.stats["peiyuan_dan_crafted"]) == peiyuan_before + 1, "real furnace completes one peiyuan on tick 80")
 	_check(int(furnace.input_buf["qingya_cao"]) == 0 and int(furnace.input_buf["chiyang_hua"]) == 0 and int(furnace.input_buf["lingye"]) == 0, "one peiyuan batch consumes just one qingya, one chiyang and two liquid")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("peiyuan_dan")]) and hud._advice_panel.visible and hud._advice_label.text == peiyuan_missing, "after collecting one peiyuan the idle inspector asks for the next batch")
+	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._advice_panel.visible and hud._advice_label.text == peiyuan_missing, "after collecting one peiyuan the idle inspector reports waiting for the next batch")
 	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.output_part", ["培元丹", 1, 1, peiyuan_before + 1])), "peiyuan detail shows current stock and cumulative output")
 
 	m._on_hud_recipe("ningjin_dan")
 	m._refresh_hud()
 	_check(furnace.recipe_id == "ningjin_dan" and hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", [Defs.recipe_name("ningjin_dan")]), "player can switch the live furnace to ningjin after first breakthrough")
 	_check(hud._recipe_buttons[3].text == Loc.t("hud.recipe.ningjin_dan") + Loc.t("hud.recipe.current_mark") and not hud._recipe_buttons[2].text.contains(Loc.t("hud.recipe.current_mark")), "ningjin button is marked current and peiyuan no longer is")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("ningjin_dan")]), "idle furnace previews its selected ningjin recipe")
+	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._detail_label.text.contains(Defs.recipe_name("ningjin_dan")), "idle furnace reports waiting for materials and lists its selected ningjin formula in the detail")
 	var ningjin_detail: String = "\n".join([
 		Loc.tf("hud.desc.product", [Defs.recipe_name("ningjin_dan")]),
 		Loc.tf("hud.desc.input_part", ["赤阳花", 0, 2]),

@@ -495,18 +495,18 @@ building.qingya_lingpu.desc,问道台落成后开放。耗凡阶营造匣×1建 
 building.chiyang_lingpu.name,赤阳灵圃
 building.chiyang_lingpu.short,赤阳圃
 building.chiyang_lingpu.desc,问道台落成后开放。耗凡阶营造匣×1建 2×2 圃地；每 80 刻产赤阳花×1入圃内暂存，需灵渠接出。借木灵根气运可加快生长。
-recipe.zaoxia.name,炼制营造匣
+recipe.zaoxia.name,凡阶营造匣
 item.creation_casket.name,凡阶营造匣
 item.creation_casket.short,营造匣
 guide.lingpu_built.title,育灵圃，接木气
 guide.lingpu_built.desc,问道台落成后五行司职开启。按 8 或 9 择空地建一座灵圃（耗凡阶营造匣×1）；木灵根气运会令圃中灵草自然生长，记得用灵渠接出。
-guide.casket_crafted.title,炼成营造匣
+guide.casket_crafted.title,炼成凡阶营造匣
 guide.casket_crafted.desc,按 7 择空地建天工阁（耗凡阶营造匣×1）。备好灵石×2，由灵渠送料或存于阁前；240 刻后得凡阶营造匣×1，方成直接入账。
 guide.disciple_stationed.title,人尽其才
 guide.disciple_stationed.desc,选中丹炉或天工阁，在右栏点「驻派」派一位待命弟子司职。驻派提高工作效率且不会自行修炼；可随时召回，修为保留。
 hint.lingpu_built,按 8 或 9 建一座灵圃。它会借当前名册里的木灵根气运，自动生长青芽草或赤阳花；灵草入圃内暂存，记得用灵渠接出。
 hint.tiangong_build,按 7 建天工阁，耗凡阶营造匣×1。备好灵石×2，可由灵渠送入，也可先存在阁前。
-hint.casket_crafting,天工阁正炼制营造匣（灵石×2 → 凡阶营造匣×1，基础 24 秒）。可用灵渠送料，方成直接入宗门匣库；驻派金、火灵根弟子还能提速。
+hint.casket_crafting,天工阁正炼制凡阶营造匣（灵石×2 → 凡阶营造匣×1，基础 24 秒）。可用灵渠送料，方成直接入宗门匣库；驻派金、火灵根弟子还能提速。
 hint.disciple_stationed,选中丹炉或天工阁，在右栏把一位待命弟子派去司职。驻派可提高工作效率，不会自行修炼，可随时召回。
 toast.disciple_stationed,%s 已驻派%s。工作加成生效；驻派期间不自行修炼，可随时召回。
 toast.disciple_unstationed,%s 已离岗待命，修为保留。
@@ -537,7 +537,7 @@ hud.codex.wuxing.qi_rule,气运按各灵根最高境界的一位在册弟子计�
 hud.codex.wuxing.work_rule,勤勉：驻派于丹炉或天工阁的弟子按境界加 10%／20%／30%，再按当前修为比例最高加至 50%；只加速工作，不自行修炼。
 hud.codex.wuxing.same_rule,同源：火灵根驻丹炉额外 +5%／10%／15%；金或火灵根驻天工阁额外 +5%／10%／15%，两属取较高一项不相加。
 hud.codex.wuxing.stationed_line,%s｜驻派：%s｜勤勉 +%d%%｜同源 +%d%%
-hud.codex.wuxing.tiangong_note,天工阁·炼制营造匣：灵石×2 → 凡阶营造匣×1，基础 240 刻（24 秒）；方成即入宗门匣库，不占灵物库存，也不经灵渠外运。
+hud.codex.wuxing.tiangong_note,天工阁·凡阶营造匣：灵石×2 → 凡阶营造匣×1，基础 240 刻（24 秒）；方成即入宗门匣库，不占灵物库存，也不经灵渠外运。
 hud.codex.wuxing.garden_note,玩家灵圃：青芽圃每 60 刻（6 秒）产青芽草，赤阳圃每 80 刻（8 秒）产赤阳花；各享木气运，不设驻派。野生灵田沿用原节奏，不享五行加成。
 hud.desc.recipe_none,尚未选择丹方
 hud.disciple.identity,%s（%s，%s，%s）
@@ -560,4 +560,31 @@ hud.advice.recipe_unselected,此炉尚未选择丹方：请先手动选方，选
 hud.advice.cultivation_quota_full,%s境名额已满，暂时无法破境；修为与丹药保留。请先让更高境界弟子突破以提高名额上限。
 hud.desc.cultivation_quota_full,修为已满，但%s境名额已满，暂不能破境
 hud.desc.storage_ring_empty,储物戒：已用 %d/%d 格（空）
-hud.desc.storage_ring_items,储物戒：%s（已用 %d/%d 格）
+hud.desc.storage_ring_items,储物戒：已用 %d/%d 格，点顶栏储物戒查看或送回炉前。
+hud.desc.state_machine_idle,状态：空闲
+hud.desc.state_machine_ready,状态：空闲，原料齐备待开工
+hud.desc.state_waiting_materials,状态：等待原料
+hud.desc.state_waiting_output,状态：等待出料，成品缓冲已满
+hud.desc.state_waiting_both,状态：等待原料与出料
+hud.ring.button,储物戒 %d/%d
+hud.ring.tip,打开储物戒：查看回收的原料，或逐份送回选中的丹炉、天工阁。
+hud.ring.title,储物戒
+hud.ring.used,已用 %d/%d 格
+hud.ring.close,合上
+hud.ring.target_ready,送回目标：%s（%s）
+hud.ring.target_unselected,%s尚未选方，先选方再送料
+hud.ring.target_none,送回目标：未选中丹炉或天工阁
+hud.ring.hint_empty,当前未回收任何原料。
+hud.ring.hint_none,选中丹炉或天工阁后，可逐份送回原料。
+hud.ring.hint_unselected,请先给这座丹炉选择丹方。
+hud.ring.hint_ready,点击亮起的格子，送回一份至炉前。
+hud.ring.rule,每格100份，同格同类。送回只进炉前，每次1份，仍按丹方消耗；自动供料不受影响。空闲丹炉换方时，未用的炉前原料自动退到这里，炉内正在炼的一炉不返。
+hud.ring.slot_ready,%s ×%d；点击送回一份
+hud.ring.slot_blocked,%s ×%d；暂不能送回：%s
+hud.ring.reason.invalid_target,未选中可接收原料的丹炉或天工阁
+hud.ring.reason.unknown_item,此物品不能送回
+hud.ring.reason.empty,戒中没有这件原料
+hud.ring.reason.recipe_unselected,丹炉尚未选择丹方
+hud.ring.reason.not_accepted,不是当前方需要的原料
+hud.ring.reason.input_full,炉前这类原料已满4份
+toast.ring_item_returned,已将%s×1送回%s，炉前已有 %d/%d。
