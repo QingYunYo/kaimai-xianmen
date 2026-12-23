@@ -11,6 +11,7 @@ signal recipe_requested(recipe_id: String)
 signal recruit_requested()
 signal wendao_target_requested(root_id: String)
 signal station_requested(disciple_index: int)
+signal rotation_requested(enabled: bool, tier: int)
 signal card_acknowledged(card_id: String)
 signal overview_requested()
 signal overview_exit_requested()
@@ -84,6 +85,13 @@ var _wendao_stones_label: Label
 var _wendao_target_label: Label
 var _wendao_target_buttons: Dictionary = {}
 var _wendao_note: Label
+var _rotation_box: VBoxContainer
+var _rotation_title: Label
+var _rotation_targets: HBoxContainer
+var _rotation_info: Label
+var _rotation_toggle: Button
+var _rotation_note: Label
+var _rotation_target_buttons: Dictionary = {}
 var _wuxing_box: VBoxContainer
 var _wuxing_info_label: Label
 var _station_buttons: Array = []
@@ -637,6 +645,53 @@ func _build_selection_panel() -> void:
 	_leave_button.pressed.connect(_on_leave_pressed)
 	_building_actions.add_child(_leave_button)
 
+	_rotation_box = VBoxContainer.new()
+	_rotation_box.name = "RotationActions"
+	_rotation_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rotation_box.add_theme_constant_override("separation", 4)
+	_rotation_box.visible = false
+	vbox.add_child(_rotation_box)
+	_rotation_title = Label.new()
+	_rotation_title.add_theme_font_size_override("font_size", 11)
+	_rotation_title.add_theme_color_override("font_color", Defs.COL_GOLD)
+	_rotation_box.add_child(_rotation_title)
+	_rotation_info = Label.new()
+	_rotation_info.name = "RotationInfo"
+	_rotation_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rotation_info.custom_minimum_size = Vector2(190.0, 0.0)
+	_rotation_info.add_theme_font_size_override("font_size", 10)
+	_rotation_info.add_theme_color_override("font_color", Defs.COL_TEXT)
+	_rotation_box.add_child(_rotation_info)
+	_rotation_targets = HBoxContainer.new()
+	_rotation_targets.name = "RotationTargets"
+	_rotation_targets.add_theme_constant_override("separation", 4)
+	_rotation_box.add_child(_rotation_targets)
+	for tier in [0, 1]:
+		var rt := Button.new()
+		rt.name = "RotationTarget%d" % int(tier)
+		rt.focus_mode = Control.FOCUS_NONE
+		rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rt.custom_minimum_size = Vector2(0.0, 24.0)
+		rt.add_theme_font_size_override("font_size", 11)
+		rt.pressed.connect(_on_rotation_target_pressed.bind(int(tier)))
+		_rotation_targets.add_child(rt)
+		_rotation_target_buttons[int(tier)] = rt
+	_rotation_toggle = Button.new()
+	_rotation_toggle.name = "RotationToggle"
+	_rotation_toggle.focus_mode = Control.FOCUS_NONE
+	_rotation_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rotation_toggle.custom_minimum_size = Vector2(0.0, 26.0)
+	_rotation_toggle.add_theme_font_size_override("font_size", 11)
+	_rotation_toggle.pressed.connect(_on_rotation_toggle_pressed)
+	_rotation_box.add_child(_rotation_toggle)
+	_rotation_note = Label.new()
+	_rotation_note.name = "RotationNote"
+	_rotation_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rotation_note.custom_minimum_size = Vector2(190.0, 0.0)
+	_rotation_note.add_theme_font_size_override("font_size", 10)
+	_rotation_note.add_theme_color_override("font_color", Defs.COL_TEXT_DIM)
+	_rotation_box.add_child(_rotation_note)
+
 	_wendao_box = VBoxContainer.new()
 	_wendao_box.name = "WendaoActions"
 	_wendao_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1089,6 +1144,11 @@ func _apply_static_texts() -> void:
 	if _recruit_button != null:
 		_recruit_button.text = Loc.t("hud.wendao.recruit")
 		_wendao_note.text = Loc.t("hud.wendao.note")
+	if _rotation_title != null:
+		_rotation_title.text = Loc.t("hud.rotation.title")
+		_rotation_note.text = Loc.t("hud.rotation.note")
+	for tier in _rotation_target_buttons:
+		_rotation_target_buttons[tier].text = Loc.t("hud.rotation.target.%d" % int(tier))
 	for root_id in _wendao_target_buttons:
 		_wendao_target_buttons[root_id].text = Loc.t("wendao.root." + str(root_id))
 	if _recipe_label != null:
@@ -1384,6 +1444,7 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		_recipe_note.visible = false
 		_actions_note.visible = false
 		_building_actions.visible = false
+		_rotation_box.visible = false
 		_wendao_box.visible = false
 		_wuxing_box.visible = false
 		return
@@ -1487,6 +1548,9 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 				_actions_note.text = Loc.t("hud.actions_note.elsewhere")
 	else:
 		_actions_note.visible = false
+	_rotation_box.visible = sel.kind == "xiulian"
+	if _rotation_box.visible:
+		_refresh_rotation_panel(w, sel)
 	_wendao_box.visible = sel.kind == Defs.WENDAO_KIND
 	if _wendao_box.visible:
 		_refresh_wendao_panel(w, sel)
@@ -1494,6 +1558,51 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 	if _wuxing_box.visible:
 		_refresh_wuxing_panel(w, sel)
 	_queue_sel_scroll_fit()
+
+
+func _refresh_rotation_panel(w, sel) -> void:
+	var unlocked: bool = w.rotation_unlocked()
+	var enabled: bool = bool(sel.rotation_enabled)
+	var chosen: int = int(sel.rotation_tier)
+	var valid_target: bool = chosen == 0 or chosen == 1
+	_rotation_targets.visible = unlocked
+	_rotation_toggle.visible = unlocked
+	_rotation_note.visible = unlocked
+	_rotation_note.text = Loc.t("hud.rotation.note")
+	if not unlocked:
+		_rotation_info.text = Loc.t("hud.rotation.info_locked")
+		_rotation_info.add_theme_color_override("font_color", Defs.COL_TEXT_DIM)
+		return
+	var target_text: String = Loc.t("hud.rotation.target.%d" % chosen) if valid_target else ""
+	for tier in _rotation_target_buttons:
+		var rt: Button = _rotation_target_buttons[tier]
+		var active: bool = valid_target and int(tier) == chosen
+		rt.disabled = false
+		rt.text = Loc.t("hud.rotation.target.%d" % int(tier)) + (Loc.t("hud.rotation.chosen_mark") if active else "")
+		rt.modulate = Color(1.0, 0.86, 0.55) if active else Color(1.0, 1.0, 1.0)
+		rt.tooltip_text = Loc.t("hud.rotation.tip.target_current") if active and enabled else (Loc.t("hud.rotation.tip.target_paused") if active else Loc.t("hud.rotation.tip.target_pick"))
+	if not valid_target:
+		_rotation_info.text = Loc.t("hud.rotation.info_unselected")
+		_rotation_info.add_theme_color_override("font_color", Defs.COL_GOLD)
+	elif enabled:
+		if int(sel.occupant) != -1:
+			var d = w.disciples[int(sel.occupant)]
+			_rotation_info.text = Loc.tf("hud.rotation.info_active", [w.disciple_name_at(d.index), Defs.realm_name(str(d.realm)), target_text])
+			_rotation_info.add_theme_color_override("font_color", Defs.COL_OK)
+		else:
+			_rotation_info.text = Loc.tf("hud.rotation.info_waiting", [target_text])
+			_rotation_info.add_theme_color_override("font_color", Defs.COL_GOLD)
+	else:
+		_rotation_info.text = Loc.tf("hud.rotation.info_paused", [target_text])
+		_rotation_info.add_theme_color_override("font_color", Defs.COL_TEXT)
+	_rotation_toggle.disabled = not enabled and not valid_target
+	if enabled:
+		_rotation_toggle.text = Loc.t("hud.rotation.pause")
+		_rotation_toggle.tooltip_text = Loc.t("hud.rotation.tip.pause")
+	else:
+		_rotation_toggle.text = Loc.t("hud.rotation.start") if valid_target else Loc.t("hud.rotation.choose_first")
+		_rotation_toggle.tooltip_text = Loc.tf("hud.rotation.tip.start", [target_text]) if valid_target else Loc.t("hud.rotation.tip.choose_first")
+	_rotation_toggle.modulate = Color(1.0, 0.86, 0.55) if enabled else Color(1.0, 1.0, 1.0)
 
 
 func _refresh_wendao_panel(w, sel) -> void:
@@ -2030,6 +2139,31 @@ func _on_speed_pressed(s: int) -> void:
 
 func _on_banner_pressed() -> void:
 	skip_requested.emit()
+
+
+func _on_rotation_target_pressed(tier: int) -> void:
+	if world == null or _rotation_selected_room() == null:
+		return
+	var room = _rotation_selected_room()
+	rotation_requested.emit(bool(room.rotation_enabled), tier)
+
+
+func _on_rotation_toggle_pressed() -> void:
+	var room = _rotation_selected_room()
+	if world == null or room == null or not world.rotation_unlocked():
+		return
+	if room.rotation_enabled:
+		rotation_requested.emit(false, int(room.rotation_tier))
+	elif int(room.rotation_tier) == 0 or int(room.rotation_tier) == 1:
+		rotation_requested.emit(true, int(room.rotation_tier))
+
+
+func _rotation_selected_room():
+	if world == null or not world.buildings.has(_ring_selected):
+		return null
+	if str(_ring_selected.kind) != "xiulian":
+		return null
+	return _ring_selected
 
 
 func _on_assign_pressed(i: int) -> void:

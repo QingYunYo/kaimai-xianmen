@@ -3,11 +3,12 @@ extends RefCounted
 
 const Defs := preload("res://scripts/sim/game_defs.gd")
 const StorageRing := preload("res://scripts/sim/storage_ring.gd")
-const SAVE_SCHEMA := 6
+const SAVE_SCHEMA := 7
 const LEGACY_SAVE_SCHEMA := 2
 const WENDAO_LEGACY_SCHEMA := 3
 const WUXING_LEGACY_SCHEMA := 4
 const WUXING_FIELDS_SCHEMA := 5
+const MANUAL_RECIPE_SCHEMA := 6
 const RARE_FIELDS := ["xuanyin_field", "zixia_field"]
 const CARD_FIRST := "first_breakthrough"
 const CARD_SECOND := "second_breakthrough"
@@ -33,6 +34,8 @@ class Building:
 	var total_produced: Dictionary = {}
 	var occupant: int = -1
 	var out_cursor: int = 0
+	var rotation_enabled: bool = false
+	var rotation_tier: int = -1
 
 
 class Disciple:
@@ -652,9 +655,61 @@ func unassign_disciple(disciple_index: int) -> bool:
 	var room: Building = d.assigned_room
 	room.occupant = -1
 	room.crafting = false
+	# 手点召回即接管这间修炼室，保留所选境界但不再自动补人。
+	room.rotation_enabled = false
 	d.assigned_room = null
 	d.phase = "idle"
 	d.waiting_for_pill = false
+	return true
+
+
+func rotation_unlocked() -> bool:
+	return int(stats.get("second_breakthroughs", 0)) >= 1
+
+
+func _valid_rotation_tier(tier: int) -> bool:
+	return tier == 0 or tier == 1
+
+
+func rotation_candidate_index(room) -> int:
+	if not rotation_unlocked() or room == null or not buildings.has(room):
+		return -1
+	if str(room.kind) != "xiulian" or not room.rotation_enabled or not _valid_rotation_tier(int(room.rotation_tier)):
+		return -1
+	if int(room.occupant) != -1:
+		return -1
+	for d in disciples:
+		if d.realm_tier != int(room.rotation_tier):
+			continue
+		if d.phase == "idle" and d.assigned_room == null and d.stationed_at == null and Defs.CULTIVATION_RULES.has(d.realm_tier):
+			return d.index
+	return -1
+
+
+func _fill_room_rotation(room) -> bool:
+	var candidate: int = rotation_candidate_index(room)
+	if candidate < 0 or not assign_disciple(candidate, room):
+		return false
+	events.append({"type": "rotation_assigned", "disciple": candidate, "origin": room.origin, "realm_tier": int(room.rotation_tier)})
+	return true
+
+
+## 启用或更换目标只影响今后补位，不逐出在室者；关闭（含手动召回）保留目标境界。
+func set_room_rotation(room, enabled: bool, tier: int = -1) -> bool:
+	if typeof(room) != TYPE_OBJECT or room == null or not (room is Building) or not buildings.has(room) or str(room.kind) != "xiulian":
+		return false
+	if not rotation_unlocked():
+		return false
+	if tier >= 0 and not _valid_rotation_tier(tier):
+		return false
+	var chosen: int = tier if tier >= 0 else int(room.rotation_tier)
+	if enabled and not _valid_rotation_tier(chosen):
+		return false
+	room.rotation_enabled = enabled
+	if tier >= 0:
+		room.rotation_tier = tier
+	if enabled and int(room.occupant) == -1:
+		_fill_room_rotation(room)
 	return true
 
 
@@ -1189,6 +1244,8 @@ func _settle_breakthrough(d: Disciple) -> void:
 		_inc_stat("jindan_breakthroughs")
 		events.append({"type": "jindan_reached", "disciple": d})
 	events.append({"type": "breakthrough_settled", "disciple": d, "first": first, "realm_tier": d.realm_tier, "became_second": became_second})
+	if room != null and room.rotation_enabled:
+		_fill_room_rotation(room)
 	_sync_guides()
 
 
@@ -1439,6 +1496,10 @@ func step_tick() -> void:
 			"wendao":
 				_step_wendao(b)
 	_step_belts()
+	# 新入册、被召回或刚解除驻派的合格弟子，从下一息起可补入轮值空室。
+	for b in buildings:
+		if b.kind == "xiulian" and b.rotation_enabled and int(b.occupant) == -1:
+			_fill_room_rotation(b)
 	if vein_awake and vein_wake_ticks < Defs.VEIN_WAKE_TICKS:
 		vein_wake_ticks += 1
 	_sync_guides()
@@ -1467,6 +1528,7 @@ func _building_to_dict(b: Building) -> Dictionary:
 		"bonus_units": b.bonus_units,
 		"input_buf": b.input_buf.duplicate(true), "output_buf": b.output_buf.duplicate(true),
 		"total_produced": b.total_produced.duplicate(true), "occupant": b.occupant, "out_cursor": b.out_cursor,
+		"rotation_enabled": b.rotation_enabled, "rotation_tier": b.rotation_tier,
 	}
 
 
@@ -1511,7 +1573,7 @@ func to_save_dict() -> Dictionary:
 
 func restore_from_save_dict(data: Dictionary) -> bool:
 	var schema: int = int(data.get("schema", -1))
-	if not [SAVE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
+	if not [SAVE_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
 		return false
 	if schema >= WUXING_LEGACY_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
 		return false
@@ -1525,11 +1587,11 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	var vp: int = int(data["vein_progress"])
 	if et < 0 or caskets < 0 or vp < 0 or vp > Defs.VEIN_GOAL:
 		return false
-	if schema == SAVE_SCHEMA and not storage_ring.restore(data.get("storage_ring", null)):
+	if schema >= MANUAL_RECIPE_SCHEMA and not storage_ring.restore(data.get("storage_ring", null)):
 		_restore_failed()
 		return false
 	_reset_runtime()
-	if schema == SAVE_SCHEMA:
+	if schema >= MANUAL_RECIPE_SCHEMA:
 		storage_ring.restore(data["storage_ring"])
 	for i in Defs.DISCIPLE_DEFS.size():
 		var fresh := Disciple.new()
@@ -1838,7 +1900,7 @@ func _restore_building(kind: String, origin: Vector2i, raw: Dictionary, schema: 
 	for cell in footprint_cells(kind, origin):
 		if not in_bounds(cell) or is_terrain_blocked(cell) or occupied.has(cell) or belts.has(cell):
 			return false
-	if kind == "danlu" and schema >= SAVE_SCHEMA:
+	if kind == "danlu" and schema >= MANUAL_RECIPE_SCHEMA:
 		if typeof(raw.get("recipe_id", null)) != TYPE_STRING:
 			return false
 		var chosen: String = str(raw["recipe_id"])
@@ -1871,6 +1933,21 @@ func _restore_building(kind: String, origin: Vector2i, raw: Dictionary, schema: 
 			return false
 		if category == "machine" and b.bonus_units != 0 and not b.crafting:
 			return false
+	if schema >= SAVE_SCHEMA:
+		if typeof(raw.get("rotation_enabled", null)) != TYPE_BOOL or typeof(raw.get("rotation_tier", null)) not in [TYPE_INT, TYPE_FLOAT]:
+			return false
+		var rot_enabled: bool = bool(raw["rotation_enabled"])
+		var rot_tier: int = int(raw["rotation_tier"])
+		if str(def.get("category", "")) != "cultivation":
+			if rot_enabled or rot_tier != -1:
+				return false
+		else:
+			if rot_tier != -1 and not _valid_rotation_tier(rot_tier):
+				return false
+			if rot_enabled and (not rotation_unlocked() or not _valid_rotation_tier(rot_tier)):
+				return false
+			b.rotation_enabled = rot_enabled
+			b.rotation_tier = rot_tier
 	b.occupant = int(raw.get("occupant", -1))
 	b.out_cursor = maxi(0, int(raw.get("out_cursor", 0)))
 	if b.occupant < -1 or b.occupant >= Defs.DISCIPLE_DEFS.size() + Defs.RECRUIT_NAMES.size():
@@ -1886,7 +1963,7 @@ func _restore_building(kind: String, origin: Vector2i, raw: Dictionary, schema: 
 	if str(def.get("category", "")) == "machine" and b.active_recipe_id != "":
 		if not _recipes_for_kind(kind).has(b.active_recipe_id) or not _recipe_available(b, b.active_recipe_id):
 			return false
-	if schema >= SAVE_SCHEMA and str(def.get("category", "")) == "machine":
+	if schema >= MANUAL_RECIPE_SCHEMA and str(def.get("category", "")) == "machine":
 		if b.crafting and (b.active_recipe_id == "" or b.active_recipe_id != b.recipe_id):
 			return false
 		if not b.crafting and b.active_recipe_id != "":

@@ -547,7 +547,7 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	_check(qing.progress_ticks == 5 and qing.bonus_units == 75 and chiyang.progress_ticks == 5 and chiyang.bonus_units == 75, "两圃均在生长且余量75非整百分比")
 	_check(_w.belts[b2_origin].item == "lingshi" and _w.belts[b2_origin].steps == 2 and _w.belts[b2_origin].bonus_units == 10 and _w.belts[b1_origin].item == "" and _w.belts[Vector2i(8, 12)].item == "", "灵石经水运已换到第二格仍在途，带步骤进度2与水运余量10，首格与第三格空")
 	var saved: Dictionary = _w.to_save_dict()
-	_check(int(saved["schema"]) == 6 and saved.has("wendao") and saved["stats"].has("caskets_crafted") and saved["stats"].has("gardens_built") and saved["stats"].has("station_assigned") and saved.has("storage_ring"), "新档写schema6、储物戒和新统计")
+	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and saved.has("wendao") and saved["stats"].has("caskets_crafted") and saved["stats"].has("gardens_built") and saved["stats"].has("station_assigned") and saved.has("storage_ring"), "新档写当前schema、储物戒和新统计")
 	var d0_saved: Dictionary = saved["disciples"][0]
 	var bwsaved: Dictionary = saved["buildings"][0]
 	_check(d0_saved.has("stationed_at_origin") and d0_saved["stationed_at_origin"] == [A.x, A.y], "弟子驻派位置序列化为锚点坐标")
@@ -680,7 +680,7 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	_check(migrated.belt_bonus_percent() == 0 and migrated.root_qi_percent("wood") == 5, "旧档无水源仍零水运，木气运可立即生效")
 	_check(migrated.can_build(Defs.TIANGONG_KIND) and migrated.place_building(Defs.QINGYA_PLOT_KIND, A) != null and migrated.stats["gardens_built"] == 1, "迁移后可实际落建新设施")
 	var upgraded: Dictionary = migrated.to_save_dict()
-	_check(int(upgraded["schema"]) == 6 and upgraded["stats"]["gardens_built"] == 1 and upgraded["buildings"].back().has("bonus_units") and upgraded.has("storage_ring"), "再存升schema6并带齐新字段与空储物戒")
+	_check(int(upgraded["schema"]) == SimWorld.SAVE_SCHEMA and upgraded["stats"]["gardens_built"] == 1 and upgraded["buildings"].back().has("bonus_units") and upgraded.has("storage_ring"), "再存升当前schema并带齐新字段与空储物戒")
 
 
 func _garden_produced_events(target) -> int:

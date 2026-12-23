@@ -199,7 +199,7 @@ func _test_honor_once_across_reload() -> void:
 	_check(settled.get("became_second", true) == false and settled.get("first", true) == false and settled.get("realm_tier", 0) == 2, "结丹结算同样不误标二破解锁")
 	var d2 = _append(w, "jingxing", "water", 0, 0)
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 6 and saved.has("storage_ring"), "存档升为 schema6 并带储物戒字段")
+	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 7 and saved.has("storage_ring"), "存档升为当前 schema 并带储物戒字段")
 	var w2 = SimWorld.new()
 	_check(w2.restore_from_save_dict(saved), "仅加载内存保存字典，不读写真实档")
 	_check(int(w2.stats["second_breakthroughs"]) == 1 and w2.wendao_unlocked() and w2.pending_cards.is_empty(), "读档恢复二破历史与已领卡状态，不重塞旧荣誉卡或重置解锁")

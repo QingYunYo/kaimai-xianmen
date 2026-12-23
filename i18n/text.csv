@@ -588,3 +588,23 @@ hud.ring.reason.recipe_unselected,丹炉尚未选择丹方
 hud.ring.reason.not_accepted,不是当前方需要的原料
 hud.ring.reason.input_full,炉前这类原料已满4份
 toast.ring_item_returned,已将%s×1送回%s，炉前已有 %d/%d。
+hud.rotation.title,自动轮值
+hud.rotation.target.0,炼气境
+hud.rotation.target.1,筑基境
+hud.rotation.chosen_mark, ✓
+hud.rotation.info_locked,双璧开启后解锁：可按炼气或筑基目标自动补位。
+hud.rotation.info_unselected,尚未选择目标。先选炼气境或筑基境，再开启轮值。
+hud.rotation.info_paused,已暂停，当前目标：%s。在室弟子不逐出；点开启后按名册补入空闲的同境弟子。
+hud.rotation.info_active,%s（%s）在室轮值，下一次补位目标：%s。突破离室后自动换人。
+hud.rotation.info_waiting,待命中，下一次补位目标：%s。暂无空闲的同境弟子，新入册或空闲后会自动补入。
+hud.rotation.note,手动召回会暂停并保留目标；派驻弟子不参与。
+hud.rotation.start,开启自动轮值
+hud.rotation.pause,暂停轮值（保留目标）
+hud.rotation.choose_first,先选目标境界
+hud.rotation.tip.target_current,当前正在轮值；点击可保持自动并补入空闲同境弟子。
+hud.rotation.tip.target_paused,当前已选目标但轮值暂停；点击保留暂停设置。
+hud.rotation.tip.target_pick,选择%s后：已开启则立即按新目标补位；暂停中则先记下目标。
+hud.rotation.tip.pause,暂停自动补位。在室弟子继续修炼，目标会保留。
+hud.rotation.tip.start,开启后立即按%s从在册空闲弟子中补位。
+hud.rotation.tip.choose_first,先点上面的炼气境或筑基境，再开启轮值。
+toast.rotation_assigned,自动轮值：%s已进入修炼室，开始%s境修炼。

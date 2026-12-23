@@ -148,6 +148,7 @@ func _ready() -> void:
 	hud.recruit_requested.connect(_on_hud_recruit)
 	hud.wendao_target_requested.connect(_on_hud_wendao_target)
 	hud.station_requested.connect(_on_hud_station)
+	hud.rotation_requested.connect(_on_hud_rotation)
 	hud.ring_return_requested.connect(_on_hud_ring_return)
 	hud.card_acknowledged.connect(_on_card_acknowledged)
 	hud.overview_requested.connect(_toggle_overview)
@@ -1034,6 +1035,10 @@ func _drain_events() -> void:
 			var leave_index: int = int(ev.get("disciple", -1))
 			if leave_index >= 0 and leave_index < world.disciples.size():
 				hud.show_toast(Loc.tf("toast.disciple_unstationed", [world.disciple_name_at(leave_index)]))
+		elif t == "rotation_assigned":
+			var rot_index: int = int(ev.get("disciple", -1))
+			if rot_index >= 0 and rot_index < world.disciples.size():
+				hud.show_toast(Loc.tf("toast.rotation_assigned", [world.disciple_name_at(rot_index), Defs.realm_name(str(world.disciples[rot_index].realm))]))
 		elif t == "casket_crafted":
 			hud.show_toast(Loc.tf("toast.casket_crafted", [int(ev.get("amount", 1)), world.creation_caskets]))
 		elif t == "danlu_recipe_changed":
@@ -1899,6 +1904,16 @@ func _on_hud_unassign() -> void:
 	if selected.kind != "xiulian" or selected.occupant == -1:
 		return
 	world.unassign_disciple(selected.occupant)
+
+
+func _on_hud_rotation(enabled: bool, tier: int) -> void:
+	if not is_world_interactive() or selected == null or not world.buildings.has(selected):
+		return
+	if selected.kind != "xiulian":
+		return
+	if world.set_room_rotation(selected, enabled, tier):
+		_drain_events()
+		_refresh_hud()
 
 
 func _on_hud_recruit() -> void:
