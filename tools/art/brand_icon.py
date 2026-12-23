@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 BRAND = ROOT / "assets" / "brand"
 SHOTS = ROOT / "docs" / "screenshots"
+ROOT_ICON = ROOT / "icon.svg"
 NEAREST = Image.Resampling.NEAREST
 
 # Fixed opaque sRGB palette — no alpha blending, antialiasing or gradients in icons.
@@ -656,7 +657,9 @@ def generate() -> dict[str, object]:
         sizes=[(s, s) for s in ICO_SIZES],
         append_images=[frames[s] for s in ICO_SIZES if s != 256],
     )
-    (BRAND / "kaishan_icon.svg").write_text(make_svg(master), encoding="utf-8", newline="\n")
+    svg_text = make_svg(master)
+    (BRAND / "kaishan_icon.svg").write_text(svg_text, encoding="utf-8", newline="\n")
+    ROOT_ICON.write_text(svg_text, encoding="utf-8", newline="\n")
     hero = make_hero(master)
     sizesheet = make_size_sheet(frames)
     hero.save(SHOTS / "kaishan-icon-jade-seal.png", format="PNG")
@@ -726,6 +729,8 @@ def validate_outputs(built: dict[str, object]) -> None:
     assert "<image" not in svg_text and "<text" not in svg_text
     svg_bytes = svg_path.read_bytes()
     print(f"OK kaishan_icon.svg         viewBox=0 0 64 64 crispEdges rects={len(rects)} raster-free bytes={len(svg_bytes)} sha256={_sha(svg_bytes)}")
+    assert ROOT_ICON.read_bytes() == svg_bytes, "root icon.svg must match the canonical brand SVG"
+    print(f"OK icon.svg (repo root)     identical to brand SVG, bytes={len(svg_bytes)} sha256={_sha(svg_bytes)}")
 
     print("== previews (presentation RGB; icon pixels stay RGBA above) ==")
     for name, size in (("kaishan-icon-jade-seal.png", (1360, 900)), ("kaishan-icon-sizes.png", (1320, 1010))):

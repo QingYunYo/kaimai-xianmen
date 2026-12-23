@@ -35,6 +35,7 @@ func _test_wiring() -> void:
 	var svg: String = _read_text(BRAND + "kaishan_icon.svg")
 	_check(FileAccess.get_sha256(BRAND + "kaishan_icon.svg") == SVG_SHA and svg.contains('viewBox="0 0 64 64"') and svg.contains('shape-rendering="crispEdges"'), "运行时 SVG 是定稿的硬边 64×64 矢量像素版本")
 	_check(svg.count("<rect") == 1343 and not svg.contains("<text") and not svg.contains("<image") and not svg.to_lower().contains("#478cbf"), "图标由内嵌原创矩形组成，无字体、位图、网络依赖或 Godot 默认机器人配色")
+	_check(FileAccess.get_sha256("res://icon.svg") == SVG_SHA and _read_text("res://icon.svg") == svg, "根目录 icon.svg 就是同一份原创青玉灵印，不留默认 Godot 占位")
 	var script: String = _read_text("res://tools/art/brand_icon.py")
 	_check(script.contains("KAI_MASTER") and script.contains("MAI_MASTER") and script.contains("def build_32") and script.contains("def build_16") and script.contains("def make_svg"), "原创点阵、32/16独立重绘与矢量输出均由可复现生成器保存")
 
