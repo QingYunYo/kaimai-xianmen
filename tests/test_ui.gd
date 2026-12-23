@@ -76,7 +76,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	for tid in ["belt", "julingzhen", "danlu", "xiulian"]:
 		_check(m.hud._tool_buttons[tid].visible, "starter tool visible: " + tid)
 	_check(not m.hud._tool_buttons["julingshi"].visible, "julingshi tool hidden before first breakthrough")
-	_check(m.hud._tool_buttons.size() == 6 and m.hud._tool_buttons.has("wendaotai") and not m.hud._tool_buttons["wendaotai"].visible and not m.hud._tool_buttons.has("lingtian"), "toolbar adds a hidden wendao tool after the five earlier tools, with no player herb field")
+	_check(m.hud._tool_buttons.size() == 9 and m.hud._tool_buttons.has("wendaotai") and not m.hud._tool_buttons["wendaotai"].visible and not m.hud._tool_buttons[Defs.TIANGONG_KIND].visible and not m.hud._tool_buttons[Defs.QINGYA_PLOT_KIND].visible and not m.hud._tool_buttons[Defs.CHIYANG_PLOT_KIND].visible and not m.hud._tool_buttons.has("lingtian"), "toolbar reserves nine tools; wendao and wuxing facilities stay hidden until unlocked")
 	m._on_left_click_tile(Vector2i(35, 15))
 	_check(m.selected == null and m.hud._toast.text == Loc.t("toast.landmark_locked.lingyan_b"), "locked second eye cannot be selected before first breakthrough and explains why: selected [%s], toast [%s]" % [str(m.selected), m.hud._toast.text])
 	m.selected = w.building_at(Vector2i(35, 15))
@@ -100,7 +100,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	var machine = w.building_at(Vector2i(30, 22))
 	_check(m.selected == machine and m.hud._sel_panel.visible, "clicking any footprint tile selects the building")
 	_check(m.hud._sel_title.text == Defs.building_name("julingzhen"), "selection title uses building name")
-	_check(m.hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("lingye")]), "idle machine explains its product")
+	_check(m.hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("lingye")]), "idle machine explains its product: got [%s] expected [%s]" % [m.hud._status_label.text, Loc.tf("hud.desc.product", [Defs.recipe_name("lingye")])])
 	_check(m.hud._detail_label.text.contains(Defs.item_name("qi")) and m.hud._detail_label.text.contains("2"), "machine detail lists two qi per lingye")
 	_check(m._demolish_single_tile(Vector2i(30, 22)), "demolish removes the whole two-by-two building")
 	_check(w.creation_caskets == 6 and not w.has_building_kind("julingzhen"), "demolishing returns exactly one casket for a two-by-two building")
@@ -133,8 +133,13 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._refresh_hud()
 	var danlu = w.building_at(Vector2i(30, 22))
 	_check(m.selected == danlu and m.hud._sel_title.text == Defs.building_name("danlu"), "danlu selected for recipe controls")
-	_check(m.hud._recipe_buttons[0].visible and not m.hud._recipe_buttons[1].visible, "only qi-gathering pill is offered before first breakthrough")
-	_check(m.hud._recipe_buttons[0].text.contains(Loc.t("hud.recipe.current_mark")), "current recipe marked in HUD")
+	_check(danlu.recipe_id == "" and m.hud._status_label.text == Loc.t("hud.desc.recipe_unselected") and m.hud._advice_label.text == Loc.t("hud.advice.recipe_unselected") and m.hud._recipe_label.text == Loc.t("hud.desc.recipe_none"), "a newly built furnace opens without a recipe and explains that it needs a manual choice")
+	_check(m.hud._recipe_buttons[0].visible and m.hud._recipe_buttons[0].disabled == false and not m.hud._recipe_buttons[1].visible and not m.hud._recipe_buttons[0].text.contains(Loc.t("hud.recipe.current_mark")), "only qi-gathering pill is offered before first breakthrough, with no recipe preselected")
+	m._on_hud_recipe("juqi_dan")
+	m._refresh_hud()
+	_check(danlu.recipe_id == "juqi_dan" and m.hud._recipe_buttons[0].text.contains(Loc.t("hud.recipe.current_mark")) and m.hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", [Defs.recipe_name("juqi_dan")]), "manual HUD choice sets the actual furnace recipe and marks it current")
+	var qi_detail: String = m.hud._detail_label.text
+	_check(qi_detail.contains(Loc.tf("hud.desc.input_part", [Defs.item_name("lingye"), 0, 1])) and qi_detail.contains(Loc.tf("hud.desc.output_part", [Defs.item_name("juqi_dan"), 0, 1, 0])), "selected recipe lists its real ingredients and pill output")
 	m._on_hud_recipe("zhuji_dan")
 	_check(danlu.recipe_id == "juqi_dan", "locked foundation recipe cannot be selected")
 	m._on_hud_recipe("lingye")
@@ -586,7 +591,7 @@ func _check_cards_and_codex(m, w) -> void:
 	_check(hud._codex_body.text.contains(Loc.tf("hud.codex.items.use", [Loc.t("hud.codex.items.use.qingya_cao")])), "discovered herb lists its real uses")
 	w.stats["juqi_dan"] = maxi(1, int(w.stats.get("juqi_dan", 0)))
 	m._refresh_hud()
-	_check(hud._codex_body.text.contains("丹方：聚气丹，灵液×1 + 青芽草×1 → 聚气丹×1（6 秒）"), "discovered pill derives its recipe from simulation data")
+	_check(hud._codex_body.text.contains(Loc.tf("hud.codex.items.recipe", [Defs.recipe_name("juqi_dan"), "灵液×1 + 青芽草×1 → 聚气丹×1（6 秒）"])), "discovered pill derives its recipe name and formula from simulation data")
 	_check(hud._codex_body.text.contains(Loc.t("hud.codex.items.use.juqi_dan")), "discovered pill explains how disciples consume it")
 	_check(not hud._codex_body.text.contains(Loc.t("hud.codex.items.use.zhuji_dan")), "undiscovered pill does not leak its usage details")
 	hud._on_codex_tab_pressed("vein")
@@ -685,31 +690,40 @@ func _check_post_unlock_controls_and_descriptions(m, w, danlu) -> void:
 	m._handle_key(_key(KEY_5))
 	_check(m.tool_id == "julingshi", "key 5 selects newly unlocked julingshi")
 	m._handle_key(_key(KEY_0))
-	# Select danlu and preselect the foundation recipe; recipe switching affects only the next furnace.
+	# After the first breakthrough both pill recipes are offered; switching is an explicit player action.
 	m._on_left_click_tile(Vector2i(30, 22))
 	m._refresh_hud()
-	_check(m.selected == danlu and hud._recipe_buttons[1].visible, "unlocked danlu HUD now offers foundation pill")
+	_check(m.selected == danlu and hud._recipe_buttons[0].visible and hud._recipe_buttons[1].visible and hud._recipe_buttons[0].disabled == false and hud._recipe_buttons[1].disabled == false, "unlocked idle danlu offers both pill recipes for manual selection")
 	m._on_hud_recipe("zhuji_dan")
 	m._refresh_hud()
-	_check(danlu.recipe_id == "zhuji_dan", "player can switch danlu recipe after first breakthrough")
-	_check(hud._recipe_buttons[1].text.contains(Loc.t("hud.recipe.current_mark")), "newly selected foundation recipe marked current")
+	_check(danlu.recipe_id == "zhuji_dan" and hud._recipe_buttons[1].text == Loc.t("hud.recipe.zhuji_dan") + Loc.t("hud.recipe.current_mark") and not hud._recipe_buttons[0].text.contains(Loc.t("hud.recipe.current_mark")), "player can select the foundation recipe after first breakthrough and it is marked current")
 	_check(hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", [Defs.recipe_name("zhuji_dan")]), "recipe label follows the selection")
-	# A furnace already running the old order is unaffected by that selection.
+	# A different manual choice before opening updates the actual order; while crafting every switch is locked.
+	_check(hud._recipe_note.visible == false, "an idle furnace with a chosen recipe shows no pending-selection warning")
+	m._on_hud_recipe("juqi_dan")
+	m._refresh_hud()
+	_check(danlu.recipe_id == "juqi_dan" and hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", [Defs.recipe_name("juqi_dan")]), "an idle furnace can be switched back to qi-gathering before any ingredients are committed")
 	danlu.active_recipe_id = "juqi_dan"
 	danlu.crafting = true
 	danlu.progress_ticks = 30
 	m._refresh_hud()
-	_check(hud._recipe_buttons[0].text.contains(Loc.t("hud.recipe.crafting_mark")) and not hud._recipe_buttons[0].text.contains(Loc.t("hud.recipe.current_mark")), "in-progress recipe gets separate crafting marker")
-	_check(hud._recipe_buttons[1].text.contains(Loc.t("hud.recipe.current_mark")) and not hud._recipe_buttons[1].text.contains(Loc.t("hud.recipe.crafting_mark")), "new selection gets current marker without claiming it is already crafting")
-	_check(hud._recipe_buttons[0].disabled == false and hud._recipe_note.visible, "recipe buttons stay clickable and show the in-progress explanation")
-	_check(hud._status_label.text == Loc.tf("hud.desc.state_crafting", [50]), "machine readout uses active recipe progress, not inverted percentage")
+	var qi_running_text: String = Loc.t("hud.recipe.juqi_dan") + Loc.t("hud.recipe.current_mark") + Loc.t("hud.recipe.crafting_mark")
+	_check(hud._recipe_buttons[0].text == qi_running_text and hud._recipe_buttons[0].disabled and hud._recipe_buttons[1].disabled, "the running recipe carries both current and crafting marks while all switch buttons are disabled")
+	_check(hud._recipe_note.visible and hud._recipe_note.text == Loc.t("hud.desc.recipe") and hud._recipe_buttons[0].tooltip_text == Loc.t("hud.recipe.crafting_lock") and hud._recipe_buttons[1].tooltip_text == Loc.t("hud.recipe.switch_lock"), "all buttons explain the in-furnace lock and distinguish the running recipe from another recipe")
+	_check(hud._status_label.text == Loc.tf("hud.desc.state_crafting", [50]), "machine readout uses the running recipe progress")
 	var detail: String = hud._detail_label.text
-	_check(detail.contains(Defs.item_name("juqi_dan")) and detail.contains(Defs.item_name("qingya_cao")) and detail.contains(Defs.item_name("lingye")) and not detail.contains(Defs.item_name("chiyang_hua")), "machine detail reflects the recipe actually being crafted, not the newly selected one")
+	_check(detail.contains(Defs.item_name("juqi_dan")) and detail.contains(Defs.item_name("qingya_cao")) and detail.contains(Defs.item_name("lingye")) and not detail.contains(Defs.item_name("chiyang_hua")), "in-progress inspector lists only the committed qi-gathering order")
+	m._on_hud_recipe("zhuji_dan")
+	m._refresh_hud()
+	_check(danlu.recipe_id == "juqi_dan" and danlu.active_recipe_id == "juqi_dan" and danlu.input_buf.get("lingye", 0) == 0 and hud._toast.text == Loc.t("toast.danlu_recipe_locked"), "a real HUD switch attempt during crafting is rejected with a clear locked toast and keeps the running order")
 	danlu.crafting = false
 	danlu.active_recipe_id = ""
 	danlu.progress_ticks = 0
 	m._refresh_hud()
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("zhuji_dan")]), "idle danlu previews newly selected foundation product")
+	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("juqi_dan")]) and not hud._recipe_buttons[0].disabled and not hud._recipe_buttons[1].disabled, "after collecting the furnace returns idle on its actual chosen recipe with switches enabled again")
+	m._on_hud_recipe("zhuji_dan")
+	m._refresh_hud()
+	_check(danlu.recipe_id == "zhuji_dan" and hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("zhuji_dan")]), "idle danlu previews the newly chosen foundation product")
 	# All fixed and player-building descriptions resolve, including wild fields.
 	for b in w.buildings:
 		m.selected = b
@@ -798,10 +812,12 @@ func _check_first_jindan_ui(m, w) -> void:
 	m._refresh_hud()
 	var order: Array = ["juqi_dan", "zhuji_dan", "peiyuan_dan", "ningjin_dan"]
 	_check(m.selected == furnace and hud._recipe_buttons.size() == 4 and w.available_recipes(furnace) == order, "selected furnace offers all four recipes in stable order")
+	_check(furnace.recipe_id == "" and hud._recipe_label.text == Loc.t("hud.desc.recipe_none") and hud._status_label.text == Loc.t("hud.desc.recipe_unselected"), "the newly built late-game furnace starts with no recipe selected")
 	for i in range(order.size()):
-		var expected_label: String = Loc.t("hud.recipe." + str(order[i])) + (Loc.t("hud.recipe.current_mark") if i == 0 else "")
-		_check(hud._recipe_buttons[i].visible and not hud._recipe_buttons[i].disabled and hud._recipe_buttons[i].text == expected_label, "recipe button %d is visible, enabled and localized for %s" % [i, str(order[i])])
-	_check(not hud._recipe_buttons[2].text.contains(Loc.t("hud.recipe.current_mark")) and not hud._recipe_buttons[3].text.contains(Loc.t("hud.recipe.current_mark")), "new pills exist as choices without claiming to be the initial recipe")
+		var expected_label: String = Loc.t("hud.recipe." + str(order[i]))
+		_check(hud._recipe_buttons[i].visible and not hud._recipe_buttons[i].disabled and hud._recipe_buttons[i].text == expected_label, "recipe button %d is visible, enabled and localized as an unchosen option for %s" % [i, str(order[i])])
+	for button in hud._recipe_buttons:
+		_check(not button.text.contains(Loc.t("hud.recipe.current_mark")) and button.get_combined_minimum_size().x <= hud._sel_scroll.size.x + 0.5, "no recipe is preselected and each full action-style label fits the dock")
 
 	# The four full formulas must wrap inside the fixed right dock at every supported UI scale.
 	var default_scale: float = hud.ui_scale_factor()
@@ -829,16 +845,18 @@ func _check_first_jindan_ui(m, w) -> void:
 
 	m._on_hud_recipe("peiyuan_dan")
 	m._refresh_hud()
-	_check(furnace.recipe_id == "peiyuan_dan" and hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", ["培元丹"]), "choosing peiyuan updates the live furnace and recipe label")
+	_check(furnace.recipe_id == "peiyuan_dan" and hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", [Defs.recipe_name("peiyuan_dan")]), "choosing peiyuan updates the live furnace and recipe label")
 	_check(hud._recipe_buttons[2].text == Loc.t("hud.recipe.peiyuan_dan") + Loc.t("hud.recipe.current_mark") and not hud._recipe_buttons[0].text.contains(Loc.t("hud.recipe.current_mark")), "peiyuan button gains the sole current marker")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", ["培元丹"]), "idle furnace previews its selected peiyuan product")
+	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("peiyuan_dan")]), "idle furnace previews its selected peiyuan recipe")
 	var peiyuan_detail: String = "\n".join([
+		Loc.tf("hud.desc.product", [Defs.recipe_name("peiyuan_dan")]),
 		Loc.tf("hud.desc.input_part", ["青芽草", 0, 1]),
 		Loc.tf("hud.desc.input_part", ["赤阳花", 0, 1]),
 		Loc.tf("hud.desc.input_part", ["灵液", 0, 2]),
 		Loc.tf("hud.desc.output_part", ["培元丹", 0, 1, 0]),
+		Loc.tf("hud.desc.storage_ring_empty", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]),
 	])
-	_check(hud._detail_label.text == peiyuan_detail, "peiyuan inspector lists exactly its three ingredients and one-pill output")
+	_check(hud._detail_label.text == peiyuan_detail, "peiyuan inspector lists its recipe, exactly three ingredients and one-pill output, then the storage ring")
 	var peiyuan_lacks := PackedStringArray()
 	for need in [["青芽草", 1], ["赤阳花", 1], ["灵液", 2]]:
 		peiyuan_lacks.append(Loc.tf("hud.advice.missing_item", [str(need[0]), int(need[1])]))
@@ -856,22 +874,24 @@ func _check_first_jindan_ui(m, w) -> void:
 	m._refresh_hud()
 	_check(int(furnace.output_buf.get("peiyuan_dan", 0)) == 1 and int(w.stats["peiyuan_dan_crafted"]) == peiyuan_before + 1, "real furnace completes one peiyuan on tick 80")
 	_check(int(furnace.input_buf["qingya_cao"]) == 0 and int(furnace.input_buf["chiyang_hua"]) == 0 and int(furnace.input_buf["lingye"]) == 0, "one peiyuan batch consumes just one qingya, one chiyang and two liquid")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", ["培元丹"]) and hud._advice_panel.visible and hud._advice_label.text == peiyuan_missing, "after collecting one peiyuan the idle inspector asks for the next batch")
+	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("peiyuan_dan")]) and hud._advice_panel.visible and hud._advice_label.text == peiyuan_missing, "after collecting one peiyuan the idle inspector asks for the next batch")
 	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.output_part", ["培元丹", 1, 1, peiyuan_before + 1])), "peiyuan detail shows current stock and cumulative output")
 
 	m._on_hud_recipe("ningjin_dan")
 	m._refresh_hud()
-	_check(furnace.recipe_id == "ningjin_dan" and hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", ["凝金丹"]), "player can switch the live furnace to ningjin after first breakthrough")
+	_check(furnace.recipe_id == "ningjin_dan" and hud._recipe_label.text == Loc.tf("hud.desc.recipe_now", [Defs.recipe_name("ningjin_dan")]), "player can switch the live furnace to ningjin after first breakthrough")
 	_check(hud._recipe_buttons[3].text == Loc.t("hud.recipe.ningjin_dan") + Loc.t("hud.recipe.current_mark") and not hud._recipe_buttons[2].text.contains(Loc.t("hud.recipe.current_mark")), "ningjin button is marked current and peiyuan no longer is")
-	_check(hud._status_label.text == Loc.tf("hud.desc.product", ["凝金丹"]), "idle furnace previews its selected ningjin product")
+	_check(hud._status_label.text == Loc.tf("hud.desc.product", [Defs.recipe_name("ningjin_dan")]), "idle furnace previews its selected ningjin recipe")
 	var ningjin_detail: String = "\n".join([
+		Loc.tf("hud.desc.product", [Defs.recipe_name("ningjin_dan")]),
 		Loc.tf("hud.desc.input_part", ["赤阳花", 0, 2]),
 		Loc.tf("hud.desc.input_part", ["玄阴参", 0, 1]),
 		Loc.tf("hud.desc.input_part", ["紫霞芝", 0, 1]),
 		Loc.tf("hud.desc.input_part", ["灵液", 0, 4]),
 		Loc.tf("hud.desc.output_part", ["凝金丹", 0, 1, 0]),
+		Loc.tf("hud.desc.storage_ring_empty", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]),
 	])
-	_check(hud._detail_label.text == ningjin_detail, "ningjin inspector lists four ingredients with exact required amounts")
+	_check(hud._detail_label.text == ningjin_detail, "ningjin inspector lists four ingredients with exact required amounts, then the storage ring")
 	var ningjin_lacks := PackedStringArray()
 	for need in [["赤阳花", 2], ["玄阴参", 1], ["紫霞芝", 1], ["灵液", 4]]:
 		ningjin_lacks.append(Loc.tf("hud.advice.missing_item", [str(need[0]), int(need[1])]))
@@ -1002,7 +1022,8 @@ func _check_first_jindan_ui(m, w) -> void:
 	_check(int(w.stats["jindan_breakthroughs"]) == jindan_before + 1 and w.creation_caskets == caskets_full and int(w.stats["second_breakthroughs"]) == seconds_full and w.pending_cards.is_empty(), "gold-core settlement adds a gold-core record only: no duplicate dual-jade honor, caskets or reward card")
 	_check(hud._toast.text == Loc.tf("toast.jindan_reached", [Defs.disciple_name(0)]) and hud._toast.text.contains("金丹") and not hud._bt_banner.visible, "gold-core completion closes the banner and shows a dedicated post-breakthrough toast")
 	_check(hud._advice_panel.visible and hud._advice_label.text == Loc.t("hud.advice.cultivation_vacant") and hud._status_label.text == Loc.t("hud.desc.state_vacant") and hud._building_actions.visible and not hud._leave_button.visible, "vacant room after gold-core settlement is labelled vacant, restores assignment controls and asks for an assignable disciple")
-	_check(hud._assign_buttons[0].disabled and hud._assign_buttons[0].text == Loc.tf("hud.assign_button", [Defs.disciple_name(0)]) + Loc.t("hud.assign.reason.ascended") and not hud._assign_buttons[1].disabled, "gold-core disciple is shown as finished while the foundation disciple remains eligible")
+	var gold_identity: String = Loc.tf("hud.disciple.identity", [w.disciple_name_at(0), w.disciple_root_at(0), Defs.realm_name(str(first.realm)), Loc.t("hud.disciple.state.idle")])
+	_check(hud._assign_buttons[0].disabled and hud._assign_buttons[0].text == Loc.tf("hud.assign_button", [gold_identity]) + Loc.t("hud.assign.reason.ascended") and gold_identity.contains("金丹") and gold_identity.contains("木灵根") and not hud._assign_buttons[1].disabled, "gold-core disciple is shown with identity and finished-path reason while the foundation disciple remains eligible")
 	_check(hud._actions_note.visible and hud._actions_note.text == Loc.t("hud.actions_note.ascended") and not hud._leave_button.visible, "inspector explains why only the gold-core disciple cannot enter again")
 	_check(view._status_short(room) == Loc.t("view.status.empty") and is_equal_approx(view._cultivation_frac(room), 0.0), "map returns the vacated room to empty and zero progress")
 	_check(hud._disciple_labels[0].text == "，".join([Loc.tf("hud.disciple_line", [Defs.disciple_name(0), Defs.disciple_spirit_root(0)]), Loc.tf("hud.status.realm_done", ["金丹"])]) and not hud._disciple_labels[0].text.contains(Loc.t("hud.status.in_room")), "roster shows the gold-core disciple as realm-complete and out of the room")
@@ -1114,7 +1135,7 @@ func _check_first_jindan_ui(m, w) -> void:
 	sample.stats["wendao_recruited"] = 1
 	sample._sync_guides()
 	hud.refresh(sample, null, m._compute_hint(), "", 1)
-	_check(sample.current_guide().is_empty() and hud._guide_goal_id == "" and hud._guide_title.text == Loc.t("guide.all_done") and not hud._guide_extra.visible and hud._hint_label.text == Loc.t("hint.done"), "finishing both wendao objectives closes the handbook chain without inventing another objective")
+	_check(sample.current_guide().get("id", "") == "lingpu_built" and hud._guide_goal_id == "lingpu_built" and hud._hint_label.text == Loc.t("hint.lingpu_built"), "finishing both wendao objectives advances the handbook to the wuxing first objective")
 	m.world = w
 	hud.reset_transient_state()
 	m.selected = null
@@ -1181,7 +1202,8 @@ func _check_production_guidance(tree: SceneTree, m, w) -> void:
 	var liquid_lack: String = Loc.tf("hud.advice.missing_item", [Defs.item_name("lingye"), 1])
 	var herb_lack: String = Loc.tf("hud.advice.missing_item", [Defs.item_name("qingya_cao"), 1])
 	var missing_line: String = Loc.tf("hud.advice.machine_missing", [liquid_lack + "、" + herb_lack])
-	_check(hud._format_advice(sample, furnace) == missing_line and missing_line.contains(Defs.item_name("lingye")) and missing_line.contains(Defs.item_name("qingya_cao")), "furnace advice localizes both missing ingredients and their shortfalls")
+	_check(furnace.recipe_id == "" and hud._format_advice(sample, furnace) == Loc.t("hud.advice.recipe_unselected") and furnace.input_buf.is_empty() == false and int(furnace.input_buf.get("lingye", 0)) == 0, "a new empty furnace asks for manual recipe selection instead of reporting missing ingredients")
+	_check(sample.set_danlu_recipe(furnace, "juqi_dan") and furnace.recipe_id == "juqi_dan" and hud._format_advice(sample, furnace) == missing_line and missing_line.contains(Defs.item_name("lingye")) and missing_line.contains(Defs.item_name("qingya_cao")), "furnace advice localizes both missing ingredients and their shortfalls after a recipe is chosen")
 	furnace.input_buf["lingye"] = 1
 	furnace.input_buf["qingya_cao"] = 1
 	_check(hud._format_advice(sample, furnace) == Loc.t("hud.advice.machine_ready"), "ready furnace states the next step without urgency")

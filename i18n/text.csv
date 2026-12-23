@@ -23,12 +23,12 @@ item.zixia_zhi.short,芝
 item.ningjin_dan.name,凝金丹
 item.ningjin_dan.short,凝
 tool.belt,灵渠
-recipe.lingye.name,灵液
-recipe.juqi_dan.name,聚气丹
-recipe.zhuji_dan.name,筑基丹
-recipe.peiyuan_dan.name,培元丹
-recipe.ningjin_dan.name,凝金丹
-recipe.lingshi.name,灵石
+recipe.lingye.name,炼制灵液
+recipe.juqi_dan.name,炼制聚气丹
+recipe.zhuji_dan.name,炼制筑基丹
+recipe.peiyuan_dan.name,炼制培元丹
+recipe.ningjin_dan.name,炼制凝金丹
+recipe.lingshi.name,炼制灵石
 building.lingyan_a.name,灵眼·甲
 building.lingyan_a.short,灵眼甲
 building.lingyan_a.desc,固定地标，每 2 秒从大地汲取 1 份灵气。
@@ -37,7 +37,7 @@ building.julingzhen.short,聚灵阵
 building.julingzhen.desc,引气化液：灵气×2 → 灵液×1（4 秒）。
 building.danlu.name,丹炉
 building.danlu.short,丹炉
-building.danlu.desc,炼制灵液、灵草与丹丸。默认制作聚气丹；首位弟子筑基后可选筑基丹、培元丹与凝金丹。
+building.danlu.desc,丹炉建成后须手动选择丹方，选方后才接收对应原料并生产。首位弟子筑基后可选筑基丹、培元丹与凝金丹。
 building.xiulian.name,修炼室
 building.xiulian.short,修炼室
 building.xiulian.desc,安排弟子入室修炼。炼气每 10 秒服 1 颗聚气丹，修为 +10，满 100 后筑基；筑基每 8 秒服 1 颗培元丹，修为 +25，满 300 后服凝金丹结丹。
@@ -69,9 +69,9 @@ disciple.yanzhou.spirit_root,火灵根
 realm.lianqi,炼气
 realm.zhuji,筑基
 realm.jindan,金丹
-hud.keys_help.line1,数字键建造：1 灵渠、2 聚灵阵、3 丹炉、4 修炼室、5 聚灵石阵、6 问道台、0 取消
+hud.keys_help.line1,数字键建造：1 灵渠、2 聚灵阵、3 丹炉、4 修炼室、5 聚灵石阵、6 问道台、7 天工阁、8 青芽圃、9 赤阳圃、0 取消
 hud.keys_help.line2,右键取消，滚轮缩放，WASD 或方向键平移，中键拖动。F 全图，H 归位 1×，P 暂停
-hud.keys_help.line3,野生灵田不可拆除；带锁地标尚未解锁，点击可看条件；暗格已封印不可建造；空格跳过破境演出
+hud.keys_help.line3,野生灵田不可拆除；带锁地标未解锁，点击可看条件；后三项司职设施需先落成问道台；空格跳过演出
 hud.speed.pause,暂停
 hud.speed.resume,继续
 hud.speed.1,1×
@@ -98,7 +98,7 @@ hud.desc.wild_total,累计产出：%s ×%d
 hud.desc.state_crafting,状态：炼制或生长中 %d%%
 hud.desc.state_idle,状态：未开工（等待原料或输出缓冲空位）
 hud.desc.state_vacant,状态：空置
-hud.desc.product,预计产物：%s
+hud.desc.product,炼制配方：%s
 hud.desc.daily_buffer,%s缓冲：%d/%d
 hud.desc.peiyuan_buffer,%s缓冲：%d/%d
 hud.desc.ningjin_buffer,%s备药：%d/%d
@@ -124,7 +124,7 @@ toast.second_unlock,宗门雅号：双璧。第二位弟子筑基礼成，问道
 toast.vein_awake,地脉·灵泉已苏醒！洞天复苏 1/4，全图灵眼产出 +25%。
 toast.landmark_locked.lingyan_b,灵眼·乙仍被封印：首位弟子筑基成功后自动苏醒。
 toast.landmark_locked.quanyan,地脉·灵泉仍被封印：首位弟子筑基后解锁，再向它投入 20 份灵石唤醒。
-hint.done,已有金丹弟子坐镇，问道台也为宗门续得新缘。你可继续自由扩建产线、招纳门徒，更多道途静待来日。
+hint.done,金丹坐镇，问道台也为宗门续得新缘；灵圃与天工阁各得其养。你可继续扩建产线、招纳门徒，或为两座丹炉与天工阁调派弟子。
 hint.breakthrough_active,%s 正在冲击%s。观察聚气与绽放，可按空格或点击横幅跳过演出。
 hint.waiting_pill,%s 修为已圆满，正候%s破境。请把对应破境丹沿灵渠送入修炼室。
 hint.waiting_first_pill,%s 修为已圆满。首位弟子由掌门赐下筑基丹，稍候即可破境。
@@ -136,7 +136,7 @@ hint.locked_building,聚灵石阵需要宗门首位弟子筑基后才可建造�
 hint.lingqi,先引灵入渠：按 1 从灵眼·甲旁铺出灵渠，让第一份灵气沿渠流动。
 hint.lingye,按 2 建聚灵阵，用灵渠把灵气送进去；两份灵气凝成一份灵液。
 hint.lingcao,野生灵田会自行生长。让灵渠贴着青芽草田或赤阳花田，才能接住灵草。
-hint.juqi_dan,按 3 建丹炉，用灵渠分别送入灵液与青芽草，炉火会制成聚气丹。
+hint.juqi_dan,按 3 在空地建丹炉，再在右栏手动选择「炼制聚气丹」。用灵渠送入灵液与青芽草，炉火才会开炉。
 hint.room_empty,按 4 建修炼室并把聚气丹接入，再选中修炼室安排弟子入室。
 hint.cultivating,%s 正在修炼：修为 %d/%d，聚气丹缓冲 %d/%d。
 hint.peiyuan_progress,%s 正以培元丹温养根基：修为 %d/%d，缓冲 %d/%d。
@@ -147,19 +147,19 @@ hint.zhuji_dan,选中丹炉改选筑基丹：灵液×3 + 青芽草×2 + 赤阳�
 hint.second,安排砚舟入室修炼；制成筑基丹并沿灵渠送入修炼室备好 1 颗，修为圆满即可破境。
 hint.sect,仙门初立即将成就：让灵泉苏醒，并助第二位弟子筑基。两条路可并行。
 hint.production_ok,灵液已流入丹炉。保持灵液与灵草两路供应，聚气丹会沿灵渠送往修炼室。
-hud.desc.recipe,切换丹方仅影响之后的新一炉
-hud.desc.recipe_now,当前丹方：%s
-hud.recipe.juqi_dan,聚气丹：1 灵液、1 青芽草
-hud.recipe.zhuji_dan,筑基丹：3 灵液、2 青芽草、1 赤阳花
-hud.recipe.peiyuan_dan,培元丹：1 青芽草、1 赤阳花、2 灵液
-hud.recipe.ningjin_dan,凝金丹：1 玄阴参、1 紫霞芝、2 赤阳花、4 灵液
+hud.desc.recipe,本炉炼制结束前不能更换丹方；完成后才能换方或取出炉内原料。
+hud.desc.recipe_now,已选配方：%s
+hud.recipe.juqi_dan,炼制聚气丹：灵液×1 + 青芽草×1
+hud.recipe.zhuji_dan,炼制筑基丹：灵液×3 + 青芽草×2 + 赤阳花×1
+hud.recipe.peiyuan_dan,炼制培元丹：青芽草×1 + 赤阳花×1 + 灵液×2
+hud.recipe.ningjin_dan,炼制凝金丹：玄阴参×1 + 紫霞芝×1 + 赤阳花×2 + 灵液×4
 hud.desc.vein,地脉进度：%d/%d 灵石
 hud.desc.vein_sleeping,状态：沉睡（将灵石送入相邻灵渠）
 hud.desc.vein_awake,状态：已苏醒（全图灵眼产出 +25%）
 hud.guide.toggle.expand,展开手札
 hud.guide.toggle.collapse,合上手札
 hud.guide.toggle.tip,只显示下一步提示，留出地图空间
-hud.recipe.hint,丹炉默认制作聚气丹；首位弟子筑基后解锁筑基丹、培元丹与凝金丹丹方
+hud.recipe.hint,丹炉须先手选丹方才会收料开炉；开炉后不可换方，空闲换方会退回未用原料
 hud.recipe.current_mark,（当前）
 hud.recipe.crafting_mark,（炼制中）
 hud.recipe.locked_mark,（锁定）
@@ -169,7 +169,7 @@ hud.assign.reason.elsewhere,（已在别处修炼）
 hud.actions_note.room_occupied,此修炼室已有弟子入驻。要先让当前弟子离开，才能安排另一名弟子。
 hud.actions_note.elsewhere,灰色按钮的弟子已在另一间修炼室修炼并享用丹药。请先到该修炼室让他离开，再安排到这里。
 hud.caskets,凡阶营造匣 ×%d
-hud.caskets_hint,每建一座建筑耗 1 枚；整座拆除返还 1 枚。灵渠不耗不返。
+hud.caskets_hint,凡阶营造匣是通用建造额度：每建一座建筑耗 1 枚，整座拆除返还 1 枚，灵渠不耗不返。天工阁可制新匣。
 hud.codex.open,宗门志
 hud.codex.title,宗门志
 hud.codex.subtitle,宗门纪事、弟子名录、灵物图鉴
@@ -238,7 +238,7 @@ card.auto_hint,三息后自动收入宗门志
 guide.tips.title,掌门手札：下一步
 guide.title_line,目标：%s
 guide.progress,%d / %d
-guide.all_done,金丹坐镇，问道新缘
+guide.all_done,五行归位，道脉绵长
 guide.lingqi.title,引灵入渠
 guide.lingqi.desc,从灵眼·甲旁铺出灵渠，让第一份灵气沿渠流动。
 guide.lingye.title,凝出第一滴灵液
@@ -486,3 +486,78 @@ toast.wendao_built,问道台落成，耗凡阶营造匣×1；第一位候补的�
 toast.wendao_recruited,%s 已拜入宗门，灵根：%s，自炼气起步。可选中修炼室为其安排修行。
 toast.wendao_target_set,已寄存灵石定向：下一轮测灵必得%s。
 toast.wendao_demolished,问道台已拆除，返还凡阶营造匣×1。
+building.tiangong_ge.name,天工阁
+building.tiangong_ge.short,天工阁
+building.tiangong_ge.desc,问道台落成后开放。耗凡阶营造匣×1建 2×2 设施；以灵石×2 经 240 刻造凡阶营造匣×1，方成直接入宗门匣库。金、火灵根取较高气运；可驻派弟子提高效率。
+building.qingya_lingpu.name,青芽灵圃
+building.qingya_lingpu.short,青芽圃
+building.qingya_lingpu.desc,问道台落成后开放。耗凡阶营造匣×1建 2×2 圃地；每 60 刻产青芽草×1入圃内暂存，需灵渠接出。借木灵根气运可加快生长。
+building.chiyang_lingpu.name,赤阳灵圃
+building.chiyang_lingpu.short,赤阳圃
+building.chiyang_lingpu.desc,问道台落成后开放。耗凡阶营造匣×1建 2×2 圃地；每 80 刻产赤阳花×1入圃内暂存，需灵渠接出。借木灵根气运可加快生长。
+recipe.zaoxia.name,炼制营造匣
+item.creation_casket.name,凡阶营造匣
+item.creation_casket.short,营造匣
+guide.lingpu_built.title,育灵圃，接木气
+guide.lingpu_built.desc,问道台落成后五行司职开启。按 8 或 9 择空地建一座灵圃（耗凡阶营造匣×1）；木灵根气运会令圃中灵草自然生长，记得用灵渠接出。
+guide.casket_crafted.title,炼成营造匣
+guide.casket_crafted.desc,按 7 择空地建天工阁（耗凡阶营造匣×1）。备好灵石×2，由灵渠送料或存于阁前；240 刻后得凡阶营造匣×1，方成直接入账。
+guide.disciple_stationed.title,人尽其才
+guide.disciple_stationed.desc,选中丹炉或天工阁，在右栏点「驻派」派一位待命弟子司职。驻派提高工作效率且不会自行修炼；可随时召回，修为保留。
+hint.lingpu_built,按 8 或 9 建一座灵圃。它会借当前名册里的木灵根气运，自动生长青芽草或赤阳花；灵草入圃内暂存，记得用灵渠接出。
+hint.tiangong_build,按 7 建天工阁，耗凡阶营造匣×1。备好灵石×2，可由灵渠送入，也可先存在阁前。
+hint.casket_crafting,天工阁正炼制营造匣（灵石×2 → 凡阶营造匣×1，基础 24 秒）。可用灵渠送料，方成直接入宗门匣库；驻派金、火灵根弟子还能提速。
+hint.disciple_stationed,选中丹炉或天工阁，在右栏把一位待命弟子派去司职。驻派可提高工作效率，不会自行修炼，可随时召回。
+toast.disciple_stationed,%s 已驻派%s。工作加成生效；驻派期间不自行修炼，可随时召回。
+toast.disciple_unstationed,%s 已离岗待命，修为保留。
+toast.casket_crafted,天工阁炼制完成：凡阶营造匣 +%d，宗门匣库现有 %d 枚。
+hud.status.stationed,驻派%s（%s）
+hud.desc.garden_base,基础生长每 %d 秒一株；木灵根气运可令进度提前。
+hud.wuxing.qi_line,%s气运：+%d%%。
+hud.wuxing.qi_dual,%s气运 +%d%%；%s气运 +%d%%，取较高者 +%d%%。
+hud.wuxing.worker_line,驻派：%s（%s，%s）　勤勉 +%d%%，同源 +%d%%。
+hud.wuxing.no_worker,尚无弟子驻派。可选一位待命弟子，为此阁带来勤勉与同源加成。
+hud.wuxing.efficiency,总加成 +%d%%；实际工作效率 %d%%。
+hud.wuxing.station_button,驻派 %s
+hud.wuxing.recall_button,召回 %s
+hud.wuxing.unavailable_mark,（不可调派）
+hud.wuxing.station_button_unbound,驻派弟子
+hud.wuxing.tip.occupied,此席位已有弟子在岗，先召回再换人。
+hud.wuxing.tip.room,该弟子正在修炼室修行，需先让其离开。
+hud.wuxing.tip.elsewhere,该弟子已在另一处司职，请先到该设施召回。
+hud.wuxing.tip.breaking,该弟子正在破境，暂不可调派。
+hud.wuxing.tip.recall,%s 正驻派于%s；点击可召回待命，修为保留。
+hud.codex.disciple.stationed,驻派%s司职，勤勉 +%d%%
+hud.codex.tab.wuxing,五行
+hud.codex.wuxing.head,五行司职：灵根气运与驻派
+hud.codex.wuxing.root,%s｜气运 +%d%%｜来源：%s（%s，取最高境界）
+hud.codex.wuxing.root_none,%s｜气运 +0%%｜尚无此灵根弟子
+hud.codex.wuxing.influences,水灵根：润灵渠、助聚灵阵。木灵根：养两座灵圃。火灵根：旺丹炉并助天工阁。土灵根：助聚灵石阵。金灵根：助天工阁。
+hud.codex.wuxing.qi_rule,气运按各灵根最高境界的一位在册弟子计算：炼气 5%、筑基 10%、金丹 15%，同根多名弟子不叠加；问道台落成后生效。
+hud.codex.wuxing.work_rule,勤勉：驻派于丹炉或天工阁的弟子按境界加 10%／20%／30%，再按当前修为比例最高加至 50%；只加速工作，不自行修炼。
+hud.codex.wuxing.same_rule,同源：火灵根驻丹炉额外 +5%／10%／15%；金或火灵根驻天工阁额外 +5%／10%／15%，两属取较高一项不相加。
+hud.codex.wuxing.stationed_line,%s｜驻派：%s｜勤勉 +%d%%｜同源 +%d%%
+hud.codex.wuxing.tiangong_note,天工阁·炼制营造匣：灵石×2 → 凡阶营造匣×1，基础 240 刻（24 秒）；方成即入宗门匣库，不占灵物库存，也不经灵渠外运。
+hud.codex.wuxing.garden_note,玩家灵圃：青芽圃每 60 刻（6 秒）产青芽草，赤阳圃每 80 刻（8 秒）产赤阳花；各享木气运，不设驻派。野生灵田沿用原节奏，不享五行加成。
+hud.desc.recipe_none,尚未选择丹方
+hud.disciple.identity,%s（%s，%s，%s）
+hud.disciple.state.idle,待命
+hud.disciple.state.cultivating,修炼中
+hud.disciple.state.stationed,驻派%s
+hud.assign.reason.stationed,（需先召回）
+hud.actions_note.stationed,驻派中的弟子暂不能入室修炼。请先到其驻派设施召回，修为会保留。
+hud.desc.recipe_unselected,状态：尚未选择丹方
+hud.desc.recipe_unselected_hint,请先在下方选择丹方；未选方时不收料、不生产。未解锁的丹方待首位弟子筑基后开放。
+hud.recipe.crafting_lock,此炉正在炼制该方，开炉后不可更改。
+hud.recipe.switch_lock,此炉正在炼制其他丹方，开炉后不可更改。
+hud.recipe.ring_full_lock,储物戒空间不足，暂时无法退回炉前原料；请先腾出戒指空格。
+hud.recipe.select_first,请先选择一种丹方；选方后才接收对应原料。
+toast.danlu_recipe_selected,丹炉已选配方：%s。下一息起只接收此方原料，齐备后自动开炉。
+toast.danlu_recipe_returned,丹炉已改选%s；炉前未用原料已收入储物戒：%s。戒指已用 %d/%d 格。
+toast.danlu_recipe_locked,此炉正在炼制，开炉前不能更换丹方。
+toast.danlu_recipe_ring_full,储物戒空间不足，无法退回炉前原料；丹方未更改。请先腾出戒指空格。
+hud.advice.recipe_unselected,此炉尚未选择丹方：请先手动选方，选方后才接收对应原料并开炉。
+hud.advice.cultivation_quota_full,%s境名额已满，暂时无法破境；修为与丹药保留。请先让更高境界弟子突破以提高名额上限。
+hud.desc.cultivation_quota_full,修为已满，但%s境名额已满，暂不能破境
+hud.desc.storage_ring_empty,储物戒：已用 %d/%d 格（空）
+hud.desc.storage_ring_items,储物戒：%s（已用 %d/%d 格）

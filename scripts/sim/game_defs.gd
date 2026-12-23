@@ -16,6 +16,9 @@ const STEPS_PER_TILE := 5
 const BELT_RATE := 2.0
 const INPUT_BUFFER_CAP := 4
 const OUTPUT_BUFFER_CAP := 4
+# ---- 储物戒基础：同类物品每格最多一堆，满戒时整笔拒收以便上层先行提示 ----
+const STORAGE_RING_SLOTS := 25
+const STORAGE_STACK_CAP := 100
 const PAN_SPEED := 220.0
 const ZOOM_MAX := 3.0
 const ZOOM_WHEEL_FACTOR := 1.15
@@ -47,6 +50,22 @@ const WENDAO_STONE_CAP := 4
 const WENDAO_TARGET_COST := 1
 const WENDAO_RNG_SEED := 0x5EED1221
 const WENDAO_ROOTS := ["metal", "wood", "water", "fire", "earth"]
+
+# ---- 五行司职：问道台落成后开放；木养灵圃，火旺丹炉，水土金各司其产 ----
+const WUXING_UNLOCK := "wendao_built"
+const WUXING_QI_PER_TIER := 5
+const WUXING_QI_CAP := 30
+const WUXING_WORK_PER_TIER := 10
+const WUXING_WORK_PROGRESS := 10
+const WUXING_WORK_CAP := 50
+const WUXING_SAME_PER_TIER := 5
+const WUXING_SAME_CAP := 20
+const TIANGONG_KIND := "tiangong_ge"
+const QINGYA_PLOT_KIND := "qingya_lingpu"
+const CHIYANG_PLOT_KIND := "chiyang_lingpu"
+const PLAYER_GARDENS := [QINGYA_PLOT_KIND, CHIYANG_PLOT_KIND]
+const STATION_KINDS := ["danlu", TIANGONG_KIND]
+const CASKET_OUTPUT := "creation_casket"
 
 # ---- 营造与宗门荣誉 ----
 const INITIAL_CASKETS := 6
@@ -123,6 +142,7 @@ const RECIPES := {
 		"name_key": "recipe.ningjin_dan.name", "inputs": {"chiyang_hua": 2, "xuanyin_shen": 1, "zixia_zhi": 1, "lingye": 4},
 		"outputs": {"ningjin_dan": 1}, "period_ticks": 160,
 	},
+	"zaoxia": {"name_key": "recipe.zaoxia.name", "inputs": {"lingshi": 2}, "outputs": {CASKET_OUTPUT: 1}, "period_ticks": 240},
 }
 
 const BUILDING_KINDS := {
@@ -139,7 +159,7 @@ const BUILDING_KINDS := {
 	"danlu": {
 		"name_key": "building.danlu.name", "short_key": "building.danlu.short",
 		"size": Vector2i(2, 2), "category": "machine", "recipe": "juqi_dan", "alternate_recipe": "zhuji_dan",
-		"extra_recipes": ["peiyuan_dan", "ningjin_dan"], "buildable": true,
+		"extra_recipes": ["peiyuan_dan", "ningjin_dan"], "buildable": true, "stationable": true,
 		"fill": Color(0.369, 0.2, 0.141), "edge": Color(0.941, 0.627, 0.416), "desc_key": "building.danlu.desc",
 	},
 	"xiulian": {
@@ -161,6 +181,24 @@ const BUILDING_KINDS := {
 		"name_key": "building.wendaotai.name", "short_key": "building.wendaotai.short",
 		"size": Vector2i(2, 2), "category": "wendao", "buildable": true, "unlock": WENDAO_UNLOCK,
 		"fill": Color(0.20, 0.27, 0.25), "edge": Color(0.91, 0.79, 0.50), "desc_key": "building.wendaotai.desc",
+	},
+	"tiangong_ge": {
+		"name_key": "building.tiangong_ge.name", "short_key": "building.tiangong_ge.short",
+		"size": Vector2i(2, 2), "category": "machine", "recipe": "zaoxia", "buildable": true,
+		"unlock": WUXING_UNLOCK, "stationable": true,
+		"fill": Color(0.18, 0.24, 0.26), "edge": Color(1.0, 0.76, 0.42), "desc_key": "building.tiangong_ge.desc",
+	},
+	"qingya_lingpu": {
+		"name_key": "building.qingya_lingpu.name", "short_key": "building.qingya_lingpu.short",
+		"size": Vector2i(2, 2), "category": "garden", "output": "qingya_cao", "period_ticks": 60,
+		"buildable": true, "unlock": WUXING_UNLOCK,
+		"fill": Color(0.11, 0.28, 0.19), "edge": Color(0.62, 0.91, 0.58), "desc_key": "building.qingya_lingpu.desc",
+	},
+	"chiyang_lingpu": {
+		"name_key": "building.chiyang_lingpu.name", "short_key": "building.chiyang_lingpu.short",
+		"size": Vector2i(2, 2), "category": "garden", "output": "chiyang_hua", "period_ticks": 80,
+		"buildable": true, "unlock": WUXING_UNLOCK,
+		"fill": Color(0.33, 0.16, 0.13), "edge": Color(1.0, 0.58, 0.42), "desc_key": "building.chiyang_lingpu.desc",
 	},
 	"quanyan": {
 		"name_key": "building.quanyan.name", "short_key": "building.quanyan.short",
@@ -191,8 +229,8 @@ const BUILDING_KINDS := {
 	},
 }
 
-# 数字键 1–6 固定；聚灵石阵、问道台分别在首破、第二筑基前不显示。
-const BUILD_ORDER := ["belt", "julingzhen", "danlu", "xiulian", "julingshi", "wendaotai"]
+# 数字键 1–9 固定；后三项在问道台首次落成前不显示。
+const BUILD_ORDER := ["belt", "julingzhen", "danlu", "xiulian", "julingshi", "wendaotai", TIANGONG_KIND, QINGYA_PLOT_KIND, CHIYANG_PLOT_KIND]
 
 # G01–G10：目标完成状态由累计统计推导并随存档保留，不依赖当前界面是否看过解锁卡。
 const GUIDE := [
@@ -219,6 +257,12 @@ const M3_GUIDE := [
 const WENDAO_GUIDE := [
 	{"id": "wendao_built", "title": "guide.wendao_built.title", "desc": "guide.wendao_built.desc", "target": 1},
 	{"id": "wendao_recruited", "title": "guide.wendao_recruited.title", "desc": "guide.wendao_recruited.desc", "target": 1},
+]
+
+const WUXING_GUIDE := [
+	{"id": "lingpu_built", "title": "guide.lingpu_built.title", "desc": "guide.lingpu_built.desc", "target": 1},
+	{"id": "casket_crafted", "title": "guide.casket_crafted.title", "desc": "guide.casket_crafted.desc", "target": 1},
+	{"id": "disciple_stationed", "title": "guide.disciple_stationed.title", "desc": "guide.disciple_stationed.desc", "target": 1},
 ]
 
 const DISCIPLE_DEFS := [
@@ -274,10 +318,13 @@ static func all_guides() -> Array:
 	var out: Array = GUIDE.duplicate(true)
 	out.append_array(M3_GUIDE.duplicate(true))
 	out.append_array(WENDAO_GUIDE.duplicate(true))
+	out.append_array(WUXING_GUIDE.duplicate(true))
 	return out
 
 
 static func item_name(item_id: String) -> String:
+	if item_id == CASKET_OUTPUT:
+		return Loc.t("item.creation_casket.name")
 	var def = ITEMS.get(item_id, null)
 	if def == null:
 		return item_id
@@ -285,6 +332,8 @@ static func item_name(item_id: String) -> String:
 
 
 static func item_short(item_id: String) -> String:
+	if item_id == CASKET_OUTPUT:
+		return Loc.t("item.creation_casket.short")
 	var def = ITEMS.get(item_id, null)
 	if def == null:
 		return item_id

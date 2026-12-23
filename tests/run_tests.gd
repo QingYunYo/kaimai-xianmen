@@ -9,6 +9,9 @@ const TestSave := preload("res://tests/test_save.gd")
 const TestUI := preload("res://tests/test_ui.gd")
 const TestWendao := preload("res://tests/test_wendao.gd")
 const TestWendaoUI := preload("res://tests/test_wendao_ui.gd")
+const TestWuxing := preload("res://tests/test_wuxing.gd")
+const TestWuxingUI := preload("res://tests/test_wuxing_ui.gd")
+const TestFirstBatch := preload("res://tests/test_first_batch.gd")
 
 
 func _initialize() -> void:
@@ -25,6 +28,9 @@ func _run() -> void:
 	suites.append(TestUI.new())
 	suites.append(TestWendao.new())
 	suites.append(TestWendaoUI.new())
+	suites.append(TestWuxing.new())
+	suites.append(TestWuxingUI.new())
+	suites.append(TestFirstBatch.new())
 	var failed: int = 0
 	var total_passed: int = 0
 	var selected: PackedStringArray = OS.get_environment("KAISHAN_TEST_SUITES").split(",", false)

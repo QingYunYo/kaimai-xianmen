@@ -155,11 +155,15 @@ func _test_machine_buffers_and_recipes() -> void:
 	_fresh()
 	var furnace = _w.place_building("danlu", Vector2i(25, 20))
 	_check(furnace != null, "丹炉落位")
+	_check(furnace.recipe_id == "" and not furnace.crafting, "新丹炉空方待命，不自动选择丹方")
+	_tick(5)
+	_check(not furnace.crafting and int(furnace.input_buf["lingye"]) == 0, "未选方时不开炉也不消耗原料")
 	_check(not _w.set_danlu_recipe(furnace, "zhuji_dan"), "首破前锁筑基丹方")
+	_check(_w.set_danlu_recipe(furnace, "juqi_dan") and furnace.recipe_id == "juqi_dan", "手动选择当前开放的聚气丹方")
 	furnace.input_buf["lingye"] = 1
 	furnace.input_buf["qingya_cao"] = 1
 	_tick()
-	_check(furnace.crafting and int(furnace.input_buf["lingye"]) == 0 and int(furnace.input_buf["qingya_cao"]) == 0, "开炉即扣料")
+	_check(furnace.crafting and int(furnace.input_buf["lingye"]) == 0 and int(furnace.input_buf["qingya_cao"]) == 0, "选方后开炉即扣料")
 	_tick(59)
 	_check(int(furnace.output_buf["juqi_dan"]) == 1 and int(_w.stats["juqi_dan"]) == 1 and int(_w.stats["juqi_dan_consumed"]) == 0, "60刻产聚气丹，不混入消耗统计")
 	_check(_w.guide_done.has("juqi_dan"), "G04产聚气丹")
@@ -172,17 +176,22 @@ func _test_machine_buffers_and_recipes() -> void:
 	furnace.output_buf["juqi_dan"] = 0
 	_tick()
 	_check(furnace.crafting and furnace.active_recipe_id == "juqi_dan", "腾出容量后按当前丹方启炉")
-	# 炼到一半改方：在炼一炉仍按旧方，下一炉才换
+	# 炼到一半禁止改方：在炼一炉保持旧方，原料不能被切换动作返还或消耗。
 	_tick(9)
 	_w.sect_first_breakthrough_done = true
-	_check(_w.set_danlu_recipe(furnace, "zhuji_dan"), "首破后切筑基丹方")
-	_check(furnace.recipe_id == "zhuji_dan" and furnace.active_recipe_id == "juqi_dan", "切换只改后续新炉")
+	furnace.input_buf["chiyang_hua"] = 1
+	_check(not _w.set_danlu_recipe(furnace, "zhuji_dan"), "开炉中即使已解锁其他丹方也禁止切换")
+	_check(furnace.recipe_id == "juqi_dan" and furnace.active_recipe_id == "juqi_dan", "开炉中改方失败，当前方与在炼方不变")
+	_check(int(furnace.input_buf["chiyang_hua"]) == 1 and _w.storage_ring.used_slots() == 0, "在炼期间原料仍留炉前，未错误退入戒指")
+	_tick(50)
+	_check(int(furnace.output_buf["juqi_dan"]) == 1 and int(furnace.output_buf["zhuji_dan"]) == 0, "旧方第60刻交付聚气丹")
+	_check(not furnace.crafting and furnace.recipe_id == "juqi_dan" and int(furnace.input_buf["chiyang_hua"]) == 1, "出炉当刻仍保持原方与炉前余料")
+	_check(_w.set_danlu_recipe(furnace, "zhuji_dan"), "空闲后切到已解锁的筑基丹方")
+	_check(furnace.input_buf["chiyang_hua"] == 0 and furnace.input_buf["lingye"] == 0 and furnace.input_buf["qingya_cao"] == 0, "空闲换方清空炉前未用原料")
+	_check(_w.storage_ring.count("chiyang_hua") == 1, "空闲换方将炉前余料完整退回储物戒")
 	furnace.input_buf["lingye"] = 3
 	furnace.input_buf["qingya_cao"] = 2
 	furnace.input_buf["chiyang_hua"] = 1
-	_tick(50)
-	_check(int(furnace.output_buf["juqi_dan"]) == 1 and int(furnace.output_buf["zhuji_dan"]) == 0, "旧方第60刻交付聚气丹")
-	_check(not furnace.crafting and int(furnace.input_buf["lingye"]) == 3, "旧方交付当刻不偷跑新方")
 	_tick()
 	_check(furnace.active_recipe_id == "zhuji_dan" and int(furnace.input_buf["lingye"]) == 0 and int(furnace.input_buf["qingya_cao"]) == 0 and int(furnace.input_buf["chiyang_hua"]) == 0, "新方3灵液2青芽1赤阳花启炉")
 	_tick(119)
@@ -348,6 +357,7 @@ func _test_full_playthrough() -> void:
 	var danlu = _w.place_building("danlu", Vector2i(29, 24))
 	var room = _w.place_building("xiulian", Vector2i(29, 27))
 	_check(j1 != null and danlu != null and room != null and _w.creation_caskets == 3, "新局用三枚凡匣建成第一条聚气丹产线")
+	_check(danlu.recipe_id == "" and not danlu.crafting and _w.set_danlu_recipe(danlu, "juqi_dan"), "全流程实际操作：先手选炼制聚气丹，再开始进料生产")
 	var routes: Dictionary = {
 		Vector2i(17, 23): Vector2i.DOWN,
 		Vector2i(24, 22): Vector2i.RIGHT, Vector2i(25, 22): Vector2i.RIGHT,
@@ -471,9 +481,12 @@ func _test_production_advisor() -> void:
 	_check(herd.progress_ticks == 60 and int(herd.output_buf["qingya_cao"]) == 4, "药田满仓确实停转并保留原有四份青芽草")
 
 	var machine = _w.place_building("danlu", Vector2i(25, 20))
+	var unselected: Dictionary = Advisor.diagnose(_w, machine)
+	_check(str(unselected.get("code", "")) == "recipe_unselected" and unselected.get("missing", []).is_empty() and unselected.get("blocked", []).is_empty(), "未手选丹方的丹炉只提示选方，不误报缺料")
+	_check(_w.set_danlu_recipe(machine, "juqi_dan"), "诊断场景先手动选择聚气丹方")
 	machine.input_buf["lingye"] = 2
 	var idle: Dictionary = Advisor.diagnose(_w, machine)
-	_check(str(idle.get("code", "")) == "machine_idle" and idle["blocked"].is_empty() and idle["missing"].size() == 1, "散修丹炉缺料时返回待补原料")
+	_check(str(idle.get("code", "")) == "machine_idle" and idle["blocked"].is_empty() and idle["missing"].size() == 1, "丹炉已选方时缺料返回待补原料")
 	_check(str(idle["missing"][0]["item"]) == "qingya_cao" and int(idle["missing"][0]["shortfall"]) == 1 and int(idle["missing"][0]["have"]) == 0, "散修丹炉只报实际缺少的青芽草一份，已有灵液不误报")
 	machine.input_buf["qingya_cao"] = 2
 	var ready: Dictionary = Advisor.diagnose(_w, machine)

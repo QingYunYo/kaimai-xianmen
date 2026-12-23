@@ -13,7 +13,7 @@ static func diagnose(w, b) -> Dictionary:
 	match str(def.get("category", "")):
 		"source":
 			return _diagnose_source(w, b, def)
-		"wild":
+		"wild", "garden":
 			return _diagnose_grower(b, str(def["output"]))
 		"vein":
 			return _diagnose_vein(w)
@@ -52,8 +52,8 @@ static func _diagnose_machine(b, def: Dictionary) -> Dictionary:
 	if b.crafting:
 		return {}
 	var rid: String = str(b.recipe_id)
-	if not Defs.RECIPES.has(rid):
-		rid = str(def.get("recipe", ""))
+	if rid == "":
+		return {"code": "recipe_unselected"}
 	if not Defs.RECIPES.has(rid):
 		return {}
 	var recipe: Dictionary = Defs.RECIPES[rid]
@@ -89,6 +89,8 @@ static func _diagnose_cultivation(w, b) -> Dictionary:
 	var daily: String = str(rule["daily_item"])
 	var special: String = str(rule["breakthrough_item"])
 	if d.cultivation >= int(rule["cap"]):
+		if not w.has_breakthrough_slot(d.index):
+			return {"code": "cultivation_quota_full", "next_realm": str(rule["next_realm"])}
 		return _diagnose_breakthrough(w, b, d.realm_tier, special)
 	if d.phase == "serving" or d.buffer_level > 0:
 		return {}

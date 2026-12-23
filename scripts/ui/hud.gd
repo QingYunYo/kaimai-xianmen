@@ -10,6 +10,7 @@ signal unassign_requested()
 signal recipe_requested(recipe_id: String)
 signal recruit_requested()
 signal wendao_target_requested(root_id: String)
+signal station_requested(disciple_index: int)
 signal card_acknowledged(card_id: String)
 signal overview_requested()
 signal overview_exit_requested()
@@ -78,6 +79,9 @@ var _wendao_stones_label: Label
 var _wendao_target_label: Label
 var _wendao_target_buttons: Dictionary = {}
 var _wendao_note: Label
+var _wuxing_box: VBoxContainer
+var _wuxing_info_label: Label
+var _station_buttons: Array = []
 var _guide_expanded: bool = true
 var _guide_hint: String = ""
 var _guide_goal: String = ""
@@ -169,6 +173,7 @@ func _apply_ui_scale() -> void:
 	_root.position = Vector2.ZERO
 	_root.scale = Vector2(_ui_scale, _ui_scale)
 	_root.size = get_viewport().get_visible_rect().size / _ui_scale
+	_layout_toolbar()
 	_layout_codex_page()
 	_sel_fit_queued = false
 	_queue_sel_scroll_fit()
@@ -450,8 +455,6 @@ func _build_toolbar() -> void:
 	_toolbar = hbox
 	_root.add_child(hbox)
 	hbox.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hbox.offset_left = -224.0
-	hbox.offset_right = 224.0
 	hbox.offset_top = -40.0
 	hbox.offset_bottom = -8.0
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -467,6 +470,32 @@ func _build_toolbar() -> void:
 		hbox.add_child(btn)
 		_tool_buttons[str(tid)] = btn
 		idx += 1
+	_layout_toolbar()
+
+
+## 工具栏随可见工具数和界面缩放收束；格宽留足中文标签，不把两端工具裁出视口。
+func _layout_toolbar() -> void:
+	if _toolbar == null or _root == null:
+		return
+	var shown: Array[Button] = []
+	for tid in Defs.BUILD_ORDER:
+		var tb: Button = _tool_buttons.get(str(tid), null)
+		if tb != null and tb.visible:
+			shown.append(tb)
+	if shown.is_empty():
+		_toolbar.offset_left = 0.0
+		_toolbar.offset_right = 0.0
+		return
+	var gap: float = 3.0
+	var edge_margin: float = 8.0
+	var usable: float = maxf(0.0, _root.size.x - edge_margin * 2.0 - gap * float(shown.size() - 1))
+	var cell_width: float = floorf(clampf(usable / float(shown.size()), 40.0, 71.0))
+	for tb in shown:
+		tb.custom_minimum_size = Vector2(cell_width, 28.0)
+	var content_width: float = cell_width * float(shown.size()) + gap * float(shown.size() - 1)
+	var bar_width: float = minf(680.0, maxf(content_width, _root.size.x - edge_margin * 2.0))
+	_toolbar.offset_left = -bar_width * 0.5
+	_toolbar.offset_right = bar_width * 0.5
 
 
 # ---------------------------------------------------------------------
@@ -658,6 +687,20 @@ func _build_selection_panel() -> void:
 	_wendao_note.text = Loc.t("hud.wendao.note")
 	_wendao_box.add_child(_wendao_note)
 
+	_wuxing_box = VBoxContainer.new()
+	_wuxing_box.name = "WuxingActions"
+	_wuxing_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wuxing_box.add_theme_constant_override("separation", 4)
+	_wuxing_box.visible = false
+	vbox.add_child(_wuxing_box)
+	_wuxing_info_label = Label.new()
+	_wuxing_info_label.name = "WuxingInfo"
+	_wuxing_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wuxing_info_label.custom_minimum_size = Vector2(190.0, 0.0)
+	_wuxing_info_label.add_theme_font_size_override("font_size", 11)
+	_wuxing_info_label.add_theme_color_override("font_color", Defs.COL_GOLD)
+	_wuxing_box.add_child(_wuxing_info_label)
+
 	_belt_guide_panel = PanelContainer.new()
 	_belt_guide_panel.name = "BeltGuide"
 	_belt_guide_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -761,7 +804,7 @@ func _build_codex() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 4)
 	box.add_child(tabs)
-	for tid in ["disciples", "items", "vein"]:
+	for tid in ["disciples", "items", "vein", "wuxing"]:
 		var tab := Button.new()
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.custom_minimum_size = Vector2(84.0, 26.0)
@@ -871,6 +914,99 @@ func _build_mode_banner() -> void:
 	_mode_panel.add_child(_mode_label)
 
 
+func _ensure_station_button(i: int) -> void:
+	while _station_buttons.size() <= i:
+		var idx: int = _station_buttons.size()
+		var btn := Button.new()
+		btn.name = "StationButton_%d" % idx
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0.0, 24.0)
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.pressed.connect(_on_station_pressed.bind(idx))
+		_wuxing_box.add_child(btn)
+		_station_buttons.append(btn)
+
+
+func _wuxing_applies(b) -> bool:
+	if b == null:
+		return false
+	var def: Dictionary = Defs.BUILDING_KINDS.get(str(b.kind), {})
+	return bool(def.get("stationable", false)) or str(b.kind) in ["julingzhen", "julingshi", Defs.QINGYA_PLOT_KIND, Defs.CHIYANG_PLOT_KIND]
+
+
+func _wuxing_detail_lines(w, b) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var info: Dictionary = w.building_bonus_detail(b)
+	var root_id: String = str(info["qi_root"])
+	if bool(info["dual"]):
+		lines.append(Loc.tf("hud.wuxing.qi_dual", [Defs.root_name("metal"), int(w.root_qi_percent("metal")), Defs.root_name("fire"), int(w.root_qi_percent("fire")), int(info["qi_percent"])]))
+	elif root_id != "":
+		lines.append(Loc.tf("hud.wuxing.qi_line", [Defs.root_name(root_id), int(info["qi_percent"])]))
+	if int(info["stationed"]) >= 0:
+		var d = w.disciples[int(info["stationed"])]
+		lines.append(Loc.tf("hud.wuxing.worker_line", [w.disciple_name_at(d.index), w.disciple_root_at(d.index), Defs.realm_name(str(d.realm)), int(info["station_work"]), int(info["station_same"])]))
+		lines.append(Loc.tf("hud.wuxing.efficiency", [int(info["total"]), 100 + int(info["total"])]))
+	elif bool(Defs.BUILDING_KINDS[str(b.kind)].get("stationable", false)):
+		lines.append(Loc.t("hud.wuxing.no_worker"))
+		lines.append(Loc.tf("hud.wuxing.efficiency", [int(info["total"]), 100 + int(info["total"])]))
+	else:
+		lines.append(Loc.tf("hud.wuxing.efficiency", [int(info["total"]), 100 + int(info["total"])]))
+	return lines
+
+
+func _refresh_wuxing_panel(w, b) -> void:
+	var info_lines: PackedStringArray = _wuxing_detail_lines(w, b)
+	_wuxing_info_label.text = "\n".join(info_lines)
+	var stationable: bool = bool(Defs.BUILDING_KINDS[str(b.kind)].get("stationable", false))
+	for i in range(w.disciples.size()):
+		_ensure_station_button(i)
+	for i in range(_station_buttons.size()):
+		var sb: Button = _station_buttons[i]
+		if i >= w.disciples.size() or not stationable:
+			sb.visible = false
+			continue
+		sb.visible = true
+		var d = w.disciples[i]
+		var who: String = w.disciple_name_at(i)
+		var reason: String = ""
+		var choice: String = _disciple_choice_label(w, i)
+		if d.stationed_at == b and d.phase == "stationed":
+			sb.text = Loc.tf("hud.wuxing.recall_button", [choice])
+			sb.tooltip_text = Loc.tf("hud.wuxing.tip.recall", [who, Defs.building_name(str(b.kind))])
+			sb.disabled = false
+			sb.modulate = Color(1.0, 0.86, 0.55)
+			continue
+		sb.modulate = Color(1.0, 1.0, 1.0)
+		if int(b.occupant) != -1:
+			reason = "occupied"
+		elif d.assigned_room != null:
+			reason = "room"
+		elif d.stationed_at != null:
+			reason = "elsewhere"
+		elif d.phase == "breaking":
+			reason = "breaking"
+		sb.disabled = reason != ""
+		sb.text = Loc.tf("hud.wuxing.station_button", [choice])
+		sb.tooltip_text = "" if reason == "" else Loc.t("hud.wuxing.tip." + reason)
+		if reason != "":
+			sb.text += Loc.t("hud.wuxing.unavailable_mark")
+
+
+## 弟子选择入口始终带境界、灵根与当前去向，不靠颜色猜状态。
+func _disciple_choice_label(w, i: int) -> String:
+	var d = w.disciples[i]
+	var state: String = Loc.t("hud.disciple.state.idle")
+	if d.phase == "breaking":
+		state = Loc.t("hud.status.breaking")
+	elif d.stationed_at != null:
+		state = Loc.tf("hud.disciple.state.stationed", [Defs.building_name(str(d.stationed_at.kind))])
+	elif d.assigned_room != null:
+		state = Loc.t("hud.disciple.state.cultivating")
+	return Loc.tf("hud.disciple.identity", [w.disciple_name_at(i), w.disciple_root_at(i), Defs.realm_name(str(d.realm)), state])
+
+
 func _append_assign_button(i: int) -> void:
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
@@ -878,7 +1014,7 @@ func _append_assign_button(i: int) -> void:
 	btn.custom_minimum_size = Vector2(0.0, 24.0)
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	btn.add_theme_font_size_override("font_size", 11)
-	var who: String = world.disciple_name_at(i) if world != null and i < world.disciples.size() else Defs.disciple_name(i)
+	var who: String = _disciple_choice_label(world, i) if world != null and i < world.disciples.size() else Defs.disciple_name(i)
 	btn.text = Loc.tf("hud.assign_button", [who])
 	btn.pressed.connect(_on_assign_pressed.bind(i))
 	if _actions_note != null and _actions_note.get_parent() == _building_actions:
@@ -916,8 +1052,10 @@ func _apply_static_texts() -> void:
 		idx += 1
 	for i in range(_assign_buttons.size()):
 		var ab: Button = _assign_buttons[i]
-		var who: String = world.disciple_name_at(i) if world != null and i < world.disciples.size() else Defs.disciple_name(i)
+		var who: String = _disciple_choice_label(world, i) if world != null and i < world.disciples.size() else Defs.disciple_name(i)
 		ab.text = Loc.tf("hud.assign_button", [who])
+	for sb in _station_buttons:
+		(sb as Button).text = Loc.t("hud.wuxing.station_button_unbound")
 	if _leave_button != null:
 		_leave_button.text = Loc.t("hud.leave_button")
 	if _recruit_button != null:
@@ -1093,6 +1231,7 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		_actions_note.visible = false
 		_building_actions.visible = false
 		_wendao_box.visible = false
+		_wuxing_box.visible = false
 		if _card_panel != null:
 			_card_panel.visible = false
 		return
@@ -1115,6 +1254,8 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		var rule: Dictionary = Defs.cultivation_rule(d.realm_tier)
 		if d.phase == "breaking":
 			parts.append(Loc.t("hud.status.breaking"))
+		elif d.phase == "stationed" and d.stationed_at != null:
+			parts.append(Loc.tf("hud.status.stationed", [Defs.building_name(str(d.stationed_at.kind)), Defs.realm_name(str(d.realm))]))
 		elif rule.is_empty():
 			parts.append(Loc.tf("hud.status.realm_done", [Defs.realm_name(d.realm)]))
 		else:
@@ -1129,6 +1270,7 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		var tb: Button = _tool_buttons[tid]
 		tb.visible = w.can_build(str(tid))
 		tb.modulate = Color(1.0, 0.86, 0.55) if str(tid) == current_tool else Color(1.0, 1.0, 1.0)
+	_layout_toolbar()
 	var g: Dictionary = w.current_guide()
 	if g.is_empty():
 		_guide_goal_id = ""
@@ -1189,6 +1331,7 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		_actions_note.visible = false
 		_building_actions.visible = false
 		_wendao_box.visible = false
+		_wuxing_box.visible = false
 		return
 	_sel_panel.visible = true
 	_sel_scroll.visible = true
@@ -1204,7 +1347,7 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 	_advice_panel.visible = advice_text != ""
 	if sel.kind == "danlu":
 		_recipe_label.visible = true
-		_recipe_label.text = Loc.tf("hud.desc.recipe_now", [Defs.recipe_name(sel.recipe_id)])
+		_recipe_label.text = Loc.tf("hud.desc.recipe_now", [Defs.recipe_name(str(sel.recipe_id))]) if str(sel.recipe_id) != "" else Loc.t("hud.desc.recipe_none")
 		var available: Array[String] = w.available_recipes(sel)
 		for i in range(mini(_recipe_buttons.size(), DANLU_RECIPE_ORDER.size())):
 			var rb: Button = _recipe_buttons[i]
@@ -1220,8 +1363,14 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 			rb.disabled = false
 			rb.text = base_text
 			rb.tooltip_text = base_text
-		_recipe_note.visible = sel.crafting
-		_recipe_note.text = Loc.t("hud.desc.recipe") if sel.crafting else ""
+			if sel.crafting:
+				rb.disabled = true
+				rb.tooltip_text = Loc.t("hud.recipe.crafting_lock") if sel.active_recipe_id == rid else Loc.t("hud.recipe.switch_lock")
+			elif w.danlu_recipe_block_reason(sel, rid) == "ring_full":
+				rb.disabled = true
+				rb.tooltip_text = Loc.t("hud.recipe.ring_full_lock")
+		_recipe_note.visible = sel.crafting or str(sel.recipe_id) == ""
+		_recipe_note.text = Loc.t("hud.desc.recipe") if sel.crafting else (Loc.t("hud.recipe.select_first") if str(sel.recipe_id) == "" else "")
 	else:
 		_recipe_label.visible = false
 		_recipe_note.visible = false
@@ -1232,6 +1381,7 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 	_building_actions.visible = is_room and not room_breaking
 	var any_locked: bool = false
 	var any_ascended: bool = false
+	var any_stationed: bool = false
 	while _assign_buttons.size() < w.disciples.size():
 		_append_assign_button(_assign_buttons.size())
 	var assign_count: int = _assign_buttons.size()
@@ -1247,17 +1397,22 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 			var no_cultivation_path: bool = Defs.cultivation_rule(d.realm_tier).is_empty()
 			if sel.occupant != -1:
 				reason = Loc.t("hud.assign.reason.room_occupied")
+			elif d.stationed_at != null:
+				any_stationed = true
+				reason = Loc.t("hud.assign.reason.stationed")
 			elif no_cultivation_path:
 				reason = Loc.t("hud.assign.reason.ascended")
 				any_ascended = true
 			elif d.assigned_room != null:
 				reason = Loc.t("hud.assign.reason.elsewhere")
 			ab.disabled = reason != ""
-			ab.text = Loc.tf("hud.assign_button", [w.disciple_name_at(i)]) + reason
+			ab.text = Loc.tf("hud.assign_button", [_disciple_choice_label(w, i)]) + reason
 			any_locked = any_locked or ab.disabled
 			ab.tooltip_text = ""
 			if sel.occupant != -1:
 				ab.tooltip_text = Loc.t("hud.actions_note.room_occupied")
+			elif d.stationed_at != null:
+				ab.tooltip_text = Loc.t("hud.actions_note.stationed")
 			elif no_cultivation_path:
 				ab.tooltip_text = Loc.t("hud.actions_note.ascended")
 			elif d.assigned_room != null:
@@ -1270,6 +1425,8 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		if any_locked:
 			if sel.occupant != -1:
 				_actions_note.text = Loc.t("hud.actions_note.room_occupied")
+			elif any_stationed:
+				_actions_note.text = Loc.t("hud.actions_note.stationed")
 			elif any_ascended:
 				_actions_note.text = Loc.t("hud.actions_note.ascended")
 			else:
@@ -1279,6 +1436,9 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 	_wendao_box.visible = sel.kind == Defs.WENDAO_KIND
 	if _wendao_box.visible:
 		_refresh_wendao_panel(w, sel)
+	_wuxing_box.visible = w.wuxing_unlocked() and _wuxing_applies(sel)
+	if _wuxing_box.visible:
+		_refresh_wuxing_panel(w, sel)
 	_queue_sel_scroll_fit()
 
 
@@ -1363,6 +1523,8 @@ func _refresh_codex(w) -> void:
 			var rule: Dictionary = Defs.cultivation_rule(d.realm_tier)
 			if d.phase == "breaking":
 				lines.append("  " + Loc.t("hud.status.breaking"))
+			elif d.phase == "stationed" and d.stationed_at != null:
+				lines.append("  " + Loc.tf("hud.codex.disciple.stationed", [Defs.building_name(str(d.stationed_at.kind)), int(w.station_work_percent(d.index))]))
 			elif rule.is_empty():
 				lines.append("  " + Loc.tf("hud.codex.disciple.realm_done", [Defs.realm_name(d.realm)]))
 			else:
@@ -1401,7 +1563,7 @@ func _refresh_codex(w) -> void:
 				else:
 					lines.append("  " + Loc.t("hud.codex.items.raw"))
 				lines.append("  " + Loc.tf("hud.codex.items.use", [Loc.t("hud.codex.items.use." + recipe_id)]))
-	else:
+	elif _codex_tab == "vein":
 		lines.append(Loc.t("hud.codex.vein.head"))
 		lines.append("")
 		var state: String = Loc.t("hud.codex.vein.awake") if w.vein_awake else Loc.t("hud.codex.vein.sleeping")
@@ -1412,6 +1574,28 @@ func _refresh_codex(w) -> void:
 		lines.append(Loc.t("hud.codex.vein.landmarks"))
 		lines.append("")
 		lines.append(Loc.t("hud.codex.vein.roots"))
+	else:
+		lines.append(Loc.t("hud.codex.wuxing.head"))
+		lines.append("")
+		for root_id in Defs.WENDAO_ROOTS:
+			var provider: int = w.root_qi_provider_index(str(root_id))
+			if provider >= 0:
+				var pd = w.disciples[provider]
+				lines.append(Loc.tf("hud.codex.wuxing.root", [Defs.root_name(str(root_id)), int(w.root_qi_percent(str(root_id))), w.disciple_name_at(provider), Defs.realm_name(str(pd.realm))]))
+			else:
+				lines.append(Loc.tf("hud.codex.wuxing.root_none", [Defs.root_name(str(root_id))]))
+		lines.append("")
+		lines.append(Loc.t("hud.codex.wuxing.influences"))
+		lines.append(Loc.t("hud.codex.wuxing.qi_rule"))
+		lines.append(Loc.t("hud.codex.wuxing.work_rule"))
+		lines.append(Loc.t("hud.codex.wuxing.same_rule"))
+		lines.append("")
+		for b in w.buildings:
+			if bool(Defs.BUILDING_KINDS[str(b.kind)].get("stationable", false)) and int(b.occupant) >= 0:
+				var wd = w.disciples[int(b.occupant)]
+				lines.append(Loc.tf("hud.codex.wuxing.stationed_line", [Defs.building_name(str(b.kind)), w.disciple_name_at(wd.index), int(w.station_work_percent(wd.index)), int(w.station_same_percent(wd.index, str(b.kind)))]))
+		lines.append(Loc.t("hud.codex.wuxing.tiangong_note"))
+		lines.append(Loc.t("hud.codex.wuxing.garden_note"))
 	_codex_body.text = "\n".join(lines)
 
 
@@ -1558,6 +1742,10 @@ func _format_advice(w, b) -> String:
 		return Loc.tf("hud.advice.wendao_target_ready", [int(w.wendao_stones), Defs.WENDAO_TARGET_COST])
 	var advice: Dictionary = ProductionAdvisor.diagnose(w, b)
 	match str(advice.get("code", "")):
+		"recipe_unselected":
+			return Loc.t("hud.advice.recipe_unselected")
+		"cultivation_quota_full":
+			return Loc.tf("hud.advice.cultivation_quota_full", [Defs.realm_name(str(advice["next_realm"]))])
 		"source_dormant":
 			return Loc.t("hud.advice.source_dormant")
 		"output_full":
@@ -1632,6 +1820,15 @@ func _describe(b, w) -> Dictionary:
 			var pct: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, period)))
 			status = Loc.tf("hud.desc.source_progress", [mini(pct, 100), Defs.item_name("qi"), int(b.output_buf.get("qi", 0))])
 			color = Defs.COL_OK
+	elif cat == "garden":
+		var out_id: String = str(def["output"])
+		var grow_period: int = int(def["period_ticks"])
+		var grow_pct: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, grow_period)))
+		status = Loc.tf("hud.desc.wild_progress", [mini(grow_pct, 100), Defs.item_name(out_id), int(b.output_buf.get(out_id, 0))])
+		lines.append(Loc.tf("hud.desc.wild_buffer", [Defs.item_name(out_id), int(b.output_buf.get(out_id, 0)), Defs.OUTPUT_BUFFER_CAP]))
+		lines.append(Loc.tf("hud.desc.wild_total", [Defs.item_name(out_id), int(b.total_produced.get(out_id, 0))]))
+		lines.append(Loc.tf("hud.desc.garden_base", [int(round(float(grow_period) * Defs.TICK))]))
+		color = Defs.COL_OK
 	elif cat == "wild":
 		var out_id: String = str(def["output"])
 		var grow_period: int = int(def["period_ticks"])
@@ -1643,21 +1840,33 @@ func _describe(b, w) -> Dictionary:
 	elif cat == "machine":
 		var rid: String = str(b.active_recipe_id) if b.crafting and str(b.active_recipe_id) != "" else str(b.recipe_id)
 		if not Defs.RECIPES.has(rid):
-			rid = str(def["recipe"])
-		var recipe: Dictionary = Defs.RECIPES[rid]
-		var title: String = Loc.tf("hud.desc.product", [Defs.recipe_name(rid)])
-		if lines.is_empty():
-			status = title
+			rid = ""
+		if rid == "":
+			status = Loc.t("hud.desc.recipe_unselected")
+			color = Defs.COL_GOLD
+			lines.append(Loc.t(str(def.get("desc_key", ""))))
+			lines.append(Loc.t("hud.desc.recipe_unselected_hint"))
 		else:
-			lines.insert(0, title)
-		for item_id in recipe["inputs"]:
-			lines.append(Loc.tf("hud.desc.input_part", [Defs.item_name(item_id), int(b.input_buf.get(item_id, 0)), int(recipe["inputs"][item_id])]))
-		for out_id in recipe["outputs"]:
-			lines.append(Loc.tf("hud.desc.output_part", [Defs.item_name(out_id), int(b.output_buf.get(out_id, 0)), int(recipe["outputs"][out_id]), int(b.total_produced.get(out_id, 0))]))
-		if b.crafting:
-			var pct2: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, Defs.recipe_period_ticks(recipe))))
-			status = Loc.tf("hud.desc.state_crafting", [mini(pct2, 100)])
+			var recipe: Dictionary = Defs.RECIPES[rid]
+			lines.append(Loc.tf("hud.desc.product", [Defs.recipe_name(rid)]))
+			for item_id in recipe["inputs"]:
+				lines.append(Loc.tf("hud.desc.input_part", [Defs.item_name(item_id), int(b.input_buf.get(item_id, 0)), int(recipe["inputs"][item_id])]))
+			for out_id in recipe["outputs"]:
+				lines.append(Loc.tf("hud.desc.output_part", [Defs.item_name(out_id), int(b.output_buf.get(out_id, 0)), int(recipe["outputs"][out_id]), int(b.total_produced.get(out_id, 0))]))
+			if b.crafting:
+				var pct2: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, Defs.recipe_period_ticks(recipe))))
+				status = Loc.tf("hud.desc.state_crafting", [mini(pct2, 100)])
+			else:
+				status = Loc.tf("hud.desc.product", [Defs.recipe_name(rid)])
 			color = Defs.COL_OK
+		var ring_bits := PackedStringArray()
+		for ring_item in Defs.ITEMS.keys():
+			if w.storage_ring.count(str(ring_item)) > 0:
+				ring_bits.append("%s×%d" % [Defs.item_name(str(ring_item)), w.storage_ring.count(str(ring_item))])
+		if ring_bits.is_empty():
+			lines.append(Loc.tf("hud.desc.storage_ring_empty", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]))
+		else:
+			lines.append(Loc.tf("hud.desc.storage_ring_items", ["、".join(ring_bits), w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]))
 	elif cat == "vein":
 		lines.append(Loc.tf("hud.desc.vein", [w.vein_progress, Defs.VEIN_GOAL]))
 		status = Loc.t("hud.desc.vein_awake") if w.vein_awake else Loc.t("hud.desc.vein_sleeping")
@@ -1679,6 +1888,9 @@ func _describe(b, w) -> Dictionary:
 				color = Defs.COL_GOLD
 			elif rule.is_empty():
 				status = Loc.tf("hud.status.realm_done", [Defs.realm_name(d.realm)])
+				color = Defs.COL_GOLD
+			elif d.cultivation >= int(rule["cap"]) and not w.has_breakthrough_slot(d.index):
+				status = Loc.tf("hud.desc.cultivation_quota_full", [Defs.realm_name(str(rule["next_realm"]))])
 				color = Defs.COL_GOLD
 			elif d.waiting_for_pill:
 				status = Loc.tf("hud.desc.cultivation_full_pill", [Defs.item_name(str(rule["breakthrough_item"]))])
@@ -1729,3 +1941,7 @@ func _on_recruit_pressed() -> void:
 
 func _on_wendao_target_pressed(root_id: String) -> void:
 	wendao_target_requested.emit(root_id)
+
+
+func _on_station_pressed(i: int) -> void:
+	station_requested.emit(i)

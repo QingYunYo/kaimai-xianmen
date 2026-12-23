@@ -79,12 +79,13 @@ func _test_m2_vocabulary() -> void:
 	_check(Defs.item_name("chiyang_hua") == "赤阳花", "new item 赤阳花")
 	_check(Defs.item_name("lingcao") == "lingcao", "old lingcao item id no longer resolves")
 	_check(not Loc.has_key("item.lingcao.name") and not Loc.has_key("building.lingtian.name"), "obsolete generic herb / player-field text removed")
-	_check(Loc.t("hud.recipe.juqi_dan") == "聚气丹：1 灵液、1 青芽草", "聚气丹 recipe button names its ingredients without an action prefix")
-	_check(Loc.t("hud.recipe.zhuji_dan") == "筑基丹：3 灵液、2 青芽草、1 赤阳花", "筑基丹 recipe button names all three ingredients without an action prefix")
+	_check(Loc.t("hud.recipe.juqi_dan") == "炼制聚气丹：灵液×1 + 青芽草×1", "聚气丹 recipe button asks to craft and names ingredients")
+	_check(Loc.t("hud.recipe.zhuji_dan") == "炼制筑基丹：灵液×3 + 青芽草×2 + 赤阳花×1", "筑基丹 recipe button names all three ingredients and the action")
 	for rid in ["lingye", "juqi_dan", "zhuji_dan", "lingshi"]:
 		_check(Defs.recipe_name(rid) == Loc.t("recipe." + rid + ".name"), "display recipe name follows the data table: " + rid)
-		_check(not Defs.recipe_name(rid).begins_with("炼"), "recipe display name has no action prefix: " + rid)
-	_check(Defs.recipe_name("lingshi") == "灵石" and Defs.building_name("julingshi") == "聚灵石阵", "灵石 is the recipe display name while the building keeps its name")
+		_check(Defs.recipe_name(rid).begins_with("炼制"), "recipe display name is an action: " + rid)
+	_check(Defs.recipe_name("lingshi") == "炼制灵石" and Defs.building_name("julingshi") == "聚灵石阵", "灵石 recipe is an action while the building keeps its name")
+	_check(Defs.item_name("juqi_dan") == "聚气丹" and Defs.item_name("zhuji_dan") == "筑基丹" and Defs.item_name("peiyuan_dan") == "培元丹", "pills keep bare item names in storage and descriptions")
 	_check(Defs.building_name("quanyan") == "地脉·灵泉" and not Defs.building_name("quanyan").contains("泉眼"), "visible landmark name is 灵泉 while its internal id stays quanyan")
 	_check(not Loc.t("hint.quanyan_feed").contains("泉眼") and not Loc.t("toast.vein_awake").contains("泉眼"), "hints and notices consistently use 灵泉")
 	for key in ["game.title", "building.quanyan.name", "building.lingyan_a.name", "building.lingyan_b.name"]:
@@ -119,8 +120,8 @@ func _test_m2_vocabulary() -> void:
 	_check(Loc.t("card.first.line.casket").contains("凡阶营造匣 ×6"), "first card announces six caskets")
 	_check(Loc.t("card.first.line.building").contains("聚灵石阵"), "first card announces 聚灵石阵")
 	_check(Loc.t("card.first.line.landmark").contains("灵眼·乙"), "first card announces 灵眼·乙")
-	_check(Loc.t("hint.done").contains("金丹") and Loc.t("hint.done").contains("问道台") and Loc.t("hint.done").contains("招纳门徒") and Loc.t("guide.all_done").contains("问道"), "completion copy celebrates both the gold-core milestone and the new wendao chapter")
-	_check(Defs.item_name("ningjin_dan") == "凝金丹" and Defs.recipe_name("ningjin_dan") == "凝金丹", "breakthrough pill is consistently named 凝金丹")
+	_check(Loc.t("hint.done").contains("金丹") and Loc.t("hint.done").contains("问道台") and Loc.t("hint.done").contains("招纳门徒") and Loc.t("hint.done").contains("天工阁") and Loc.t("guide.all_done").contains("五行"), "completion copy celebrates the gold-core, wendao and wuxing chapters")
+	_check(Defs.item_name("ningjin_dan") == "凝金丹" and Defs.recipe_name("ningjin_dan") == "炼制凝金丹", "breakthrough pill is named 凝金丹 and its recipe names the action")
 	_check(not Loc.t("hint.peiyuan_cultivation").contains("凝金丹") and Loc.t("hint.ningjin_dan").contains("凝金丹"), "筑基日常丹与结丹破境丹各有清晰用途")
 	for guide in Defs.M3_GUIDE:
 		for suffix in ["title", "desc"]:

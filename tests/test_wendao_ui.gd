@@ -64,7 +64,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	hud.reset_transient_state()
 	await tree.process_frame
 	await tree.process_frame
-	_check(hud._tool_buttons.size() == 6 and hud._tool_buttons.has("wendaotai") and hud._tool_buttons["belt"].visible, "初始六工具含隐藏的问道台，聚灵阵工具未再被漏判")
+	_check(hud._tool_buttons.size() == 9 and hud._tool_buttons.has("wendaotai") and not hud._tool_buttons[Defs.TIANGONG_KIND].visible and not hud._tool_buttons[Defs.QINGYA_PLOT_KIND].visible and hud._tool_buttons["belt"].visible, "初始九工具仅显示已解锁项，隐藏问道及五行三工具，聚灵阵未被漏判")
 	_check(not hud._tool_buttons["wendaotai"].visible and not w.can_build(Defs.WENDAO_KIND), "二次筑基前问道台工具隐藏且域层拒绝建造")
 	_check(w.creation_caskets == 6 and w.place_building(Defs.WENDAO_KIND, Vector2i(30, 22)) == null and w.creation_caskets == 6 and w.wendao_building() == null, "未解锁时落台不生效也不扣凡阶营造匣")
 
@@ -187,12 +187,13 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(hud._disciple_labels.size() == 3 and hud._disciple_labels[2].visible and hud._disciple_labels[2].text.contains(candidate_name) and hud._disciple_labels[2].text.contains(Defs.root_name(candidate_root_id)), "左侧名册即时增加新徒条目")
 	m.selected = room
 	m._refresh_hud()
-	_check(hud._assign_buttons.size() == 3 and hud._assign_buttons[2].text == Loc.tf("hud.assign_button", [candidate_name]) and not hud._assign_buttons[2].disabled and hud._assign_buttons[2].visible, "修炼室新出现的第三枚指派按钮即时显示新徒真名并可安排入驻")
+	var candidate_choice: String = Loc.tf("hud.disciple.identity", [candidate_name, candidate_root, Defs.realm_name("lianqi"), Loc.t("hud.disciple.state.idle")])
+	_check(hud._assign_buttons.size() == 3 and hud._assign_buttons[2].text == Loc.tf("hud.assign_button", [candidate_choice]) and not hud._assign_buttons[2].disabled and hud._assign_buttons[2].visible, "修炼室新出现的第三枚指派按钮即时显示新徒真名、灵根、境界与待命状态并可安排入驻")
 	m.selected = terrace
 	m._refresh_hud()
 	_check(hud._wendao_candidate_label.text.contains(Loc.t("hud.wendao.candidate_none")) and hud._recruit_button.disabled and hud._recruit_button.text == "招收入门" and hud._recruit_button.tooltip_text == Loc.t("hud.wendao.tip.no_candidate"), "招收后候补等待下一轮，按钮禁用并解释当前无候补")
 	_check(hud._status_label.text == Loc.t("hud.desc.wendao_waiting") and hud._advice_label.text == Loc.t("hud.advice.wendao_needs_stones") and hud._detail_label.text.contains(Loc.tf("hud.desc.wendao_capacity", [1, 8])), "空候补时显示暂候测灵、已有一名炼气弟子，并引导先炼灵石")
-	_check(w.current_guide().is_empty() and hud._guide_goal_id == "" and hud._guide_title.text == Loc.t("guide.all_done") and hud._hint_label.text == Loc.t("hint.done"), "首位新徒入门完成最后手札目标，收束为自由扩建提示")
+	_check(w.current_guide().get("id", "") == "lingpu_built" and hud._guide_goal_id == "lingpu_built" and hud._hint_label.text == Loc.t("hint.lingpu_built"), "首位新徒入门后手札接续五行首目标，并提示建灵圃")
 	_check(int(w.stats["wendao_recruited"]) == 1 and w.disciples.size() == 3 and hud._recruit_button.disabled, "重复触发禁用招收不会复制弟子或重复计次")
 	hud._on_codex_pressed()
 	hud._on_codex_tab_pressed("disciples")
@@ -283,13 +284,14 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(hud._advice_label.text == Loc.tf("hud.advice.wendao_full", [8, 8]) and hud._detail_label.text.contains(Loc.tf("hud.desc.wendao_capacity", [8, 8])), "满员时右侧详情和顾问一致说明八名炼气占满八席，不谎报缺料")
 	hud._on_recruit_pressed()
 	_check(w.disciples.size() == 10 and int(w.stats["wendao_recruited"]) == 8 and not w.wendao_candidate.is_empty(), "满员误触招收不增加第九名炼气弟子、不清空原候补")
-	_check(not hud._guide_extra.visible and hud._hint_label.text == Loc.t("hint.done"), "全部手札完成后满员与招募都不伪造新目标，仍可自由扩建")
+	_check(w.current_guide().get("id", "") == "lingpu_built" and hud._hint_label.text == Loc.t("hint.lingpu_built") and w.disciples.size() == 10, "满员与招募都不跳过后续灵圃目标，仍可继续扩建产线")
 	m.selected = room
 	m._refresh_hud()
 	var all_assign_named: bool = hud._assign_buttons.size() == 10 and hud._assign_buttons[0].disabled and not hud._assign_buttons[1].disabled
 	for i in range(2, w.disciples.size()):
 		var named_button: Button = hud._assign_buttons[i]
-		all_assign_named = all_assign_named and named_button.visible and not named_button.disabled and named_button.text == Loc.tf("hud.assign_button", [w.disciple_name_at(i)])
+		var named_choice: String = Loc.tf("hud.disciple.identity", [w.disciple_name_at(i), w.disciple_root_at(i), Defs.realm_name(str(w.disciples[i].realm)), Loc.t("hud.disciple.state.idle")])
+		all_assign_named = all_assign_named and named_button.visible and not named_button.disabled and named_button.text == Loc.tf("hud.assign_button", [named_choice])
 	_check(all_assign_named, "满员后修炼室十枚指派按钮全部按真实名册显示姓名与可安排状态，不残留序号或漏刷新")
 	m.selected = terrace
 	m._refresh_hud()
@@ -322,7 +324,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(m._demolish_single_tile(Vector2i(31, 23)) and w.wendao_building() == null and w.creation_caskets == 5 and w.disciples.size() == 10 and w.wendao_stones == 0, "点占地内任一格均可整座拆台，返还一枚营造匣而不清空灵石或弟子")
 	m._refresh_hud()
 	_check(w.disciple_count_at_tier(0) == 8 and int(w.stats["wendao_targets_set"]) == 1 and int(w.stats["wendao_recruited"]) == 8 and hud._toast.text == Loc.t("toast.wendao_demolished"), "拆台后既成弟子、寄存记录与荣誉统计均保留，只停止后续测灵")
-	_check(hud._tool_buttons["wendaotai"].visible and w.can_build(Defs.WENDAO_KIND) and hud._hint_label.text == Loc.t("hint.done") and not hud._wendao_box.visible, "拆台后工具再次可选，已完结手札继续自由收束，旧面板隐藏")
+	_check(hud._tool_buttons["wendaotai"].visible and w.can_build(Defs.WENDAO_KIND) and hud._hint_label.text == Loc.t("hint.lingpu_built") and not hud._wendao_box.visible, "拆台后工具再次可选，手札保留未完成的灵圃目标，问道面板隐藏")
 	m.set_process(true)
 
 

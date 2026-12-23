@@ -2,8 +2,8 @@
   "schema": "inkvein-art-pack-v1",
   "pack_id": "inkvein_v1",
   "name": "墨脉灵卷 · 青岚初稿",
-  "version": "1.4.0",
-  "description": "开脉仙门原创像素美术包（M3-alpha r14）：建筑/药圃 14 件统一 38×48 像素、底心锚定（r10 的 11 件，r11 追加玄阴圃与紫霞圃，r13 追加问道台 wendaotai：青玉拱屏、五行灵根星盘、双柱暖灯与八角青石台）、灵渠 4 件、物品 11 件（r10 七件，r11 追加培元丹、玄阴参、紫霞芝、凝金丹四味 16×16 透明底图标；r14 玄阴参图标改为不分叉、略弯的整条冷紫参根）、16 格 128×32 地貌图集与 64×48 地图布局；全部为仓库内程序像素绘制、固定 54 色调色板。",
+  "version": "1.5.0",
+  "description": "开脉仙门原创像素美术包（M3-alpha r15 · 五行司职首片）：建筑/药圃 17 件统一 38×48 像素、底心锚定（r10 的 11 件；r11 追加玄阴圃与紫霞圃；r13 追加问道台 wendaotai：青玉拱屏、五行灵根星盘、双柱暖灯与八角青石台；r15 追加天工阁 tiangong_ge：玄铁八齿机枢、铜拱暖炉、悬臂银锤与赤铜砧，青芽灵圃 qingya_lingpu：青竹矮篱、松软土垄与七株带露嫩绿心形青芽，赤阳灵圃 chiyang_lingpu：同款竹篱土垄、六片大叶与三朵金蕊赤瓣成熟灵花）、灵渠 4 件、物品 11 件（r10 七件，r11 追加培元丹、玄阴参、紫霞芝、凝金丹四味 16×16 透明底图标；r14 玄阴参图标改为不分叉、略弯的整条冷紫参根）、16 格 128×32 地貌图集与 64×48 地图布局；全部为仓库内程序像素绘制、固定 54 色调色板。",
   "style": {
     "name": "墨青灵脉 / Ink-vein",
     "tile_px": 16,
@@ -30,12 +30,13 @@
       "tools/art/sprites_terrain.py",
       "tools/art/sprites_m3.py",
       "tools/art/sprites_m3_fields.py",
-      "tools/art/sprites_wendao.py"
+      "tools/art/sprites_wendao.py",
+      "tools/art/sprites_wuxing.py"
     ],
     "layout": "tools/art/terrain_layout.py"
   },
   "counts": {
-    "structures": 14,
+    "structures": 17,
     "belts": 4,
     "items": 11,
     "terrain_tiles": 16
@@ -283,6 +284,65 @@
           "neutral"
         ],
         "path": "sprites/buildings/wendaotai.png",
+        "size": [
+          38,
+          48
+        ],
+        "anchor": [
+          19,
+          48
+        ],
+        "anchor_note": "bottom-center feet line; pixel y=height means directly below the image"
+      },
+      {
+        "id": "tiangong_ge",
+        "name_zh": "天工阁",
+        "tags": [
+          "crafter",
+          "tier1",
+          "m3-alpha"
+        ],
+        "path": "sprites/buildings/tiangong_ge.png",
+        "size": [
+          38,
+          48
+        ],
+        "anchor": [
+          19,
+          48
+        ],
+        "anchor_note": "bottom-center feet line; pixel y=height means directly below the image"
+      },
+      {
+        "id": "qingya_lingpu",
+        "name_zh": "青芽灵圃",
+        "tags": [
+          "producer",
+          "tier1",
+          "cultivated",
+          "m3-alpha"
+        ],
+        "path": "sprites/buildings/qingya_lingpu.png",
+        "size": [
+          38,
+          48
+        ],
+        "anchor": [
+          19,
+          48
+        ],
+        "anchor_note": "bottom-center feet line; pixel y=height means directly below the image"
+      },
+      {
+        "id": "chiyang_lingpu",
+        "name_zh": "赤阳灵圃",
+        "tags": [
+          "producer",
+          "tier2",
+          "cultivated",
+          "m3-alpha"
+        ],
+        "path": "sprites/buildings/chiyang_lingpu.png",
         "size": [
           38,
           48
@@ -779,12 +839,13 @@
     "previews/terrain_map.png",
     "previews/terrain_map_2x.png",
     "previews/m3-alpha.png",
-    "previews/wendao-r13.png"
+    "previews/wendao-r13.png",
+    "previews/wuxing-r15.png"
   ],
   "integration": {
     "target_game": "开脉仙门",
-    "status": "m3-alpha-art-r14",
-    "note": "M3-alpha r14：仅重绘物品图标 xuanyin_shen 玄阴参，16×16 RGBA、透明底与冷紫调色不变；去除根身下端双足分叉，改为宽厚参肩向下略弯成柔和弧度、单一渐细根尾，左缘冷紫受露、右缘深靛，原有薄荷青双叶、冷星与墨线轮廓保留，玄阴圃 xuanyin_field 及灵田规则、数值、存档均未动。同步更新物品图、由该图标派生的预览与联系表；其余建筑、灵渠、物品、地形保持原字节。以下为历史增量。r13：新增 wendaotai 问道台，原创像素、38×48 RGBA、透明底、实体底心锚 [19,48]；青玉问心拱屏托一枚宝蓝星轨，绕中央暖金问心焰环列五行灵根色点（木新绿、火桃朱、土暖金、金霜白、水冰青），两柱莲顶暖笼矮灯守在八角青石阶台两侧。落成时消耗凡阶营造匣，建筑本体不绘实体凡阶匣、不含可读文字。建筑由 13 增至 14，物品仍 11、灵渠仍 4、地貌仍 16；新增 previews/wendao-r13.png 放大检视稿，contact_sheet 重排至十四件；除联系表外，旧 13 件结构、物品、灵渠、地形、r12 玄阴圃重画与既有专用预览保持原字节。以下为历史增量。r12：重绘 xuanyin_field 玄阴圃，38×48 RGBA、底心锚点 [19,48] 不变。六株冷紫参根半埋入各自一圈翻松的暖褐土粒中，只露上半参肩和一簇冰青短叶芽；三排两列，右列略高、中排微移，土环只围参脚、不设盆器。同步更新玄阴圃大图、联系表与 previews/m3-alpha.png；紫霞圃、旧 r10 素材、四件新物品及数值均不变。r11 历史增量：在 r10 美术包上追加专用美术，旧 11 结构、7 物品、4 灵渠、16 地貌及 r10 两田预览保留原绘制路径与字节。物品追加 4 件 16×16 RGBA 透明底图标：peiyuan_dan 培元丹（温润青玉珠、鎏金月牙，筑基日常丹，每颗 +25 修为）、xuanyin_shen 玄阴参（冷紫分叉参根、冰青双叶与冷星）、zixia_zhi 紫霞芝（金边层叠紫云芝、弯柄古金足）、ningjin_dan 凝金丹（白热金核与八向日轮金芒，筑基→金丹破境丹）。结构追加 2 件 38×48 RGBA、底心锚点 [19,48]：xuanyin_field 玄阴圃（首位弟子筑基后开放的引种药圃，产玄阴参；r11 原为冷蓝紫参苗、月露苔畦与冷溪石，r12 已重绘为半埋参根、逐株土环与冰青短芽）、zixia_field 紫霞圃（同阶段开放，产紫霞芝；紫霞色层叠云芝、金铜边、暮绿苔畦与短柄金足）。两圃均为两列微错落三排六株的落地苔畦，无盆座、无屋檐，贴地融于深绿草地。新增专用预览 previews/m3-alpha.png；contact_sheet 重排以纳入 13 结构与 11 物品。r10 历史说明：仅将物品「灵石」重绘为四角对齐的琥珀菱形切面宝石；11 座建筑全部 38×48、锚点底边中心，丹炉为无檐铜穹盖，青芽灵田与赤阳灵圃为落地苔畦。灵田统一标准：青芽两列微错落六位，三排各两株，上排右株低一像素，中排两株各向畦心挪一步，下排右株高一像素；赤阳六朵沿用物品「赤阳花」原生 16×16 圆润花冠，不缩放不拉伸，仅底排两朵从花脚露出带侧叶的绿茎。ArtLibrary 只加载本包 art/inkvein_v1（整包严格校验）。"
+    "status": "m3-alpha-art-r15",
+    "note": "M3-alpha r15：交付「五行司职」首片三张原创可建设施——tiangong_ge 天工阁（凡阶制匣设施，可自动运转或驻派一名弟子，将灵石制成营造匣；玄铁八齿机枢、铜拱暖炉、悬臂银锤落向赤铜砧，不绘文字、实体匣或蓝金问道台构件）、qingya_lingpu 青芽灵圃（玩家开垦的灵圃，产出青芽草；七株带露嫩黄绿心形双叶分列三排，青竹五桩矮篱与松软土垄，区别于野生青芽田）、chiyang_lingpu 赤阳灵圃（同系列玩家开垦的灵圃，产出赤阳花；三朵金蕊赤瓣成熟灵花高低错落，托以六片油绿大叶，阳火灵屑轻扬，同款竹篱土垄成家族）。三材皆 38×48 RGBA、透明底、实体底心锚 [19,48]、固定 54 色调色板；建筑 14→17，物品仍 11、灵渠仍 4、地貌仍 16；新增 previews/wuxing-r15.png，contact_sheet 重排至十七件；旧 14 件结构（含 r12 玄阴圃与 r13 问道台）、11 物品、4 灵渠、16 地貌及既有专用预览保持原字节。以下为历史增量。r14：仅重绘物品图标 xuanyin_shen 玄阴参，16×16 RGBA、透明底与冷紫调色不变；去除根身下端双足分叉，改为宽厚参肩向下略弯成柔和弧度、单一渐细根尾，左缘冷紫受露、右缘深靛，原有薄荷青双叶、冷星与墨线轮廓保留，玄阴圃 xuanyin_field 及灵田规则、数值、存档均未动。同步更新物品图、由该图标派生的预览与联系表；其余建筑、灵渠、物品、地形保持原字节。以下为历史增量。r13：新增 wendaotai 问道台，原创像素、38×48 RGBA、透明底、实体底心锚 [19,48]；青玉问心拱屏托一枚宝蓝星轨，绕中央暖金问心焰环列五行灵根色点（木新绿、火桃朱、土暖金、金霜白、水冰青），两柱莲顶暖笼矮灯守在八角青石阶台两侧。落成时消耗凡阶营造匣，建筑本体不绘实体凡阶匣、不含可读文字。建筑由 13 增至 14，物品仍 11、灵渠仍 4、地貌仍 16；新增 previews/wendao-r13.png 放大检视稿，contact_sheet 重排至十四件；除联系表外，旧 13 件结构、物品、灵渠、地形、r12 玄阴圃重画与既有专用预览保持原字节。以下为历史增量。r12：重绘 xuanyin_field 玄阴圃，38×48 RGBA、底心锚点 [19,48] 不变。六株冷紫参根半埋入各自一圈翻松的暖褐土粒中，只露上半参肩和一簇冰青短叶芽；三排两列，右列略高、中排微移，土环只围参脚、不设盆器。同步更新玄阴圃大图、联系表与 previews/m3-alpha.png；紫霞圃、旧 r10 素材、四件新物品及数值均不变。r11 历史增量：在 r10 美术包上追加专用美术，旧 11 结构、7 物品、4 灵渠、16 地貌及 r10 两田预览保留原绘制路径与字节。物品追加 4 件 16×16 RGBA 透明底图标：peiyuan_dan 培元丹（温润青玉珠、鎏金月牙，筑基日常丹，每颗 +25 修为）、xuanyin_shen 玄阴参（冷紫分叉参根、冰青双叶与冷星）、zixia_zhi 紫霞芝（金边层叠紫云芝、弯柄古金足）、ningjin_dan 凝金丹（白热金核与八向日轮金芒，筑基→金丹破境丹）。结构追加 2 件 38×48 RGBA、底心锚点 [19,48]：xuanyin_field 玄阴圃（首位弟子筑基后开放的引种药圃，产玄阴参；r11 原为冷蓝紫参苗、月露苔畦与冷溪石，r12 已重绘为半埋参根、逐株土环与冰青短芽）、zixia_field 紫霞圃（同阶段开放，产紫霞芝；紫霞色层叠云芝、金铜边、暮绿苔畦与短柄金足）。两圃均为两列微错落三排六株的落地苔畦，无盆座、无屋檐，贴地融于深绿草地。新增专用预览 previews/m3-alpha.png；contact_sheet 重排以纳入 13 结构与 11 物品。r10 历史说明：仅将物品「灵石」重绘为四角对齐的琥珀菱形切面宝石；11 座建筑全部 38×48、锚点底边中心，丹炉为无檐铜穹盖，青芽灵田与赤阳灵圃为落地苔畦。灵田统一标准：青芽两列微错落六位，三排各两株，上排右株低一像素，中排两株各向畦心挪一步，下排右株高一像素；赤阳六朵沿用物品「赤阳花」原生 16×16 圆润花冠，不缩放不拉伸，仅底排两朵从花脚露出带侧叶的绿茎。ArtLibrary 只加载本包 art/inkvein_v1（整包严格校验）。"
   },
   "files": [
     {
@@ -794,8 +855,8 @@
     },
     {
       "path": "previews/contact_sheet.png",
-      "bytes": 114697,
-      "sha256": "6b4306db8c184007dbb2094b4af54c680d96f15566a221265c7a0b9dc289035c"
+      "bytes": 119408,
+      "sha256": "6f0751d39127cd105cc1c809d789ed9215c54b5a51e60f82bbbe8e1b8b5f80b1"
     },
     {
       "path": "previews/gardens.png",
@@ -823,6 +884,11 @@
       "sha256": "86e5bcf5fa5999dbb2ee267c78b6cc3a771231edcb87bbbfeccba9682ab8d928"
     },
     {
+      "path": "previews/wuxing-r15.png",
+      "bytes": 180133,
+      "sha256": "508d8dafbaa59ec51bd53e62fd75352aa76f46b4bd17d71d1323a4517293b43f"
+    },
+    {
       "path": "sprites/belts/belt_down.png",
       "bytes": 312,
       "sha256": "bd107f0f475fe33e90e539262b70559f45dcd6818e57127c25e12c908cc7cccb"
@@ -846,6 +912,11 @@
       "path": "sprites/buildings/chiyang_field.png",
       "bytes": 1419,
       "sha256": "b36e913417f58d85a54f6dc03fd136baaa86b2b3f09fad428eef7444bdc47deb"
+    },
+    {
+      "path": "sprites/buildings/chiyang_lingpu.png",
+      "bytes": 1676,
+      "sha256": "8efcc596351cca4ffd0f9a10eed554547b5fcd3e39f6ddfdde4de28da16ddfb6"
     },
     {
       "path": "sprites/buildings/danlu.png",
@@ -883,6 +954,11 @@
       "sha256": "e4bcb746f886057f07666cba18ef29da1e0909e4a5f895a9313e57be343a7dcd"
     },
     {
+      "path": "sprites/buildings/qingya_lingpu.png",
+      "bytes": 1302,
+      "sha256": "fce97eacb5cde3640359d9d3e7568f1f5c21916269686b5ed18e4a009dd39b66"
+    },
+    {
       "path": "sprites/buildings/quanyan_awake.png",
       "bytes": 1398,
       "sha256": "df702cf1df5f0969bdbd4d0d495367ca1208be89b34343c5e99fccdfaa579680"
@@ -891,6 +967,11 @@
       "path": "sprites/buildings/quanyan_dormant.png",
       "bytes": 981,
       "sha256": "49d857ce981f09dec62a1cfc395ed1cfd556d8787660e6bc2901177e6a518fd3"
+    },
+    {
+      "path": "sprites/buildings/tiangong_ge.png",
+      "bytes": 1776,
+      "sha256": "0e825834540e60bcea71f77336f897bdc10cefd0bc41d0ec8ae8b746b7b5e111"
     },
     {
       "path": "sprites/buildings/wendaotai.png",

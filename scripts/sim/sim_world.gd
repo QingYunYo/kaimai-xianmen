@@ -2,9 +2,12 @@ extends RefCounted
 ## 确定性模拟世界：固定地标、野生灵田、营造匣、统一取放料、修炼与破境、手札统计。
 
 const Defs := preload("res://scripts/sim/game_defs.gd")
-const SAVE_SCHEMA := 4
+const StorageRing := preload("res://scripts/sim/storage_ring.gd")
+const SAVE_SCHEMA := 6
 const LEGACY_SAVE_SCHEMA := 2
 const WENDAO_LEGACY_SCHEMA := 3
+const WUXING_LEGACY_SCHEMA := 4
+const WUXING_FIELDS_SCHEMA := 5
 const RARE_FIELDS := ["xuanyin_field", "zixia_field"]
 const CARD_FIRST := "first_breakthrough"
 const CARD_SECOND := "second_breakthrough"
@@ -14,6 +17,7 @@ class BeltCell:
 	var item: String = ""
 	var dir: Vector2i = Vector2i.RIGHT
 	var steps: int = 0
+	var bonus_units: int = 0
 
 
 class Building:
@@ -23,6 +27,7 @@ class Building:
 	var active_recipe_id: String = ""
 	var crafting: bool = false
 	var progress_ticks: int = 0
+	var bonus_units: int = 0
 	var input_buf: Dictionary = {}
 	var output_buf: Dictionary = {}
 	var total_produced: Dictionary = {}
@@ -39,6 +44,7 @@ class Disciple:
 	var realm: String = "lianqi"
 	var cultivation: int = 0
 	var assigned_room = null
+	var stationed_at = null
 	var phase: String = "idle"
 	var buffer_level: int = 0
 	var progress_ticks: int = 0
@@ -60,6 +66,7 @@ var vein_progress: int = 0
 var vein_awake: bool = false
 var vein_wake_ticks: int = 0
 var creation_caskets: int = Defs.INITIAL_CASKETS
+var storage_ring = StorageRing.new()
 var zhuji_stock: int = 1
 var guide_done: Array[String] = []
 var pending_cards: Array[Dictionary] = []
@@ -100,6 +107,7 @@ func _reset_runtime() -> void:
 		"room_assigned": 0, "cultivation_peak": 0, "qi_belt_flow": 0,
 		"second_breakthroughs": 0, "jindan_breakthroughs": 0, "julingshi_built": 0, "lingshi_offered": 0,
 		"wendao_built": 0, "wendao_recruited": 0, "wendao_targets_set": 0, "wendao_stones_received": 0,
+		"gardens_built": 0, "caskets_crafted": 0, "station_assigned": 0,
 	}
 	elapsed_ticks = 0
 	sect_first_reserved = true
@@ -108,6 +116,7 @@ func _reset_runtime() -> void:
 	vein_awake = false
 	vein_wake_ticks = 0
 	creation_caskets = Defs.INITIAL_CASKETS
+	storage_ring.clear()
 	zhuji_stock = 1
 	guide_done.clear()
 	pending_cards.clear()
@@ -138,7 +147,7 @@ func _make_building(kind: String, origin: Vector2i) -> Building:
 	match str(def["category"]):
 		"source":
 			outputs.append(str(def["output"]))
-		"wild":
+		"wild", "garden":
 			outputs.append(str(def["output"]))
 		"machine":
 			for rid in _recipes_for_kind(kind):
@@ -159,6 +168,8 @@ func _make_building(kind: String, origin: Vector2i) -> Building:
 	for item in outputs:
 		b.output_buf[item] = 0
 		b.total_produced[item] = 0
+	if kind == "danlu":
+		b.recipe_id = ""
 	return b
 
 
@@ -247,6 +258,26 @@ func disciple_count_at_tier(tier: int) -> int:
 	return count
 
 
+## 破境名额按目标境界结算：若此次突破会抬高宗门最高大境界，新上限立即生效。
+## 只限制新进入目标境界者；在炼破境者预留名额，旧档已超额在册的弟子不被移除或降境。
+func has_breakthrough_slot(disciple_index: int) -> bool:
+	if disciple_index < 0 or disciple_index >= disciples.size():
+		return false
+	var d: Disciple = disciples[disciple_index]
+	if not Defs.CULTIVATION_RULES.has(d.realm_tier) or d.realm_tier + 1 >= Defs.REALM_NAMES.size():
+		return false
+	var target_tier: int = d.realm_tier + 1
+	var highest: int = target_tier
+	for other in disciples:
+		highest = maxi(highest, other.realm_tier)
+	var target_cap: int = 1 << (highest - target_tier + 1)
+	var committed: int = disciple_count_at_tier(target_tier)
+	for other in disciples:
+		if other.index != d.index and other.phase == "breaking" and other.realm_tier + 1 == target_tier:
+			committed += 1
+	return committed < target_cap
+
+
 func wendao_unlocked() -> bool:
 	return int(stats.get("second_breakthroughs", 0)) >= 1
 
@@ -256,6 +287,99 @@ func wendao_building():
 		if b.kind == Defs.WENDAO_KIND:
 			return b
 	return null
+
+
+func wuxing_unlocked() -> bool:
+	return int(stats.get("wendao_built", 0)) >= 1
+
+
+func _root_provider(root_id: String):
+	var best = null
+	if not wuxing_unlocked():
+		return null
+	for d in disciples:
+		if d.spirit_root != root_id:
+			continue
+		if best == null or d.realm_tier > best.realm_tier:
+			best = d
+	return best
+
+
+func root_qi_provider_index(root_id: String) -> int:
+	var d = _root_provider(root_id)
+	return -1 if d == null else d.index
+
+
+func root_qi_percent(root_id: String) -> int:
+	var d = _root_provider(root_id)
+	if d == null:
+		return 0
+	return mini(Defs.WUXING_QI_CAP, (d.realm_tier + 1) * Defs.WUXING_QI_PER_TIER)
+
+
+func station_work_percent(disciple_index: int) -> int:
+	if disciple_index < 0 or disciple_index >= disciples.size():
+		return 0
+	var d: Disciple = disciples[disciple_index]
+	var cap: int = Defs.cultivation_cap(d.realm_tier)
+	if cap <= 0:
+		return 0
+	var work: int = (d.realm_tier + 1) * Defs.WUXING_WORK_PER_TIER + (d.cultivation * Defs.WUXING_WORK_PROGRESS) / cap
+	return mini(Defs.WUXING_WORK_CAP, work)
+
+
+func station_same_percent(disciple_index: int, building_kind: String) -> int:
+	if not wuxing_unlocked() or disciple_index < 0 or disciple_index >= disciples.size():
+		return 0
+	var d: Disciple = disciples[disciple_index]
+	var applies: bool = building_kind == "danlu" and d.spirit_root == "fire"
+	applies = applies or (building_kind == Defs.TIANGONG_KIND and d.spirit_root in ["metal", "fire"])
+	if not applies:
+		return 0
+	return mini(Defs.WUXING_SAME_CAP, (d.realm_tier + 1) * Defs.WUXING_SAME_PER_TIER)
+
+
+func building_bonus_detail(b) -> Dictionary:
+	var out: Dictionary = {
+		"total": 0, "qi_root": "", "qi_percent": 0, "dual": false,
+		"stationed": -1, "station_work": 0, "station_same": 0,
+	}
+	if b == null or not buildings.has(b) or not wuxing_unlocked():
+		return out
+	var kind: String = str(b.kind)
+	match kind:
+		"julingzhen":
+			out["qi_root"] = "water"
+		"julingshi":
+			out["qi_root"] = "earth"
+		"danlu":
+			out["qi_root"] = "fire"
+		Defs.QINGYA_PLOT_KIND, Defs.CHIYANG_PLOT_KIND:
+			out["qi_root"] = "wood"
+		Defs.TIANGONG_KIND:
+			out["dual"] = true
+			var metal: int = root_qi_percent("metal")
+			var fire: int = root_qi_percent("fire")
+			out["qi_root"] = "fire" if fire > metal else "metal"
+			out["qi_percent"] = maxi(metal, fire)
+	if str(out["qi_root"]) != "" and not bool(out["dual"]):
+		out["qi_percent"] = root_qi_percent(str(out["qi_root"]))
+	if kind in Defs.STATION_KINDS and b.occupant >= 0 and b.occupant < disciples.size():
+		var d: Disciple = disciples[b.occupant]
+		if d.stationed_at == b and d.phase == "stationed":
+			out["stationed"] = d.index
+			out["station_work"] = station_work_percent(d.index)
+			out["station_same"] = station_same_percent(d.index, kind)
+	out["total"] = int(out["qi_percent"]) + int(out["station_work"]) + int(out["station_same"])
+	return out
+
+
+func building_bonus_percent(b) -> int:
+	return int(building_bonus_detail(b)["total"])
+
+
+func belt_bonus_percent() -> int:
+	return root_qi_percent("water")
 
 
 func wendao_seconds_left() -> float:
@@ -378,6 +502,7 @@ func _step_wendao(_b: Building) -> void:
 				continue
 			belt.item = ""
 			belt.steps = 0
+			belt.bonus_units = 0
 			wendao_stones += 1
 			_inc_stat("wendao_stones_received")
 			events.append({"type": "wendao_stone_received", "amount": 1, "stored": wendao_stones})
@@ -411,6 +536,8 @@ func can_build(kind: String) -> bool:
 	if str(def.get("unlock", "")) == Defs.WENDAO_UNLOCK:
 		if not wendao_unlocked() or has_building_kind(kind):
 			return false
+	if str(def.get("unlock", "")) == Defs.WUXING_UNLOCK and not wuxing_unlocked():
+		return false
 	return true
 
 
@@ -463,6 +590,9 @@ func place_building(kind: String, origin: Vector2i):
 		occupied[cell] = b
 	if kind == "julingshi":
 		_inc_stat("julingshi_built")
+	if kind in Defs.PLAYER_GARDENS:
+		_inc_stat("gardens_built")
+		_sync_guides()
 	if kind == Defs.WENDAO_KIND:
 		_inc_stat("wendao_built")
 		_begin_wendao()
@@ -483,6 +613,11 @@ func remove_building_at(origin: Vector2i) -> bool:
 		d.waiting_for_pill = false
 		b.occupant = -1
 		b.crafting = false
+	elif b.kind in Defs.STATION_KINDS and b.occupant >= 0:
+		var worker: Disciple = disciples[b.occupant]
+		worker.stationed_at = null
+		worker.phase = "idle"
+		b.occupant = -1
 	for cell in footprint_cells(b.kind, b.origin):
 		occupied.erase(cell)
 	buildings.erase(b)
@@ -496,7 +631,7 @@ func assign_disciple(disciple_index: int, room) -> bool:
 	if disciple_index < 0 or disciple_index >= disciples.size():
 		return false
 	var d: Disciple = disciples[disciple_index]
-	if d.assigned_room != null or d.phase == "breaking" or not Defs.CULTIVATION_RULES.has(d.realm_tier):
+	if d.assigned_room != null or d.stationed_at != null or d.phase == "breaking" or not Defs.CULTIVATION_RULES.has(d.realm_tier):
 		return false
 	if int(room.occupant) != -1:
 		return false
@@ -523,14 +658,97 @@ func unassign_disciple(disciple_index: int) -> bool:
 	return true
 
 
-func set_danlu_recipe(building, recipe_id: String) -> bool:
+func can_station_disciple(disciple_index: int, facility) -> bool:
+	if not wuxing_unlocked() or facility == null or not buildings.has(facility):
+		return false
+	if not bool(Defs.BUILDING_KINDS.get(str(facility.kind), {}).get("stationable", false)):
+		return false
+	if disciple_index < 0 or disciple_index >= disciples.size() or int(facility.occupant) != -1:
+		return false
+	var d: Disciple = disciples[disciple_index]
+	return d.assigned_room == null and d.stationed_at == null and d.phase == "idle"
+
+
+func station_disciple(disciple_index: int, facility) -> bool:
+	if not can_station_disciple(disciple_index, facility):
+		return false
+	var d: Disciple = disciples[disciple_index]
+	d.stationed_at = facility
+	d.phase = "stationed"
+	facility.occupant = d.index
+	_inc_stat("station_assigned")
+	events.append({"type": "disciple_stationed", "disciple": d.index, "origin": facility.origin})
+	_sync_guides()
+	return true
+
+
+func unstation_disciple(disciple_index: int) -> bool:
+	if disciple_index < 0 or disciple_index >= disciples.size():
+		return false
+	var d: Disciple = disciples[disciple_index]
+	if d.stationed_at == null or d.phase != "stationed":
+		return false
+	var facility: Building = d.stationed_at
+	facility.occupant = -1
+	d.stationed_at = null
+	d.phase = "idle"
+	events.append({"type": "disciple_unstationed", "disciple": d.index, "origin": facility.origin})
+	return true
+
+
+func _danlu_pending_materials(building: Building) -> Dictionary:
+	var pending: Dictionary = {}
+	for item in building.input_buf.keys():
+		var amount: int = int(building.input_buf[item])
+		if amount > 0:
+			pending[str(item)] = amount
+	return pending
+
+
+## 只返回丹炉当前空闲待料；在炼一炉已扣的原料随炉保留，不返还。
+func can_set_danlu_recipe(building, recipe_id: String) -> bool:
 	if building == null or not buildings.has(building) or str(building.kind) != "danlu":
 		return false
 	if not Defs.RECIPES.has(recipe_id) or not _recipes_for_kind("danlu").has(recipe_id):
 		return false
 	if not _recipe_available(building, recipe_id):
 		return false
+	if building.crafting:
+		return false
+	return storage_ring.can_add_many(_danlu_pending_materials(building))
+
+
+## 供界面说明手选方暂不能切换的原因；空串表示当前可切换。
+func danlu_recipe_block_reason(building, recipe_id: String) -> String:
+	if building == null or not buildings.has(building) or str(building.kind) != "danlu":
+		return "invalid"
+	if not Defs.RECIPES.has(recipe_id) or not _recipes_for_kind("danlu").has(recipe_id) or not _recipe_available(building, recipe_id):
+		return "unavailable"
+	if building.recipe_id == recipe_id:
+		return ""
+	if building.crafting:
+		return "crafting"
+	if not can_set_danlu_recipe(building, recipe_id):
+		return "ring_full"
+	return ""
+
+
+func set_danlu_recipe(building, recipe_id: String) -> bool:
+	if building == null or not buildings.has(building) or str(building.kind) != "danlu":
+		return false
+	if not Defs.RECIPES.has(recipe_id) or not _recipes_for_kind("danlu").has(recipe_id) or not _recipe_available(building, recipe_id):
+		return false
+	if building.recipe_id == recipe_id:
+		return true
+	if not can_set_danlu_recipe(building, recipe_id):
+		return false
+	var returned: Dictionary = _danlu_pending_materials(building)
+	if not storage_ring.add_many(returned):
+		return false
+	for item in returned.keys():
+		building.input_buf[item] = 0
 	building.recipe_id = recipe_id
+	events.append({"type": "danlu_recipe_changed", "origin": building.origin, "recipe": recipe_id, "returned": returned})
 	return true
 
 
@@ -549,6 +767,8 @@ func _recipe_available(b: Building, rid: String) -> bool:
 		return sect_first_breakthrough_done and b.kind == "danlu"
 	if rid == "lingshi":
 		return b.kind == "julingshi" and sect_first_breakthrough_done
+	if rid == "zaoxia":
+		return b.kind == Defs.TIANGONG_KIND and wuxing_unlocked()
 	return Defs.RECIPES.has(rid)
 
 
@@ -557,12 +777,13 @@ func _accepted_for(b: Building) -> Dictionary:
 	var def: Dictionary = Defs.BUILDING_KINDS[b.kind]
 	if str(def.get("category", "")) != "machine":
 		return accepted
-	for rid in _recipes_for_kind(b.kind):
-		if not _recipe_available(b, rid):
-			continue
-		var rec: Dictionary = Defs.RECIPES[rid]
-		for item in rec["inputs"].keys():
-			accepted[item] = true
+	# 丹炉只收当前已选手选方的原料；其他机器仍按其可用配方取料。
+	var rid: String = str(b.recipe_id)
+	if rid == "" or not _recipes_for_kind(b.kind).has(rid) or not _recipe_available(b, rid):
+		return accepted
+	var rec: Dictionary = Defs.RECIPES[rid]
+	for item in rec["inputs"].keys():
+		accepted[str(item)] = true
 	return accepted
 
 
@@ -594,6 +815,7 @@ func _pull_items(b: Building) -> void:
 		b.input_buf[belt.item] = int(b.input_buf.get(belt.item, 0)) + 1
 		belt.item = ""
 		belt.steps = 0
+		belt.bonus_units = 0
 
 
 func _can_start(b: Building, rid: String) -> bool:
@@ -615,6 +837,16 @@ func _consume_inputs(b: Building, rid: String) -> void:
 		b.input_buf[item] = int(b.input_buf.get(item, 0)) - int(rec["inputs"][item])
 
 
+func _advance_work(b: Building, bonus_percent: int, period: int) -> bool:
+	b.progress_ticks += 1
+	if bonus_percent > 0:
+		b.bonus_units += bonus_percent
+		if b.bonus_units >= 100:
+			b.progress_ticks += int(b.bonus_units / 100)
+			b.bonus_units %= 100
+	return b.progress_ticks >= period
+
+
 func _step_machine(b: Building) -> void:
 	_pull_items(b)
 	if not b.crafting:
@@ -623,22 +855,28 @@ func _step_machine(b: Building) -> void:
 			_consume_inputs(b, rid)
 			b.crafting = true
 			b.progress_ticks = 0
+			b.bonus_units = 0
 			b.active_recipe_id = rid
 	if b.crafting:
-		b.progress_ticks += 1
 		var active: String = b.active_recipe_id if b.active_recipe_id != "" else b.recipe_id
 		var rec: Dictionary = Defs.RECIPES[active]
-		if b.progress_ticks >= int(rec["period_ticks"]):
+		if _advance_work(b, building_bonus_percent(b), int(rec["period_ticks"])):
 			for item in rec["outputs"].keys():
 				var amount: int = int(rec["outputs"][item])
-				b.output_buf[item] = int(b.output_buf.get(item, 0)) + amount
 				b.total_produced[item] = int(b.total_produced.get(item, 0)) + amount
+				if str(item) == Defs.CASKET_OUTPUT:
+					creation_caskets += amount
+					_inc_stat("caskets_crafted", amount)
+					events.append({"type": "casket_crafted", "amount": amount, "origin": b.origin})
+					continue
+				b.output_buf[item] = int(b.output_buf.get(item, 0)) + amount
 				_inc_stat(item, amount)
 				if str(item) in ["zhuji_dan", "peiyuan_dan", "ningjin_dan"]:
 					_inc_stat(str(item) + "_crafted", amount)
 				_emit_produced(b, str(item), amount)
 			b.crafting = false
 			b.progress_ticks = 0
+			b.bonus_units = 0
 			b.active_recipe_id = ""
 	_push_outputs(b)
 
@@ -673,6 +911,7 @@ func _push_outputs(b: Building) -> void:
 				continue
 			belt.item = str(item)
 			belt.steps = 0
+			belt.bonus_units = 0
 			b.output_buf[item] = int(b.output_buf[item]) - 1
 			b.out_cursor = (slot + 1) % adjacent.size()
 			if str(item) == "qi":
@@ -718,6 +957,27 @@ func _step_wild(b: Building) -> void:
 	_push_outputs(b)
 
 
+func _step_garden(b: Building) -> void:
+	var def: Dictionary = Defs.BUILDING_KINDS[b.kind]
+	var out_item: String = str(def["output"])
+	var period: int = int(def["period_ticks"])
+	if b.progress_ticks >= period:
+		if int(b.output_buf.get(out_item, 0)) >= Defs.OUTPUT_BUFFER_CAP:
+			_push_outputs(b)
+			return
+	elif not _advance_work(b, building_bonus_percent(b), period):
+		_push_outputs(b)
+		return
+	if int(b.output_buf.get(out_item, 0)) < Defs.OUTPUT_BUFFER_CAP:
+		b.progress_ticks = 0
+		b.bonus_units = 0
+		b.output_buf[out_item] = int(b.output_buf.get(out_item, 0)) + 1
+		b.total_produced[out_item] = int(b.total_produced.get(out_item, 0)) + 1
+		_inc_stat(out_item)
+		_emit_produced(b, out_item, 1)
+	_push_outputs(b)
+
+
 func _step_vein(b: Building) -> void:
 	if vein_awake:
 		return
@@ -727,6 +987,7 @@ func _step_vein(b: Building) -> void:
 			continue
 		belt.item = ""
 		belt.steps = 0
+		belt.bonus_units = 0
 		vein_progress += 1
 		_inc_stat("lingshi_offered")
 		events.append({"type": "vein_absorbed", "amount": 1, "progress": vein_progress, "origin": b.origin})
@@ -760,6 +1021,7 @@ func _step_cultivation(b: Building) -> void:
 			b.input_buf[daily] = int(b.input_buf.get(daily, 0)) + 1
 			belt.item = ""
 			belt.steps = 0
+			belt.bonus_units = 0
 	var remaining: int = cap - d.cultivation
 	var needed: int = int(ceil(float(remaining) / float(int(rule["daily_gain"]))))
 	var wanted_buffer: int = mini(Defs.PILL_BUFFER_CAP, needed)
@@ -809,12 +1071,16 @@ func _pull_special(b: Building, item: String) -> void:
 		b.input_buf[item] = have + 1
 		belt.item = ""
 		belt.steps = 0
+		belt.bonus_units = 0
 		return
 
 
 func _try_breakthrough(b: Building, d: Disciple) -> void:
 	var rule: Dictionary = Defs.cultivation_rule(d.realm_tier)
 	if rule.is_empty() or d.phase == "breaking" or d.cultivation < int(rule["cap"]):
+		return
+	if not has_breakthrough_slot(d.index):
+		d.waiting_for_pill = false
 		return
 	if d.realm_tier == 0 and not sect_first_breakthrough_done:
 		if zhuji_stock <= 0:
@@ -857,6 +1123,7 @@ func skip_breakthrough(disciple_index: int) -> bool:
 
 func _settle_breakthrough(d: Disciple) -> void:
 	var first: bool = not sect_first_breakthrough_done
+	var became_second: bool = false
 	var room: Building = d.assigned_room
 	d.realm_tier += 1
 	d.realm = str(Defs.REALM_NAMES[d.realm_tier])
@@ -881,7 +1148,7 @@ func _settle_breakthrough(d: Disciple) -> void:
 				"honor_id": Defs.HONOR_ID, "caskets": Defs.HONOR_CASKETS,
 			})
 		else:
-			var became_second: bool = not wendao_unlocked()
+			became_second = not wendao_unlocked()
 			_inc_stat("second_breakthroughs")
 			if became_second:
 				_queue_card({
@@ -892,7 +1159,7 @@ func _settle_breakthrough(d: Disciple) -> void:
 	elif d.realm_tier == 2:
 		_inc_stat("jindan_breakthroughs")
 		events.append({"type": "jindan_reached", "disciple": d})
-	events.append({"type": "breakthrough_settled", "disciple": d, "first": first, "realm_tier": d.realm_tier})
+	events.append({"type": "breakthrough_settled", "disciple": d, "first": first, "realm_tier": d.realm_tier, "became_second": became_second})
 	_sync_guides()
 
 
@@ -979,12 +1246,20 @@ func _step_belts() -> void:
 		if target.item != "":
 			continue
 		belt.steps += 1
+		var water_bonus: int = belt_bonus_percent()
+		if water_bonus > 0:
+			belt.bonus_units += water_bonus
+			if belt.bonus_units >= 100:
+				belt.steps += int(belt.bonus_units / 100)
+				belt.bonus_units %= 100
 		if belt.steps >= Defs.STEPS_PER_TILE:
 			var item: String = belt.item
 			belt.item = ""
 			belt.steps = 0
+			belt.bonus_units = 0
 			target.item = item
 			target.steps = 0
+			target.bonus_units = 0
 			if item == "qi":
 				_inc_stat("qi_belt_flow")
 
@@ -1025,6 +1300,12 @@ func _goal_complete(id: String) -> bool:
 			return int(stats.get("wendao_built", 0)) >= 1
 		"wendao_recruited":
 			return int(stats.get("wendao_recruited", 0)) >= 1
+		"lingpu_built":
+			return int(stats.get("gardens_built", 0)) >= 1
+		"casket_crafted":
+			return int(stats.get("caskets_crafted", 0)) >= 1
+		"disciple_stationed":
+			return int(stats.get("station_assigned", 0)) >= 1
 		"sect":
 			for g in Defs.GUIDE:
 				if str(g["id"]) != "sect" and not _goal_complete(str(g["id"])):
@@ -1083,6 +1364,12 @@ func guide_progress(id: String) -> int:
 			return mini(target, int(stats.get("wendao_built", 0)))
 		"wendao_recruited":
 			return mini(target, int(stats.get("wendao_recruited", 0)))
+		"lingpu_built":
+			return mini(target, int(stats.get("gardens_built", 0)))
+		"casket_crafted":
+			return mini(target, int(stats.get("caskets_crafted", 0)))
+		"disciple_stationed":
+			return mini(target, int(stats.get("station_assigned", 0)))
 		"sect":
 			var done: int = 0
 			for g in Defs.GUIDE:
@@ -1112,6 +1399,8 @@ func step_tick() -> void:
 				_step_source(b)
 			"wild":
 				_step_wild(b)
+			"garden":
+				_step_garden(b)
 			"vein":
 				_step_vein(b)
 			"cultivation":
@@ -1146,6 +1435,7 @@ func _building_to_dict(b: Building) -> Dictionary:
 	return {
 		"kind": b.kind, "origin": [b.origin.x, b.origin.y], "recipe_id": b.recipe_id,
 		"active_recipe_id": b.active_recipe_id, "crafting": b.crafting, "progress_ticks": b.progress_ticks,
+		"bonus_units": b.bonus_units,
 		"input_buf": b.input_buf.duplicate(true), "output_buf": b.output_buf.duplicate(true),
 		"total_produced": b.total_produced.duplicate(true), "occupant": b.occupant, "out_cursor": b.out_cursor,
 	}
@@ -1155,7 +1445,7 @@ func to_save_dict() -> Dictionary:
 	var belts_out: Array = []
 	for tile in belts.keys():
 		var belt: BeltCell = belts[tile]
-		belts_out.append({"cell": [tile.x, tile.y], "dir": _dir_to_array(belt.dir), "item": belt.item, "steps": belt.steps})
+		belts_out.append({"cell": [tile.x, tile.y], "dir": _dir_to_array(belt.dir), "item": belt.item, "steps": belt.steps, "bonus_units": belt.bonus_units})
 	var buildings_out: Array = []
 	for b in buildings:
 		buildings_out.append(_building_to_dict(b))
@@ -1164,10 +1454,14 @@ func to_save_dict() -> Dictionary:
 		var room_origin = null
 		if d.assigned_room != null:
 			room_origin = [d.assigned_room.origin.x, d.assigned_room.origin.y]
+		var station_origin = null
+		if d.stationed_at != null:
+			station_origin = [d.stationed_at.origin.x, d.stationed_at.origin.y]
 		disciples_out.append({
 			"index": d.index, "profile_id": d.profile_id, "spirit_root": d.spirit_root, "recruited": d.recruited,
 			"realm_tier": d.realm_tier, "realm": d.realm, "cultivation": d.cultivation,
-			"assigned_room_origin": room_origin, "phase": d.phase, "buffer_level": d.buffer_level,
+			"assigned_room_origin": room_origin, "stationed_at_origin": station_origin,
+			"phase": d.phase, "buffer_level": d.buffer_level,
 			"progress_ticks": d.progress_ticks, "breakthrough_ticks": d.breakthrough_ticks,
 			"breakthrough_stage": d.breakthrough_stage, "waiting_for_pill": d.waiting_for_pill,
 		})
@@ -1175,7 +1469,7 @@ func to_save_dict() -> Dictionary:
 		"schema": SAVE_SCHEMA, "elapsed_ticks": elapsed_ticks, "stats": stats.duplicate(true),
 		"sect_first_reserved": sect_first_reserved, "sect_first_breakthrough_done": sect_first_breakthrough_done,
 		"vein_progress": vein_progress, "vein_awake": vein_awake, "vein_wake_ticks": vein_wake_ticks,
-		"creation_caskets": creation_caskets, "zhuji_stock": zhuji_stock,
+		"creation_caskets": creation_caskets, "storage_ring": storage_ring.to_save(), "zhuji_stock": zhuji_stock,
 		"guide_done": guide_done.duplicate(), "pending_cards": pending_cards.duplicate(true),
 		"wendao": {
 			"cycle_started": wendao_cycle_started, "phase_ticks": wendao_phase_ticks,
@@ -1188,9 +1482,9 @@ func to_save_dict() -> Dictionary:
 
 func restore_from_save_dict(data: Dictionary) -> bool:
 	var schema: int = int(data.get("schema", -1))
-	if not [SAVE_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
+	if not [SAVE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
 		return false
-	if schema == SAVE_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
+	if schema >= WUXING_LEGACY_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
 		return false
 	for key in ["elapsed_ticks", "stats", "sect_first_breakthrough_done", "vein_progress", "vein_awake", "creation_caskets", "belts", "buildings", "disciples"]:
 		if not data.has(key):
@@ -1202,7 +1496,12 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	var vp: int = int(data["vein_progress"])
 	if et < 0 or caskets < 0 or vp < 0 or vp > Defs.VEIN_GOAL:
 		return false
+	if schema == SAVE_SCHEMA and not storage_ring.restore(data.get("storage_ring", null)):
+		_restore_failed()
+		return false
 	_reset_runtime()
+	if schema == SAVE_SCHEMA:
+		storage_ring.restore(data["storage_ring"])
 	for i in Defs.DISCIPLE_DEFS.size():
 		var fresh := Disciple.new()
 		fresh.index = i
@@ -1212,6 +1511,14 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	elapsed_ticks = et
 	for key in stats.keys():
 		stats[key] = int(data["stats"].get(key, 0))
+	if schema >= WUXING_FIELDS_SCHEMA:
+		for key in ["gardens_built", "caskets_crafted", "station_assigned"]:
+			if typeof(data["stats"].get(key, null)) not in [TYPE_INT, TYPE_FLOAT] or int(data["stats"][key]) < 0:
+				_restore_failed()
+				return false
+		if not wuxing_unlocked() and (int(stats["gardens_built"]) > 0 or int(stats["caskets_crafted"]) > 0 or int(stats["station_assigned"]) > 0):
+			_restore_failed()
+			return false
 	sect_first_breakthrough_done = bool(data["sect_first_breakthrough_done"])
 	sect_first_reserved = bool(data.get("sect_first_reserved", true))
 	vein_progress = vp
@@ -1227,7 +1534,7 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		if typeof(card) == TYPE_DICTIONARY and card.has("id"):
 			pending_cards.append(card.duplicate(true))
 	# 问道台：保底、候选、寄存灵石、周期与随机数状态一体保存。
-	if schema == SAVE_SCHEMA:
+	if schema >= WUXING_LEGACY_SCHEMA:
 		var wr: Dictionary = data["wendao"]
 		for key in ["cycle_started", "phase_ticks", "candidate", "guaranteed_root", "stones", "rng_state"]:
 			if not wr.has(key):
@@ -1294,6 +1601,15 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		if item != "" and not Defs.ITEMS.has(item):
 			_restore_failed()
 			return false
+		var bonus_units: int = 0
+		if schema >= WUXING_FIELDS_SCHEMA:
+			if typeof(raw.get("bonus_units", null)) not in [TYPE_INT, TYPE_FLOAT]:
+				_restore_failed()
+				return false
+			bonus_units = int(raw["bonus_units"])
+			if bonus_units < 0 or bonus_units >= 100 or (item == "" and bonus_units != 0):
+				_restore_failed()
+				return false
 		if belts.has(cell):
 			_restore_failed()
 			return false
@@ -1301,11 +1617,19 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		belt.dir = dir
 		belt.item = item
 		belt.steps = steps
+		belt.bonus_units = bonus_units
 		belts[cell] = belt
 	# 建筑
-	if schema != SAVE_SCHEMA:
+	if schema < WUXING_FIELDS_SCHEMA:
+		var new_kinds: Array = [Defs.TIANGONG_KIND, Defs.QINGYA_PLOT_KIND, Defs.CHIYANG_PLOT_KIND]
 		for legacy_b in data["buildings"]:
-			if typeof(legacy_b) == TYPE_DICTIONARY and str(legacy_b.get("kind", "")) == Defs.WENDAO_KIND:
+			if typeof(legacy_b) != TYPE_DICTIONARY:
+				continue
+			var legacy_kind: String = str(legacy_b.get("kind", ""))
+			if schema < WUXING_LEGACY_SCHEMA and legacy_kind == Defs.WENDAO_KIND:
+				_restore_failed()
+				return false
+			if new_kinds.has(legacy_kind):
 				_restore_failed()
 				return false
 	for raw in data["buildings"]:
@@ -1317,7 +1641,7 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 			_restore_failed()
 			return false
 		var origin: Vector2i = _array_to_dir(raw["origin"])
-		if not _restore_building(kind, origin, raw):
+		if not _restore_building(kind, origin, raw, schema):
 			_restore_failed()
 			return false
 	if schema == LEGACY_SAVE_SCHEMA and sect_first_breakthrough_done:
@@ -1333,7 +1657,7 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	# 弟子：旧档固定两位；schema 4 起，名册可含从问道台入册的新弟子。
 	var fixed_count: int = Defs.DISCIPLE_DEFS.size()
 	var raw_disciples: Array = data["disciples"]
-	if schema == SAVE_SCHEMA:
+	if schema >= WUXING_LEGACY_SCHEMA:
 		if raw_disciples.size() < fixed_count or raw_disciples.size() > fixed_count + Defs.RECRUIT_NAMES.size():
 			_restore_failed()
 			return false
@@ -1353,7 +1677,7 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 			disciples.append(Disciple.new())
 		var d: Disciple = disciples[i]
 		d.index = i
-		if schema == SAVE_SCHEMA:
+		if schema >= WUXING_LEGACY_SCHEMA:
 			var raw_pid = raw.get("profile_id", null)
 			var raw_root = raw.get("spirit_root", null)
 			var raw_recruited = raw.get("recruited", null)
@@ -1388,7 +1712,10 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		d.realm = str(Defs.REALM_NAMES[d.realm_tier])
 		d.cultivation = clampi(int(raw.get("cultivation", 0)), 0, Defs.cultivation_cap(d.realm_tier))
 		d.phase = str(raw.get("phase", "idle"))
-		if not ["idle", "serving", "breaking"].has(d.phase) or (d.realm_tier >= 2 and d.phase != "idle"):
+		var allowed_phases: Array = ["idle", "serving", "breaking"]
+		if schema >= WUXING_FIELDS_SCHEMA:
+			allowed_phases.append("stationed")
+		if not allowed_phases.has(d.phase) or (d.realm_tier >= 2 and not ["idle", "stationed"].has(d.phase)):
 			_restore_failed()
 			return false
 		d.buffer_level = clampi(int(raw.get("buffer_level", 0)), 0, Defs.PILL_BUFFER_CAP)
@@ -1402,13 +1729,30 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		if ro != null:
 			var room_origin: Vector2i = _array_to_dir(ro)
 			var room = occupied.get(room_origin, null)
-			if room == null or str(room.kind) != "xiulian" or int(room.occupant) != i or not Defs.CULTIVATION_RULES.has(d.realm_tier):
+			if room == null or str(room.kind) != "xiulian" or int(room.occupant) != i or not Defs.CULTIVATION_RULES.has(d.realm_tier) or d.phase == "stationed":
 				_restore_failed()
 				return false
 			d.assigned_room = room
 		elif d.phase == "serving" or d.phase == "breaking":
 			_restore_failed()
 			return false
+		if schema >= WUXING_FIELDS_SCHEMA:
+			if not raw.has("stationed_at_origin"):
+				_restore_failed()
+				return false
+			var so = raw.get("stationed_at_origin", null)
+			if so != null:
+				if d.phase != "stationed" or d.assigned_room != null or typeof(so) != TYPE_ARRAY:
+					_restore_failed()
+					return false
+				var station = occupied.get(_array_to_dir(so), null)
+				if station == null or not Defs.STATION_KINDS.has(str(station.kind)) or int(station.occupant) != i:
+					_restore_failed()
+					return false
+				d.stationed_at = station
+			elif d.phase == "stationed":
+				_restore_failed()
+				return false
 		if d.realm_tier >= 2:
 			d.waiting_for_pill = false
 	if not wendao_candidate.is_empty() and seen_profiles.has(str(wendao_candidate["profile_id"])):
@@ -1416,7 +1760,19 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		return false
 	for b in buildings:
 		if b.occupant >= 0:
-			if b.occupant >= disciples.size() or disciples[b.occupant].assigned_room != b:
+			if b.occupant >= disciples.size():
+				_restore_failed()
+				return false
+			var worker: Disciple = disciples[b.occupant]
+			if str(Defs.BUILDING_KINDS[b.kind]["category"]) == "cultivation":
+				if worker.assigned_room != b or worker.stationed_at != null:
+					_restore_failed()
+					return false
+			elif Defs.STATION_KINDS.has(str(b.kind)):
+				if worker.stationed_at != b or worker.assigned_room != null or worker.phase != "stationed":
+					_restore_failed()
+					return false
+			else:
 				_restore_failed()
 				return false
 	# 读档时重新进入未完成的破境演出；不重播已完成目标。
@@ -1429,7 +1785,7 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	return true
 
 
-func _restore_building(kind: String, origin: Vector2i, raw: Dictionary) -> bool:
+func _restore_building(kind: String, origin: Vector2i, raw: Dictionary, schema: int) -> bool:
 	var def: Dictionary = Defs.BUILDING_KINDS[kind]
 	if kind in RARE_FIELDS:
 		if not sect_first_breakthrough_done or has_building_kind(kind):
@@ -1453,12 +1809,39 @@ func _restore_building(kind: String, origin: Vector2i, raw: Dictionary) -> bool:
 	for cell in footprint_cells(kind, origin):
 		if not in_bounds(cell) or is_terrain_blocked(cell) or occupied.has(cell) or belts.has(cell):
 			return false
-	var rid: String = str(raw.get("recipe_id", b.recipe_id))
-	if b.recipe_id != "" and _recipes_for_kind(kind).has(rid) and _recipe_available(b, rid):
-		b.recipe_id = rid
+	if kind == "danlu" and schema >= SAVE_SCHEMA:
+		if typeof(raw.get("recipe_id", null)) != TYPE_STRING:
+			return false
+		var chosen: String = str(raw["recipe_id"])
+		if chosen != "":
+			if not _recipes_for_kind(kind).has(chosen) or not _recipe_available(b, chosen):
+				return false
+			b.recipe_id = chosen
+	elif kind == "danlu":
+		# 旧存档的丹炉总有选方；缺省字段是现代码之前的固定聚气丹方。
+		b.recipe_id = str(def.get("recipe", ""))
+		var legacy_rid: String = str(raw.get("recipe_id", b.recipe_id))
+		if legacy_rid != b.recipe_id and _recipes_for_kind(kind).has(legacy_rid) and _recipe_available(b, legacy_rid):
+			b.recipe_id = legacy_rid
+	elif b.recipe_id != "":
+		var rid: String = str(raw.get("recipe_id", b.recipe_id))
+		if _recipes_for_kind(kind).has(rid) and _recipe_available(b, rid):
+			b.recipe_id = rid
 	b.active_recipe_id = str(raw.get("active_recipe_id", ""))
 	b.crafting = bool(raw.get("crafting", false))
 	b.progress_ticks = maxi(0, int(raw.get("progress_ticks", 0)))
+	if schema >= WUXING_FIELDS_SCHEMA:
+		if typeof(raw.get("bonus_units", null)) not in [TYPE_INT, TYPE_FLOAT]:
+			return false
+		b.bonus_units = int(raw["bonus_units"])
+		var category: String = str(def.get("category", ""))
+		var earns_bonus: bool = category == "garden" or kind in ["julingzhen", "danlu", "julingshi", Defs.TIANGONG_KIND]
+		if b.bonus_units < 0 or b.bonus_units >= 100 or (b.bonus_units != 0 and not earns_bonus):
+			return false
+		if category == "garden" and b.bonus_units != 0 and b.progress_ticks == 0:
+			return false
+		if category == "machine" and b.bonus_units != 0 and not b.crafting:
+			return false
 	b.occupant = int(raw.get("occupant", -1))
 	b.out_cursor = maxi(0, int(raw.get("out_cursor", 0)))
 	if b.occupant < -1 or b.occupant >= Defs.DISCIPLE_DEFS.size() + Defs.RECRUIT_NAMES.size():
@@ -1474,6 +1857,17 @@ func _restore_building(kind: String, origin: Vector2i, raw: Dictionary) -> bool:
 	if str(def.get("category", "")) == "machine" and b.active_recipe_id != "":
 		if not _recipes_for_kind(kind).has(b.active_recipe_id) or not _recipe_available(b, b.active_recipe_id):
 			return false
+	if schema >= SAVE_SCHEMA and str(def.get("category", "")) == "machine":
+		if b.crafting and (b.active_recipe_id == "" or b.active_recipe_id != b.recipe_id):
+			return false
+		if not b.crafting and b.active_recipe_id != "":
+			return false
+		if kind == "danlu" and b.recipe_id == "":
+			for item in b.input_buf.keys():
+				if int(b.input_buf[item]) != 0:
+					return false
+			if b.progress_ticks != 0:
+				return false
 	buildings.append(b)
 	for cell in footprint_cells(kind, origin):
 		occupied[cell] = b

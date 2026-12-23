@@ -147,6 +147,7 @@ func _ready() -> void:
 	hud.recipe_requested.connect(_on_hud_recipe)
 	hud.recruit_requested.connect(_on_hud_recruit)
 	hud.wendao_target_requested.connect(_on_hud_wendao_target)
+	hud.station_requested.connect(_on_hud_station)
 	hud.card_acknowledged.connect(_on_card_acknowledged)
 	hud.overview_requested.connect(_toggle_overview)
 	hud.overview_exit_requested.connect(_on_overview_exit_requested)
@@ -1008,9 +1009,10 @@ func _drain_events() -> void:
 			if tier == 1:
 				if bool(ev.get("first", false)):
 					hud.show_toast(Loc.t("toast.first_unlock"))
-				else:
+					_unlocked_site = true
+				elif bool(ev.get("became_second", false)):
 					hud.show_toast(Loc.t("toast.second_unlock"))
-				_unlocked_site = true
+					_unlocked_site = true
 			elif tier >= 2:
 				hud.show_toast(Loc.tf("toast.jindan_reached", [world.disciple_name_at(d.index)]))
 		elif t == "wendao_unlocked":
@@ -1021,6 +1023,28 @@ func _drain_events() -> void:
 				hud.show_toast(Loc.tf("toast.wendao_recruited", [world.disciple_name_at(int(recruit.index)), world.disciple_root_at(int(recruit.index))]))
 		elif t == "wendao_target_set":
 			hud.show_toast(Loc.tf("toast.wendao_target_set", [Defs.root_name(str(ev.get("spirit_root", world.wendao_guaranteed_root)))]))
+		elif t == "disciple_stationed":
+			var station_index: int = int(ev.get("disciple", -1))
+			if station_index >= 0 and station_index < world.disciples.size():
+				var stationed = world.disciples[station_index]
+				if stationed.stationed_at != null:
+					hud.show_toast(Loc.tf("toast.disciple_stationed", [world.disciple_name_at(station_index), Defs.building_name(str(stationed.stationed_at.kind))]))
+		elif t == "disciple_unstationed":
+			var leave_index: int = int(ev.get("disciple", -1))
+			if leave_index >= 0 and leave_index < world.disciples.size():
+				hud.show_toast(Loc.tf("toast.disciple_unstationed", [world.disciple_name_at(leave_index)]))
+		elif t == "casket_crafted":
+			hud.show_toast(Loc.tf("toast.casket_crafted", [int(ev.get("amount", 1)), world.creation_caskets]))
+		elif t == "danlu_recipe_changed":
+			var returned: Dictionary = ev.get("returned", {})
+			var recipe_name: String = Defs.recipe_name(str(ev.get("recipe", "")))
+			if returned.is_empty():
+				hud.show_toast(Loc.tf("toast.danlu_recipe_selected", [recipe_name]))
+			else:
+				var returned_parts := PackedStringArray()
+				for item in returned.keys():
+					returned_parts.append("%s×%d" % [Defs.item_name(str(item)), int(returned[item])])
+				hud.show_toast(Loc.tf("toast.danlu_recipe_returned", [recipe_name, "、".join(returned_parts), world.storage_ring.used_slots(), world.storage_ring.capacity_slots()]))
 		elif t == "vein_awake":
 			hud.show_toast(Loc.t("toast.vein_awake"))
 		elif t == "produced":
@@ -1112,6 +1136,14 @@ func _compute_hint() -> String:
 			for d in world.disciples:
 				if d.assigned_room != null and d.realm_tier == 1 and d.phase == "serving":
 					return Loc.tf("hint.peiyuan_progress", [world.disciple_name_at(d.index), int(d.cultivation), Defs.cultivation_cap(1), int(d.buffer_level), Defs.PILL_BUFFER_CAP])
+		"lingpu_built":
+			return Loc.t("hint.lingpu_built")
+		"casket_crafted":
+			if not world.has_building_kind(Defs.TIANGONG_KIND):
+				return Loc.t("hint.tiangong_build")
+			return Loc.t("hint.casket_crafting")
+		"disciple_stationed":
+			return Loc.t("hint.disciple_stationed")
 		"wendao_recruited":
 			if world.wendao_building() == null:
 				return Loc.t("hint.wendao_rebuild")
@@ -1131,7 +1163,14 @@ func _on_hud_recipe(recipe_id: String) -> void:
 	if selected == null or not world.buildings.has(selected) or selected.kind != "danlu":
 		return
 	if world.set_danlu_recipe(selected, recipe_id):
-		_refresh_hud()
+		_drain_events()
+	else:
+		var reason: String = world.danlu_recipe_block_reason(selected, recipe_id)
+		if reason == "crafting":
+			hud.show_toast(Loc.t("toast.danlu_recipe_locked"))
+		elif reason == "ring_full":
+			hud.show_toast(Loc.t("toast.danlu_recipe_ring_full"))
+	_refresh_hud()
 
 
 func _find_building(kind: String):
@@ -1247,6 +1286,15 @@ func _handle_key(key: InputEventKey) -> void:
 		KEY_6:
 			if world.can_build(Defs.WENDAO_KIND):
 				_set_tool(Defs.WENDAO_KIND)
+		KEY_7:
+			if world.can_build(Defs.TIANGONG_KIND):
+				_set_tool(Defs.TIANGONG_KIND)
+		KEY_8:
+			if world.can_build(Defs.QINGYA_PLOT_KIND):
+				_set_tool(Defs.QINGYA_PLOT_KIND)
+		KEY_9:
+			if world.can_build(Defs.CHIYANG_PLOT_KIND):
+				_set_tool(Defs.CHIYANG_PLOT_KIND)
 		KEY_0:
 			_set_tool("")
 			selected = null
@@ -1318,6 +1366,9 @@ func _on_left_click_tile(tile: Vector2i) -> void:
 			tool_id = ""
 			selected = placed
 			hud.show_toast(Loc.t("toast.wendao_built"))
+		elif tool_id in [Defs.TIANGONG_KIND, Defs.QINGYA_PLOT_KIND, Defs.CHIYANG_PLOT_KIND]:
+			tool_id = ""
+			selected = placed
 		else:
 			selected = placed if tool_id == "xiulian" else null
 
@@ -1847,5 +1898,23 @@ func _on_hud_wendao_target(root_id: String) -> void:
 	if not is_world_interactive() or selected == null or not world.buildings.has(selected) or selected.kind != Defs.WENDAO_KIND:
 		return
 	if world.set_wendao_target(root_id):
+		_drain_events()
+		_refresh_hud()
+
+
+func _on_hud_station(disciple_index: int) -> void:
+	if not is_world_interactive() or selected == null or not world.buildings.has(selected):
+		return
+	if not bool(Defs.BUILDING_KINDS.get(str(selected.kind), {}).get("stationable", false)):
+		return
+	if disciple_index < 0 or disciple_index >= world.disciples.size():
+		return
+	var d = world.disciples[disciple_index]
+	var changed: bool = false
+	if d.stationed_at == selected and d.phase == "stationed":
+		changed = world.unstation_disciple(disciple_index)
+	else:
+		changed = world.station_disciple(disciple_index, selected)
+	if changed:
 		_drain_events()
 		_refresh_hud()

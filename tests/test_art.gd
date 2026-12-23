@@ -21,6 +21,7 @@ func run_all(_tree: SceneTree) -> int:
 	_test_manifest_integrity()
 	_test_sprites()
 	_test_wendao_art()
+	_test_wuxing_art()
 	_test_xuanyin_redraw()
 	_test_terrain()
 	return failed
@@ -63,6 +64,37 @@ func _test_wendao_art() -> void:
 				cool += 1
 	_check(opaque >= 1200 and clear >= 400, "wendao terrace is a solid hand-pixelled silhouette with transparent surroundings (%d opaque, %d clear)" % [opaque, clear])
 	_check(gold >= 90 and cool >= 250 and colors.size() >= 24, "wendao terrace reads as cool jade/teal stone warmed by copper-gold fittings (%d gold, %d cool, %d tones)" % [gold, cool, colors.size()])
+
+
+func _test_wuxing_art() -> void:
+	# r15：天工阁与两座玩家灵圃必须各有独立可辨的轮廓，且沿用建筑底锚。
+	var art := ArtLibrary.new()
+	var expected := {"tiangong_ge": [1262, 29], "qingya_lingpu": [1048, 19], "chiyang_lingpu": [1200, 20]}
+	var buffers: Array = []
+	for id in expected:
+		var label: String = str(id)
+		_check(art.structures.has(id) and art.required_structure_ids().has(id), "%s ships with the runtime pack" % label)
+		if not art.structures.has(id):
+			continue
+		var image: Image = (art.structures[id] as Texture2D).get_image()
+		var opaque: int = 0
+		var clear: int = 0
+		var colors := {}
+		for y in range(image.get_height()):
+			for x in range(image.get_width()):
+				var c: Color = image.get_pixel(x, y)
+				if c.a < 0.01:
+					clear += 1
+				elif c.a > 0.99:
+					opaque += 1
+					colors[c.to_rgba32() & 0xffffff] = true
+				else:
+					clear = -10000
+		_check(image.get_size() == Vector2i(38, 48) and opaque == 38 * 48 - clear and opaque > 0, "%s is an opaque pixel-art silhouette on transparent surroundings" % label)
+		_check(art.structure_anchors.get(id, Vector2.ZERO) == Vector2(19, 48), "%s keeps bottom-centre anchor [19,48]" % label)
+		_check(opaque == int(expected[id][0]) and colors.size() == int(expected[id][1]), "%s r15 silhouette and palette stay intact (%d opaque, %d tones)" % [label, opaque, colors.size()])
+		buffers.append(image.get_data())
+	_check(buffers.size() == 3 and buffers[0] != buffers[1] and buffers[1] != buffers[2] and buffers[0] != buffers[2], "workshop, green sprout garden and red blossom garden have distinct pixel silhouettes")
 
 
 func _test_xuanyin_redraw() -> void:
@@ -113,16 +145,17 @@ func _test_manifest_integrity() -> void:
 		return
 	_check(str(manifest.get("schema", "")) == ArtLibrary.PACK_SCHEMA, "manifest schema")
 	var counts: Dictionary = manifest.get("counts", {})
-	_check(int(counts.get("structures", -1)) == 14, "fourteen structure sprites counted")
+	_check(int(counts.get("structures", -1)) == 17, "seventeen structure sprites counted")
 	_check(int(counts.get("items", -1)) == 11, "eleven item icons counted")
 	_check(int(counts.get("belts", -1)) == 4 and int(counts.get("terrain_tiles", -1)) == 16, "belt and terrain counts")
 	var files: Array = manifest.get("files", [])
-	_check(files.size() == 38, "file inventory includes fourteen structures, eleven items, belts, terrain and six previews")
+	_check(files.size() == 42, "file inventory includes seventeen structures, eleven items, belts, terrain and seven previews")
 	var previews: Array = manifest.get("previews", [])
 	_check(previews.has("previews/gardens.png") and FileAccess.file_exists(dir + "/previews/gardens.png"), "paired ground-garden inspection sheet is part of the pack")
 	_check(previews.has("previews/m3-alpha.png") and FileAccess.file_exists(dir + "/previews/m3-alpha.png"), "M3-alpha new-item and new-field inspection sheet is part of the pack")
 	_check(previews.has("previews/wendao-r13.png") and FileAccess.file_exists(dir + "/previews/wendao-r13.png"), "wendao inspection sheet is part of the r13 pack")
-	_check(str(manifest.get("integration", {}).get("status", "")) == "m3-alpha-art-r14" and str(manifest.get("version", "")) == "1.4.0", "manifest identifies r14 with retained r13 wendao terrace art")
+	_check(str(manifest.get("integration", {}).get("status", "")) == "m3-alpha-art-r15" and str(manifest.get("version", "")) == "1.5.0", "manifest identifies r15 with the three wuxing structures")
+	_check(previews.has("previews/wuxing-r15.png") and FileAccess.file_exists(dir + "/previews/wuxing-r15.png"), "wuxing workshop and garden inspection sheet is part of the r15 pack")
 	var checked: int = 0
 	var bad_hash: Array = []
 	var bad_size: Array = []
@@ -148,7 +181,7 @@ func _test_manifest_integrity() -> void:
 func _test_sprites() -> void:
 	var art := ArtLibrary.new()
 	var expected: Array = art.required_structure_ids()
-	_check(expected.size() == 14 and expected.has("wendaotai"), "Defs derives fourteen structure ids including wendaotai")
+	_check(expected.size() == 17 and expected.has("wendaotai") and expected.has("tiangong_ge") and expected.has("qingya_lingpu") and expected.has("chiyang_lingpu"), "Defs derives seventeen structure ids including wendaotai and the three wuxing facilities")
 	var old_ids: Array = []
 	for id in expected:
 		if not art.structures.has(id):

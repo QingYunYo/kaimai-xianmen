@@ -367,5 +367,5 @@ func _test_guide_tail() -> void:
 	_w.place_building(Defs.WENDAO_KIND, SITE)
 	_check(str(_w.current_guide().get("id", "")) == "wendao_recruited" and _w.guide_progress("wendao_built") == 1 and _w.guide_done.has("wendao_built"), "落台后第一目标完成并推进到首次招募")
 	_w.recruit_wendao_candidate()
-	_check(_w.current_guide().is_empty() and _w.guide_progress("wendao_recruited") == 1 and _w.guide_done.has("wendao_recruited"), "招入首位新弟子后问道篇两目标和全部手札完成")
-	_check(Defs.all_guides().size() == 16 and Defs.M3_GUIDE.size() == 4 and Defs.WENDAO_GUIDE.size() == 2, "原十步、原金丹四步不改，只在末尾加两步")
+	_check(str(_w.current_guide().get("id", "")) == "lingpu_built" and _w.guide_progress("wendao_recruited") == 1 and _w.guide_done.has("wendao_recruited"), "招入首位新弟子后问道篇两目标完成，手札续接五行司职首步")
+	_check(Defs.all_guides().size() == 19 and Defs.M3_GUIDE.size() == 4 and Defs.WENDAO_GUIDE.size() == 2 and Defs.WUXING_GUIDE.size() == 3, "原十步、原金丹四步、问道两步不改，只在末尾加五行三步")

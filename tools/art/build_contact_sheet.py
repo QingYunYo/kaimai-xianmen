@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从已落盘的美术包文件生成预览：总览接触表、灵田详图、地貌拼图（1×/2×）、M3-alpha 新材检视稿与 r13 问道台检视稿。
+"""从已落盘的美术包文件生成预览：总览接触表、灵田详图、地貌拼图（1×/2×）、M3-alpha 新材检视稿、r13 问道台检视稿与 r15 五行司职检视稿。
 
 可单独运行：
     python tools/art/build_contact_sheet.py [inkvein_v1 或绝对路径]
@@ -86,7 +86,7 @@ def _draw_contact_sheet(pack_dir: Path, manifest: dict) -> Path:
 
     # 顶部标题区
     d.text((36, 26), "墨脉灵卷 · 青岚初稿", font=f_title, fill=TITLE)
-    d.text((36, 68), "inkvein_v1  ·  Ink-vein art pack  ·  16 px  ·  54-color fixed palette  ·  M3-alpha r14 preview", font=f_sub, fill=DIM)
+    d.text((36, 68), "inkvein_v1  ·  Ink-vein art pack  ·  16 px  ·  54-color fixed palette  ·  M3-alpha r15 preview", font=f_sub, fill=DIM)
     pill = "ORIGINAL  ·  NO 3RD-PARTY ASSETS"
     pw = _tw(f_id, pill) + 24
     d.rounded_rectangle((W - 36 - pw, 34, W - 36, 34 + 26), radius=6, fill=PANEL_2, outline=BORDER)
@@ -97,11 +97,11 @@ def _draw_contact_sheet(pack_dir: Path, manifest: dict) -> Path:
         d.text((x + 18, y + 12), zh, font=f_sec, fill=TITLE)
         d.text((x + 18 + _tw(f_sec, zh) + 10, y + 17), en, font=f_sec_en, fill=DIM)
 
-    # A. 建筑与药圃（14 件，7×2；末位为 r13 问道台）
+    # A. 建筑与药圃（17 件，9×2；末三位为 r15 天工阁、青芽灵圃、赤阳灵圃）
     sx, sy, sw, sh = 36, 104, W - 72, 372
-    section(sx, sy, sw, sh, "建筑 · 十四件", "STRUCTURES & GARDENS / M3-alpha r14 — all 38×48 px, bottom-center anchors")
+    section(sx, sy, sw, sh, "建筑 · 十七件", "STRUCTURES & GARDENS / M3-alpha r15 — all 38×48 px, bottom-center anchors")
     cells = manifest["assets"]["structures"]
-    cols = 7
+    cols = 9
     inner_x = sx + 16
     cell_w = (sw - 32) // cols
     plate_w = cell_w - 12
@@ -138,7 +138,7 @@ def _draw_contact_sheet(pack_dir: Path, manifest: dict) -> Path:
         _center_text(d, cx, by + 126, ent["name_zh"], f_name, TEXT)
         _center_text(d, cx, by + 145, ent["id"], f_id, DIM)
 
-    section(right_x, by, right_w, bh, "物品 · 十一件", "ITEMS / M3-alpha r14 — 16×16 RGBA, 4× preview")
+    section(right_x, by, right_w, bh, "物品 · 十一件", "ITEMS / M3-alpha r15 — 16×16 RGBA, 4× preview")
     items = manifest["assets"]["items"]
     iw_cell = (right_w - 24) // len(items)
     for i, ent in enumerate(items):
@@ -171,7 +171,7 @@ def _draw_contact_sheet(pack_dir: Path, manifest: dict) -> Path:
     # 底部脚注
     foot = "Original procedural pixel art generated in-repo · LicenseRef-Project-Original · see art/README.md"
     d.text((36, 942), foot, font=f_small, fill=DIM)
-    rt = "M3-alpha r14 art pack — 14 structures · 11 items · 16 terrain tiles"
+    rt = "M3-alpha r15 art pack — 17 structures · 11 items · 16 terrain tiles"
     d.text((W - 36 - _tw(f_small, rt), 942), rt, font=f_small, fill=GOLD)
     d.line((36, 932, W - 36, 932), fill=BORDER, width=1)
 
@@ -475,6 +475,126 @@ def _draw_wendao_preview(pack_dir: Path, manifest: dict) -> Path:
     return out_path
 
 
+def _draw_wuxing_preview(pack_dir: Path, manifest: dict) -> Path:
+    """r15 五行司职检视稿：三张已落盘原图 10× 最近邻主视、实取色板、造型注释与真实草地 1×/2×/3× 实尺。"""
+    W, H = 1440, 1280
+    sheet = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(sheet)
+    f_title, f_sub = _font(32, bold=True), _font(15)
+    f_meta, f_small, f_gnames = _font(12), _font(11), _font(10)
+    f_name, f_en, f_tag = _font(32, bold=True), _font(11), _font(15)
+    f_role, f_body = _font(14, bold=True), _font(13)
+    f_sec, f_group = _font(19, bold=True), _font(15, bold=True)
+
+    d.text((40, 24), "五行司职 · r15 新材检视", font=f_title, fill=TITLE)
+    d.text((40, 74), "墨脉灵卷 / inkvein_v1 r15  ·  天工阁、青芽灵圃、赤阳灵圃  ·  固定 54 色调色板  ·  全原创程序像素，无外图与第三方素材", font=f_sub, fill=DIM)
+    pill = "R15  ·  FIVE-PHASE ARTISANS"
+    pw = _tw(f_meta, pill) + 24
+    d.rounded_rectangle((W - 40 - pw, 34, W - 40, 60), radius=6, fill=PANEL_2, outline=BORDER)
+    d.text((W - 40 - pw + 12, 41), pill, font=f_meta, fill=GOLD)
+    d.line((40, 108, W - 40, 108), fill=BORDER, width=1)
+
+    cards = [
+        {
+            "id": "tiangong_ge", "name": "天工阁",
+            "en": "TIANGONG PAVILION  /  forge of creation", "accent": GOLD,
+            "tagline": "玄铁八齿机枢 · 铜拱暖炉 · 悬臂银锤落向赤砧",
+            "role": "凡阶制匣设施 · 灵石经炉火与悬锤锻成营造匣",
+            "body": ["冷青受光轮缘绕着黄铜轴帽；炉腹透出白热暖金。", "可自动运转，也可驻派一名弟子；本体不绘实体匣子与文字。"],
+            "notes": "玄铁 / 暖炉 / 悬锤 / 赤砧",
+        },
+        {
+            "id": "qingya_lingpu", "name": "青芽灵圃",
+            "en": "QINGYA HERB GARDEN  /  cultivated sprouts", "accent": (153, 222, 141),
+            "tagline": "青竹五桩矮篱 · 松软培土垄 · 七株带露心形青芽",
+            "role": "玩家开垦的灵圃 · 培土引种，产出青芽草",
+            "body": ["嫩黄绿心形双叶顶着晨露，三株在后、四株在前，错落成行。", "低矮竹篱与翻松土垄整齐有致，区别于野生青芽田的散生草色。"],
+            "notes": "竹篱 / 土垄 / 对子叶 / 晨露",
+        },
+        {
+            "id": "chiyang_lingpu", "name": "赤阳灵圃",
+            "en": "CHIYANG HERB GARDEN  /  solar blossoms", "accent": (240, 152, 124),
+            "tagline": "同款青竹矮篱 · 六片大叶 · 三朵金蕊赤瓣灵花",
+            "role": "同系列玩家开垦灵圃 · 沃土养出成熟赤阳花",
+            "body": ["左中右三花高低错落，五枚圆瓣以晨光勾出赤金层次。", "暖金花粉如阳火灵屑轻扬；根叶丰茂，与青芽圃同成家族。"],
+            "notes": "赤瓣 / 金蕊 / 油绿叶 / 阳火灵屑",
+        },
+    ]
+
+    cy, ch, gap = 128, 836, 32
+    cw = 432
+    for i, card in enumerate(cards):
+        sid, accent = card["id"], card["accent"]
+        cx = 40 + i * (cw + gap)
+        d.rounded_rectangle((cx, cy, cx + cw, cy + ch), radius=12, fill=PANEL, outline=BORDER, width=1)
+        original = Image.open(pack_dir / f"sprites/buildings/{sid}.png").convert("RGBA")
+        opaque = [px[:3] for px in list(original.getdata()) if px[3] == 255]
+        used = Counter(opaque)
+
+        d.text((cx + 26, cy + 18), card["name"], font=f_name, fill=TITLE)
+        badge = f"STRUCTURE  ·  {sid}"
+        bw = _tw(f_meta, badge) + 20
+        d.rounded_rectangle((cx + cw - 24 - bw, cy + 33, cx + cw - 24, cy + 58), radius=6, fill=PANEL_2, outline=(38, 92, 97))
+        d.text((cx + cw - 24 - bw + 10, cy + 40), badge, font=f_meta, fill=accent)
+        d.text((cx + 27, cy + 67), card["en"], font=f_en, fill=accent)
+        d.text((cx + 27, cy + 89), card["tagline"], font=f_tag, fill=TEXT)
+
+        stage = (cx + 20, cy + 122, cx + cw - 20, cy + 630)
+        d.rounded_rectangle(stage, radius=12, fill=BG, outline=(25, 54, 62), width=1)
+        hero = original.resize((380, 480), Image.Resampling.NEAREST)
+        sheet.paste(hero, (cx + (cw - 380) // 2, cy + 135), hero)
+
+        d.text((cx + 27, cy + 642), card["role"], font=f_role, fill=accent)
+        for j, line in enumerate(card["body"]):
+            d.text((cx + 27, cy + 669 + j * 22), line, font=f_body, fill=TEXT)
+        d.text((cx + 27, cy + 722), f"实心像素 {len(opaque)}  ·  实取 {len(used)} / 54 色  ·  alpha 仅 0 / 255", font=f_meta, fill=GOLD)
+        for k, rgb in enumerate(used):
+            col, row = k % 18, k // 18
+            sx0, sy0 = cx + 28 + col * 20, cy + 752 + row * 21
+            d.rounded_rectangle((sx0, sy0, sx0 + 15, sy0 + 15), radius=3, fill=tuple(rgb), outline=(38, 92, 97))
+
+    # B. 实尺速览：把三张已落盘 RGBA 原图直接叠在真实环谷草地瓦片上，再整体最近邻放大。
+    py, ph = 984, 250
+    d.rounded_rectangle((40, py, W - 40, py + ph), radius=12, fill=PANEL, outline=BORDER, width=1)
+    d.text((64, py + 15), "实尺速览", font=f_sec, fill=TITLE)
+    d.text((162, py + 20), "三材置入真实环谷草地，按 1× / 2× / 3× 最近邻呈现；不补帧、不修边、不加滤镜。", font=f_body, fill=DIM)
+
+    atlas = Image.open(pack_dir / manifest["assets"]["terrain"]["atlas"]).convert("RGBA")
+    tiles = {t["id"]: tuple(t["rect"]) for t in manifest["assets"]["terrain"]["tiles"]}
+    meadow = ("meadow_a", "meadow_b", "meadow_c")
+    for i, card in enumerate(cards):
+        sid, accent = card["id"], card["accent"]
+        gx = 64 + i * (cw + gap)
+        d.text((gx, py + 49), card["name"], font=f_group, fill=accent)
+        d.text((gx + _tw(f_group, card["name"]) + 10, py + 52), f"{sid}  ·  38×48 RGBA  ·  anchor [19,48]", font=f_meta, fill=DIM)
+        ground = Image.new("RGBA", (48, 48), (0, 0, 0, 255))
+        for ty in range(0, 48, 16):
+            for tx in range(0, 48, 16):
+                tid = meadow[((tx // 16) * 5 + (ty // 16) * 3 + i * 2 + 1) % len(meadow)]
+                l, t, w, h = tiles[tid]
+                ground.paste(atlas.crop((l, t, l + w, t + h)), (tx, ty))
+        native = ground.crop((0, 0, 38, 48))
+        original = Image.open(pack_dir / f"sprites/buildings/{sid}.png").convert("RGBA")
+        native.alpha_composite(original, (0, 0))
+        cursor, top = gx + 39, py + 78
+        for scale in (1, 2, 3):
+            sw, sh = 38 * scale, 48 * scale
+            small = native.resize((sw, sh), Image.Resampling.NEAREST).convert("RGB")
+            d.rectangle((cursor - 1, top - 1, cursor + sw, top + sh), outline=BORDER, width=1)
+            sheet.paste(small, (cursor, top))
+            _center_text(d, cursor + sw // 2, top + sh + 3, f"{scale}×", f_gnames, DIM)
+            cursor += sw + 39
+
+    d.line((40, 1250, W - 40, 1250), fill=BORDER, width=1)
+    d.text((40, 1258), "来源：art/inkvein_v1/sprites/buildings/{tiangong_ge,qingya_lingpu,chiyang_lingpu}.png  ·  tools/art/sprites_wuxing.py 逐像素确定性绘制  ·  预览仅作检视", font=f_small, fill=DIM)
+    rt = "M3-alpha r15 — 天工阁 · 青芽灵圃 · 赤阳灵圃"
+    d.text((W - 40 - _tw(f_small, rt), 1258), rt, font=f_small, fill=GOLD)
+    out_path = pack_dir / "previews/wuxing-r15.png"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_path, format="PNG", optimize=False)
+    return out_path
+
+
 def build_previews(pack_dir: Path, manifest: dict) -> list[str]:
     """生成全部预览，返回已生成的相对路径（posix）。"""
     pack_dir = Path(pack_dir)
@@ -483,7 +603,8 @@ def build_previews(pack_dir: Path, manifest: dict) -> list[str]:
     _draw_garden_preview(pack_dir, manifest)
     _draw_m3_preview(pack_dir, manifest)
     _draw_wendao_preview(pack_dir, manifest)
-    return ["previews/contact_sheet.png", "previews/gardens.png", "previews/terrain_map.png", "previews/terrain_map_2x.png", "previews/m3-alpha.png", "previews/wendao-r13.png"]
+    _draw_wuxing_preview(pack_dir, manifest)
+    return ["previews/contact_sheet.png", "previews/gardens.png", "previews/terrain_map.png", "previews/terrain_map_2x.png", "previews/m3-alpha.png", "previews/wendao-r13.png", "previews/wuxing-r15.png"]
 
 
 def main() -> int:

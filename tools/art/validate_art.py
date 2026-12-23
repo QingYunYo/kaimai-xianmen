@@ -37,22 +37,25 @@ EXPECTED_STRUCTURES = [
     ("chiyang_field", 38, 48),
     ("xuanyin_field", 38, 48), ("zixia_field", 38, 48),
     ("wendaotai", 38, 48),
+    ("tiangong_ge", 38, 48), ("qingya_lingpu", 38, 48), ("chiyang_lingpu", 38, 48),
 ]
 EXPECTED_BELTS = ["belt_right", "belt_down", "belt_left", "belt_up"]
 EXPECTED_ITEMS = [
     "qi", "lingye", "qingya_cao", "chiyang_hua", "juqi_dan", "lingshi", "zhuji_dan",
     "peiyuan_dan", "xuanyin_shen", "zixia_zhi", "ningjin_dan",
 ]
-EXPECTED_COUNTS = {"structures": 14, "belts": 4, "items": 11, "terrain_tiles": 16}
+EXPECTED_COUNTS = {"structures": 17, "belts": 4, "items": 11, "terrain_tiles": 16}
 M3_NEW_STRUCTURES = {"xuanyin_field": "玄阴圃", "zixia_field": "紫霞圃"}
 M3_NEW_ITEMS = {"peiyuan_dan": "培元丹", "xuanyin_shen": "玄阴参", "zixia_zhi": "紫霞芝", "ningjin_dan": "凝金丹"}
+R15_NEW_STRUCTURES = {"tiangong_ge": "天工阁", "qingya_lingpu": "青芽灵圃", "chiyang_lingpu": "赤阳灵圃"}
 WENDAO_ID = "wendaotai"
 WENDAO_NAME = "问道台"
 WENDAO_SIZE = (38, 48)
 WENDAO_ANCHOR = [19, 48]
 WENDAO_PREVIEW = "previews/wendao-r13.png"
-EXPECTED_VERSION = "1.4.0"
-EXPECTED_STATUS = "m3-alpha-art-r14"
+R15_PREVIEW = "previews/wuxing-r15.png"
+EXPECTED_VERSION = "1.5.0"
+EXPECTED_STATUS = "m3-alpha-art-r15"
 XUANYIN_REDRAW_PLANTS = ((10, 17), (27, 16), (11, 31), (28, 30), (10, 44), (27, 43))
 EXPECTED_TILE_ORDER = [
     "meadow_a", "meadow_b", "meadow_c", "rocky_a", "rocky_b", "path_a", "cliff_top",
@@ -66,6 +69,7 @@ EXPECTED_PREVIEWS = {
     "previews/terrain_map_2x.png": (MAP_W * TILE * 2, MAP_H * TILE * 2),
     "previews/m3-alpha.png": (1280, 1000),
     WENDAO_PREVIEW: (1280, 920),
+    R15_PREVIEW: (1440, 1280),
 }
 
 
@@ -189,6 +193,83 @@ def _check_wendaotai(c: Checker, pack_dir: Path, ent: dict) -> None:
                         f"wendao r13: {label} root sigil lost its {tone} light ({got} < {minimum} px)")
 
 
+def _check_wuxing(c: Checker, pack_dir: Path, ent: dict) -> None:
+    """r15：三件五行司职新结构共守留白与底锚，再分别校验机枢炉锤砧、青芽竹篱、赤花大叶。"""
+    sid = ent["id"]
+    with Image.open(pack_dir / ent["path"]).convert("RGBA") as im:
+        def count(xs: range, ys: range, names: tuple[str, ...]) -> int:
+            tones = {tuple(PALETTE[n]) for n in names}
+            return sum(im.getpixel((x, y))[3] == 255 and im.getpixel((x, y))[:3] in tones for x in xs for y in ys)
+
+        alpha = [[im.getpixel((x, y))[3] for x in range(im.width)] for y in range(im.height)]
+        opaque = sum(a == 255 for row in alpha for a in row)
+        c.check(1000 <= opaque <= 1300, f"{sid} r15: solid coverage outside expected structural mass ({opaque} opaque px)")
+        c.check(all(a == 0 for a in alpha[0]), f"{sid} r15: top row must stay fully transparent")
+        c.check(all(alpha[y][0] == 0 and alpha[y][-1] == 0 for y in range(im.height)),
+                f"{sid} r15: left/right edges must stay transparent (no clipped silhouette)")
+        c.check(im.getpixel((19, 47))[3] == 255, f"{sid} r15: entity bottom-center anchor [19,48] is not on an opaque pixel")
+        c.check(sum(alpha[47]) >= 24, f"{sid} r15: bottom row must form a broad grounded base (got {sum(alpha[47])} px)")
+
+        if sid == "tiangong_ge":
+            c.check(opaque >= 1180, f"tiangong r15: too little solid machinery detail ({opaque} opaque px)")
+            gear = count(range(1, 26), range(3, 28), ("teal", "teal_l", "cyan_l", "cyan", "jade", "jade_d", "foam"))
+            c.check(gear >= 55, f"tiangong r15: cold teal eight-tooth gear train missing ({gear} px)")
+            fire = count(range(7, 20), range(31, 46), ("gold_l", "white", "amber", "peach", "red_l"))
+            c.check(fire >= 55, f"tiangong r15: warm copper-arch furnace glow missing ({fire} px)")
+            core = count(range(7, 20), range(31, 46), ("gold_l", "white"))
+            c.check(core >= 14, f"tiangong r15: furnace lost its white-hot core ({core} px)")
+            steel = count(range(20, 37), range(12, 28), ("plaster_d", "plaster", "plaster_l"))
+            c.check(steel >= 28, f"tiangong r15: suspended bright steel hammer head missing ({steel} px)")
+            warm = count(range(38), range(48), ("gold_d", "gold", "gold_l", "amber", "peach", "clay_l", "red_l", "white"))
+            c.check(warm >= 330, f"tiangong r15: forged copper anvil and gilded mechanical accents too sparse ({warm} px)")
+        elif sid == "qingya_lingpu":
+            c.check(opaque <= 1100, f"qingya r15: sprouts and fence should leave open air, not fill the tile ({opaque} opaque px)")
+            c.check(all(alpha[y][x] == 0 for y in range(8) for x in range(im.width)),
+                    "qingya r15: top margin must stay open above the low bamboo fence")
+            lime = count(range(38), range(48), ("lime", "lime_l"))
+            c.check(lime >= 120, f"qingya r15: yellow-green tender cotyledons missing ({lime} px)")
+            leaf_l = count(range(38), range(48), ("leaf_l",))
+            c.check(leaf_l >= 130, f"qingya r15: sunlit leaf faces too sparse ({leaf_l} px)")
+            fence = count(range(38), range(48), ("teal", "teal_l", "jade", "jade_d", "foam"))
+            c.check(fence >= 110, f"qingya r15: teal bamboo stake fence missing ({fence} px)")
+            dew = count(range(38), range(48), ("cyan_l", "cyan", "foam", "ice"))
+            c.check(dew >= 8, f"qingya r15: morning dew clusters missing ({dew} px)")
+            soil = count(range(38), range(48), ("brown_d", "brown", "wood", "wood_l"))
+            c.check(soil >= 300, f"qingya r15: loose tilled soil bed too sparse ({soil} px)")
+            warm = count(range(38), range(48), ("gold", "gold_d", "amber"))
+            c.check(warm >= 12, f"qingya r15: warm sunlit dew/spark accents missing ({warm} px)")
+            red = count(range(38), range(48), ("red", "red_d", "red_l"))
+            c.check(red == 0, f"qingya r15: green sprout stage must not contain mature red blossoms ({red} px)")
+        elif sid == "chiyang_lingpu":
+            c.check(opaque >= 1140, f"chiyang r15: mature blossoms and broad foliage unexpectedly sparse ({opaque} opaque px)")
+            c.check(all(alpha[y][x] == 0 for y in range(5) for x in range(im.width)),
+                    "chiyang r15: top margin must stay open above the tall blossoms")
+            red = count(range(38), range(48), ("red", "red_d", "red_l"))
+            c.check(red >= 180, f"chiyang r15: crimson-gold flower crowns missing ({red} px)")
+            cores = {
+                "tall crown": (range(17, 22), range(11, 15)),
+                "left crown": (range(4, 11), range(19, 23)),
+                "right crown": (range(29, 33), range(17, 21)),
+            }
+            for label, (xs, ys) in cores.items():
+                gold_l = count(xs, ys, ("gold_l",))
+                amber = count(xs, ys, ("amber",))
+                c.check(gold_l >= 1 and amber >= 2,
+                        f"chiyang r15: {label} lost its gold center (gold_l={gold_l}, amber={amber})")
+            leaf = count(range(38), range(48), ("leaf", "leaf_d", "leaf_l"))
+            c.check(leaf >= 380, f"chiyang r15: six broad oil-green leaves too sparse ({leaf} px)")
+            leaf_d = count(range(38), range(48), ("leaf_d",))
+            c.check(leaf_d >= 80, f"chiyang r15: deep-green mature leaf shading missing ({leaf_d} px)")
+            lime = count(range(38), range(48), ("lime", "lime_l"))
+            c.check(lime == 0, f"chiyang r15: mature solar garden must keep its deeper leaf palette, not sprout lime ({lime} px)")
+            fence = count(range(38), range(48), ("teal", "teal_l", "jade", "jade_d", "foam"))
+            c.check(fence >= 95, f"chiyang r15: matching teal bamboo enclosure missing ({fence} px)")
+            soil = count(range(38), range(48), ("brown_d", "brown", "wood", "wood_l"))
+            c.check(soil >= 160, f"chiyang r15: matching raised soil bed too sparse ({soil} px)")
+            motes = count(range(38), range(48), ("amber", "gold_l"))
+            c.check(motes >= 25, f"chiyang r15: golden pollen and solar sparks missing ({motes} px)")
+
+
 def _check_sprite(c: Checker, pack_dir: Path, ent: dict, role: str, exp_size: tuple[int, int],
                   palette: set[tuple[int, int, int]], *, allow_transparent: bool,
                   full_opaque: bool = False, min_opaque_ratio: float = 0.25,
@@ -279,14 +360,19 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
     c.check("tools/art/sprites_m3.py" in gen_sprites and "tools/art/sprites_m3_fields.py" in gen_sprites,
             "generator.sprites must credit the M3 drawers")
     c.check("tools/art/sprites_wendao.py" in gen_sprites, "generator.sprites must credit the r13 wendao drawer")
+    c.check("tools/art/sprites_wuxing.py" in gen_sprites, "generator.sprites must credit the r15 wuxing drawers")
     integration = m.get("integration", {})
     c.check(isinstance(integration, dict) and integration.get("status") == EXPECTED_STATUS,
             f"integration.status must be {EXPECTED_STATUS}; got {integration.get('status') if isinstance(integration, dict) else integration}")
     note = integration.get("note", "") if isinstance(integration, dict) else ""
-    c.check(all(tag in str(note) for tag in ("r13", "r12", "r11", "r10")),
-            "integration.note must document the r13 addition, r12 redraw, r11 additions and retained r10 art")
+    c.check(all(tag in str(note) for tag in ("r15", "r14", "r13", "r12", "r11", "r10")),
+            "integration.note must document r15 additions, r14 redraw and retained r13/r12/r11/r10 art")
     c.check(all(tag in str(note) for tag in ("wendaotai", "问道台", "凡阶营造匣")),
             "integration.note must document wendaotai and its mortal-tier rack consumption")
+    c.check(all(tag in str(note) for tag in ("五行司职", "tiangong_ge", "天工阁", "玄铁八齿", "营造匣",
+                                              "qingya_lingpu", "青芽灵圃", "青芽草", "七株",
+                                              "chiyang_lingpu", "赤阳灵圃", "赤阳花", "三朵")),
+            "integration.note must document the r15 three facilities, their motifs and outputs")
 
     assets = m.get("assets", {})
     structures = assets.get("structures", [])
@@ -301,24 +387,32 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
             f"manifest counts {counts_m} != {EXPECTED_COUNTS}")
     c.check(len(structures) == EXPECTED_COUNTS["structures"] and len(belts) == EXPECTED_COUNTS["belts"]
             and len(items) == EXPECTED_COUNTS["items"] and terrain.get("tile_count") == EXPECTED_COUNTS["terrain_tiles"],
-            "manifest asset arrays disagree with declared r13 counts")
+            "manifest asset arrays disagree with declared r15 counts")
     for ent in structures:
         exp = next((w, h) for i, w, h in EXPECTED_STRUCTURES if i == ent.get("id"))
         is_new = ent.get("id") in M3_NEW_STRUCTURES
         is_wendao = ent.get("id") == WENDAO_ID
+        is_wuxing = ent.get("id") in R15_NEW_STRUCTURES
         if is_new:
             c.check(ent.get("name_zh") == M3_NEW_STRUCTURES[ent["id"]],
                     f"M3 structure {ent.get('id')} name_zh unexpected: {ent.get('name_zh')}")
+        if is_wuxing:
+            c.check(ent.get("name_zh") == R15_NEW_STRUCTURES[ent["id"]],
+                    f"r15 structure {ent.get('id')} name_zh unexpected: {ent.get('name_zh')}")
+            c.check(ent.get("size") == [38, 48] and ent.get("anchor") == [19, 48],
+                    f"r15 {ent['id']} must be 38x48 RGBA with entity bottom-center anchor [19,48]; got {ent.get('size')}/{ent.get('anchor')}")
         if is_wendao:
             c.check(ent.get("name_zh") == WENDAO_NAME, f"r13 structure name_zh unexpected: {ent.get('name_zh')}")
             c.check(ent.get("size") == list(WENDAO_SIZE) and ent.get("anchor") == WENDAO_ANCHOR,
                     f"r13 wendao must stay 38x48 RGBA with entity bottom-center anchor [19,48]; got {ent.get('size')}/{ent.get('anchor')}")
         _check_sprite(c, pack_dir, ent, "structures", exp, palette, allow_transparent=True, min_opaque_ratio=0.30,
-                      min_distinct_colors=8 if is_new or is_wendao else 1)
+                      min_distinct_colors=8 if is_new or is_wendao or is_wuxing else 1)
         if ent.get("id") == "xuanyin_field":
             _check_xuanyin_redraw(c, pack_dir, ent)
         if is_wendao:
             _check_wendaotai(c, pack_dir, ent)
+        if is_wuxing:
+            _check_wuxing(c, pack_dir, ent)
     for ent in belts:
         _check_sprite(c, pack_dir, ent, "belts", (16, 16), palette, allow_transparent=False, full_opaque=True)
     for ent in items:
@@ -436,10 +530,12 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
             continue
         im = Image.open(p)
         c.check(im.format == "PNG" and im.size == exp_size, f"preview {rel} expected PNG {exp_size}, got {im.format}/{im.size}")
-        min_colors = 24 if rel in ("previews/contact_sheet.png", "previews/m3-alpha.png", WENDAO_PREVIEW) else 12
+        min_colors = 24 if rel in ("previews/contact_sheet.png", "previews/m3-alpha.png", WENDAO_PREVIEW, R15_PREVIEW) else 12
         c.check(len(set(_px(im.convert("RGB")))) >= min_colors, f"preview {rel} looks blank/flat")
     c.check(len(previews) == len(EXPECTED_PREVIEWS) and len(set(previews)) == len(previews),
-            "manifest previews list must contain each r13 preview exactly once")
+            "manifest previews list must contain each r15 preview exactly once")
+    c.check("previews/wendao-r13.png" in previews and "previews/wuxing-r15.png" in previews,
+            "r13 and r15 dedicated previews must both remain listed")
 
     # ---- 逐文件校验和 + 清单完整性 ----
     files = m.get("files", [])
@@ -486,7 +582,7 @@ def main() -> int:
     manifest = json.loads((pack_dir / "pack.json").read_text(encoding="utf-8"))
     print(f"  release={manifest.get('integration', {}).get('status')} version={manifest.get('version')} counts={manifest.get('counts')}; manifest_files={len(manifest.get('files', []))}")
     final_counts = manifest.get("counts", {})
-    print(f"  structures={final_counts.get('structures')} (all 38x48, incl. wendaotai) belts={final_counts.get('belts')} items={final_counts.get('items')} terrain_tiles={final_counts.get('terrain_tiles')}; atlas=128x32; map=64x48; previews={len(manifest.get('previews', []))}; checksums+palette+alpha+Wendao motive+layout invariants OK")
+    print(f"  structures={final_counts.get('structures')} (all 38x48, incl. wendaotai + r15 tiangong_ge/qingya_lingpu/chiyang_lingpu) belts={final_counts.get('belts')} items={final_counts.get('items')} terrain_tiles={final_counts.get('terrain_tiles')}; atlas=128x32; map=64x48; previews={len(manifest.get('previews', []))}; checksums+palette+alpha+Wuxing/Wendao motives+layout invariants OK")
     return 0
 
 
