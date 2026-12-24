@@ -73,7 +73,7 @@ func _test_ring_model() -> void:
 
 func _test_sim_returns() -> void:
 	var w = SimWorld.new()
-	w.creation_caskets = 8
+	_set_caskets(w, 8)
 	w.sect_first_breakthrough_done = true
 	w._unlock_m3_fields()
 	w.stats.wendao_built = 1
@@ -101,12 +101,12 @@ func _test_sim_returns() -> void:
 	_check(w.ring_return_block_reason(workshop, "lingshi") == "" and w.ring_return_block_reason(workshop, "lingye") == "not_accepted", "天工阁只接受带品阶营造匣配方所需的灵石")
 	_check(w.return_ring_item(workshop, "lingshi") and w.return_ring_item(workshop, "lingshi"), "天工阁可逐份送回两份灵石")
 	_check(w.storage_ring.count("lingshi") == 1 and int(workshop.input_buf["lingshi"]) == 2 and not workshop.crafting, "每次只送一份，达两份仍等真实开炉刻")
-	var wallet_before: int = int(w.creation_caskets)
+	var wallet_before: int = int(w.casket_count())
 	w.step_tick()
 	_check(workshop.crafting and workshop.active_recipe_id == "zaoxia" and int(workshop.input_buf["lingshi"]) == 0 and w.storage_ring.count("lingshi") == 1, "天工阁手动送料后确实开工，第三枚灵石仍留在戒中")
 	for i in range(239):
 		w.step_tick()
-	_check(not workshop.crafting and int(w.creation_caskets) == wallet_before + 1 and w.storage_ring.count("lingshi") == 1 and int(workshop.input_buf["lingshi"]) == 0, "凡阶营造匣炼成后直接入匣库，不把未送回的库存吞进炉里")
+	_check(not workshop.crafting and int(w.casket_count()) == wallet_before + 1 and w.storage_ring.count("lingshi") == 1 and int(workshop.input_buf["lingshi"]) == 0, "凡阶营造匣炼成后直接入匣库，不把未送回的库存吞进炉里")
 	_check(w.storage_ring.add("lingshi", 10) and w.storage_ring.count("lingshi") == 11, "夹具补料以验证炉前上限，不改规则")
 	for i in range(4):
 		_check(w.return_ring_item(workshop, "lingshi"), "剩余灵石可继续逐份送")
@@ -116,7 +116,7 @@ func _test_sim_returns() -> void:
 	var saved: Dictionary = w.to_save_dict()
 	var restored = SimWorld.new()
 	_check(restored.restore_from_save_dict(saved), "含炉前手送原料与在炼天工阁的存档可恢复")
-	_check(restored.storage_ring.count("lingye") == 2 and restored.storage_ring.count("qi") == 2 and restored.storage_ring.count("lingshi") == 7 and restored.storage_ring.count("juqi_dan") == 1 and restored.storage_ring.used_slots() == 4, "读档后尚未送回的库存仍按四格保留")
+	_check(restored.storage_ring.count("lingye") == 2 and restored.storage_ring.count("qi") == 2 and restored.storage_ring.count("lingshi") == 7 and restored.storage_ring.count("juqi_dan") == 1 and restored.storage_ring.used_slots() == 5, "读档后尚未送回的原料与营造匣仍按五格保留")
 
 
 func _slot_state(panel, index: int) -> String:
@@ -152,19 +152,22 @@ func _run_main(tree: SceneTree, m) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	m._refresh_hud()
-	_check(hud._ring_button != null and hud._ring_button.visible and hud._ring_button.text == "储物戒 0/25", "开局顶栏就有可见的储物戒入口并显示真实容量")
+	_check(hud._ring_button != null and hud._ring_button.visible and hud._ring_button.text == "储物戒 1/25", "开局顶栏显示储物戒真实容量，初始六枚营造匣占一格")
 	_check(not hud._ring_button.tooltip_text.is_empty() and not hud.is_ring_panel_open(), "入口有用途提示，初始不遮挡场景")
 	_check(Defs.recipe_name("zaoxia") == "凡阶营造匣" and not Defs.recipe_name("zaoxia").contains("炼制") and Defs.item_name("creation_casket") == "凡阶营造匣", "珍宝配方采用实际品阶名，与物品同名且不带动作前缀")
 	hud._ring_button.pressed.emit()
 	_check(hud.is_ring_panel_open() and hud._ring_panel._slots.size() == 25 and hud._ring_panel._grid.columns == 5, "真实顶栏按钮打开5×5的25格玉简")
-	_check(hud._ring_panel._used_label.text == "已用 0/25 格" and hud._ring_panel._hint_label.text == Loc.t("hud.ring.hint_empty"), "空戒显示零占用和空状态提示")
-	var all_empty: bool = true
-	for idx in range(25):
+	_check(hud._ring_panel._used_label.text == "已用 1/25 格" and hud._ring_panel._hint_label.text == Loc.t("hud.ring.hint_none"), "开局只显示营造匣真实占格与选中目标提示")
+	var casket_slot: Button = hud._ring_panel._slots[0]
+	_check(_slot_state(hud._ring_panel, 0) == Defs.CASKET_OUTPUT and hud._ring_panel._slot_amounts[0] == 6 and casket_slot.disabled and casket_slot.get_node("ItemIcon").texture != null and casket_slot.get_node("StackCount").text == "×6" and casket_slot.tooltip_text == Loc.tf("hud.ring.slot_casket", ["凡阶营造匣", 6]), "初始六枚营造匣以真实图标和堆叠数展示，不伪装成可送回原料")
+	_check(not hud._ring_panel._item_buttons.has(Defs.CASKET_OUTPUT), "营造匣留在戒内用于建造，不是可逐份送进炉前的原料")
+	var empty_slots: bool = true
+	for idx in range(1, 25):
 		if not hud._ring_panel._slots[idx].disabled or hud._ring_panel._slots[idx].text != "◇" or not hud._ring_panel._slots[idx].tooltip_text.is_empty():
-			all_empty = false
-	_check(all_empty, "空位的25格都是不可点的占位符，不伪装成已有物品")
+			empty_slots = false
+	_check(empty_slots, "其余24格都是不可点的空位，不伪装成已有物品")
 	_check(hud._ring_panel._target_label.text == Loc.t("hud.ring.target_none"), "无选中时仍可查库存，但明确提示没有送回目标")
-	_check(Loc.t("hud.ring.rule").contains("每次1份") and Loc.t("hud.ring.rule").contains("自动供料不受影响") and Loc.t("hud.ring.rule").contains("炉内正在炼的一炉不返"), "玉简直接说明手动逐份、自动供料不受影响和换方退料边界")
+	_check(Loc.t("hud.ring.rule").contains("营造匣也在此处") and Loc.t("hud.ring.rule").contains("建造自动扣1枚") and Loc.t("hud.ring.rule").contains("满格时新匣暂存"), "玉简直接说明营造匣入戒、建造扣除和满格暂存边界")
 	hud._ring_button.pressed.emit()
 	_check(not hud.is_ring_panel_open(), "再次点击顶栏入口可合上，不需要猜快捷键")
 
@@ -175,25 +178,25 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(furnace != null and furnace.kind == "danlu" and furnace.recipe_id == "" and m.selected == furnace, "真实地图操作新建并选中无默认丹方的丹炉")
 	_check(w.storage_ring.add_many({"qi": 101, "lingye": 2, "qingya_cao": 1, "chiyang_hua": 1, "lingshi": 2, "juqi_dan": 1}), "测试库存含跨堆灵气与五种药材、丹丸和灵石")
 	m._refresh_hud()
-	_check(hud._ring_button.text == "储物戒 7/25", "加入多堆物品后顶栏实时显示已用七格")
+	_check(hud._ring_button.text == "储物戒 8/25", "加入多堆物品后顶栏实时显示含营造匣的八格")
 	hud._ring_button.pressed.emit()
 	var panel = hud._ring_panel
-	_check(panel.visible and panel._used_label.text == "已用 7/25 格", "打开玉简读到实时占格")
-	_check(_slot_state(panel, 0) == "qi" and panel._slot_amounts[0] == 100 and panel._slot_amounts[1] == 1 and _slot_state(panel, 2) == "lingye" and _slot_state(panel, 4) == "chiyang_hua" and _slot_state(panel, 5) == "juqi_dan" and panel._slot_amounts[6] == 2 and _slot_state(panel, 6) == "lingshi", "101份灵气按100上限拆两格，其余按类顺序各占一格；丹丸也在戒中可见")
-	_check(panel._slots[0].get_node("ItemIcon").texture != null and panel._slots[0].get_node("ItemIcon").visible and panel._slots[0].get_node("StackCount").text == "×100" and panel._slots[0].get_node("StackCount").visible, "非空格显示真实物品图标与右下角堆叠数量")
-	_check(_slot_state(panel, 8) == "empty" and panel._slots[8].text == "◇" and panel._slots[8].get_node("ItemIcon").texture == null and not panel._slots[8].get_node("StackCount").visible, "第八格以后保留清楚的暗色空位")
-	_check(panel._item_buttons.is_empty() and panel._slots[0].disabled and panel._target_label.text.contains("丹炉") and panel._target_label.text.contains("尚未选方"), "选中丹炉后若尚未选方，清楚提示先选方，亮起的可送格为空")
-	_check(panel._slots[0].tooltip_text.contains("丹炉尚未选择丹方") and panel._slots[0].get_node("ItemIcon").modulate.a < 0.6, "未选方时不可点的格子有明确原因并降亮显示")
+	_check(panel.visible and panel._used_label.text == "已用 8/25 格", "打开玉简读到实时占格")
+	_check(_slot_state(panel, 0) == Defs.CASKET_OUTPUT and panel._slot_amounts[0] == 5 and _slot_state(panel, 1) == "qi" and panel._slot_amounts[1] == 100 and panel._slot_amounts[2] == 1 and _slot_state(panel, 3) == "lingye" and _slot_state(panel, 5) == "chiyang_hua" and _slot_state(panel, 6) == "juqi_dan" and _slot_state(panel, 7) == "lingshi" and panel._slot_amounts[7] == 2, "营造匣居首并反映建炉后的余量，101份灵气按上限拆两格，其余各占一格")
+	_check(panel._slots[1].get_node("ItemIcon").texture != null and panel._slots[1].get_node("ItemIcon").visible and panel._slots[1].get_node("StackCount").text == "×100" and panel._slots[1].get_node("StackCount").visible, "非空格显示真实物品图标与右下角堆叠数量")
+	_check(_slot_state(panel, 9) == "empty" and panel._slots[9].text == "◇" and panel._slots[9].get_node("ItemIcon").texture == null and not panel._slots[9].get_node("StackCount").visible, "第九格以后保留清楚的暗色空位")
+	_check(panel._item_buttons.is_empty() and panel._slots[1].disabled and panel._target_label.text.contains("丹炉") and panel._target_label.text.contains("尚未选方"), "选中丹炉后若尚未选方，清楚提示先选方，亮起的可送原料格为空")
+	_check(panel._slots[1].tooltip_text.contains("丹炉尚未选择丹方") and panel._slots[1].get_node("ItemIcon").modulate.a < 0.6, "未选方时不可点的原料格有明确原因并降亮显示")
 
 	hud._recipe_buttons[0].pressed.emit()
 	_check(furnace.recipe_id == "juqi_dan" and panel.visible and panel._target_label.text == Loc.tf("hud.ring.target_ready", ["丹炉", Defs.recipe_name("juqi_dan")]), "通过真实丹方按钮选择炼制聚气丹，打开的储物戒立即更新送回目标")
-	_check(panel._slot_items.size() == 7 and panel._item_buttons.size() == 2 and panel._item_buttons.has("lingye") and panel._item_buttons.has("qingya_cao"), "仅当前丹方所需的灵液与青芽草两格点亮，其他仍灰显")
-	_check(panel._slots[2].tooltip_text.contains("点击送回一份") and panel._slots[0].tooltip_text.contains("不是当前方需要的原料") and panel._slots[5].tooltip_text.contains("不是当前方需要的原料") and panel._slots[7].disabled, "可送格与不可送格分别说明可点击或物品不对路；丹丸不可送回")
+	_check(panel._slot_items.size() == 8 and panel._item_buttons.size() == 2 and panel._item_buttons.has("lingye") and panel._item_buttons.has("qingya_cao") and not panel._item_buttons.has(Defs.CASKET_OUTPUT), "仅当前丹方所需的灵液与青芽草两格点亮，营造匣不参与逐份送回，其他原料仍灰显")
+	_check(panel._slots[3].tooltip_text.contains("点击送回一份") and panel._slots[1].tooltip_text.contains("不是当前方需要的原料") and panel._slots[6].tooltip_text.contains("不是当前方需要的原料") and panel._slots[8].disabled and not panel._slots[0].get_node("ItemIcon").modulate.a < 0.6, "可送格与不可送格分别说明；丹丸不可送回，营造匣始终明亮")
 	panel._item_buttons["lingye"][0].pressed.emit()
 	_check(w.storage_ring.count("lingye") == 1 and int(furnace.input_buf["lingye"]) == 1 and _last_toast(m) == Loc.tf("toast.ring_item_returned", ["灵液", "丹炉", 1, 4]), "点灵液图标一次，戒指减一份、炉前加一份，并用日志确认接收位置和现量")
-	_check(panel.visible and panel._slot_amounts[2] == 1 and panel._used_label.text == "已用 7/25 格" and panel._slots[2].disabled == false, "堆叠只少一份不改变占格，送完前格子仍亮")
+	_check(panel.visible and panel._slot_amounts[3] == 1 and panel._used_label.text == "已用 8/25 格" and panel._slots[3].disabled == false, "堆叠只少一份不改变占格，送完前格子仍亮")
 	panel._item_buttons["lingye"][0].pressed.emit()
-	_check(w.storage_ring.count("lingye") == 0 and int(furnace.input_buf["lingye"]) == 2 and panel._used_label.text == "已用 6/25 格" and panel._slot_items.size() == 6 and _slot_state(panel, 2) == "qingya_cao" and _slot_state(panel, 7) == "empty", "取尽灵液后整格清空，后面库存前移、用量同步减一且顶栏更新")
+	_check(w.storage_ring.count("lingye") == 0 and int(furnace.input_buf["lingye"]) == 2 and panel._used_label.text == "已用 7/25 格" and panel._slot_items.size() == 7 and _slot_state(panel, 3) == "qingya_cao" and _slot_state(panel, 7) == "empty" and _slot_state(panel, 0) == Defs.CASKET_OUTPUT, "取尽灵液后整格清空，后面库存前移、用量同步减一且戒内营造匣保留")
 	_check(_last_toast(m) == Loc.tf("toast.ring_item_returned", ["灵液", "丹炉", 2, 4]) and not panel._item_buttons.has("lingye"), "第二份灵液入炉后回执现量二，灵液不再出现在可点格")
 	panel._item_buttons["qingya_cao"][0].pressed.emit()
 	_check(int(furnace.input_buf["lingye"]) == 2 and int(furnace.input_buf["qingya_cao"]) == 1 and w.storage_ring.count("qingya_cao") == 0 and not furnace.crafting, "送齐一类与另一类各到炉前，等待下一真实刻才自动开炉")
@@ -227,8 +230,8 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(int(workshop.input_buf["lingshi"]) == 2 and w.storage_ring.count("lingshi") == 0 and not workshop.crafting and _last_toast(m) == Loc.tf("toast.ring_item_returned", ["灵石", "天工阁", 2, 4]), "第二份灵石到炉前恰好满足凡阶营造匣配方，未点前不提前开炼")
 	_check(hud._status_label.text == Loc.t("hud.desc.state_machine_ready") and _count(hud._detail_label.text, "凡阶营造匣") >= 1 and not hud._status_label.text.contains("凡阶营造匣"), "天工阁状态不重复显示配方或品阶名称")
 	_check(_count(hud._detail_label.text, "炼制配方：") == 1 and hud._detail_label.text.contains("炼制配方：凡阶营造匣") and not hud._detail_label.text.contains("炼制凡阶营造匣") and not hud._detail_label.text.contains("炼制配方：炼制"), "天工阁只出现一行“炼制配方：凡阶营造匣”，没有‘炼制炼制’或动作名和物品名各一行")
-	_check(hud._ring_button.text == "储物戒 4/25" and panel._used_label.text == "已用 4/25 格", "已送走的灵石从戒指和顶栏扣份量，其他库存保留四格")
-	var wallet_before: int = int(w.creation_caskets)
+	_check(hud._ring_button.text == "储物戒 5/25" and panel._used_label.text == "已用 5/25 格", "已送走的灵石从戒指和顶栏释放整格，营造匣与其余库存共保留五格")
+	var wallet_before: int = int(w.casket_count())
 	w.step_tick()
 	m._drain_events()
 	m._refresh_hud()
@@ -237,7 +240,7 @@ func _run_main(tree: SceneTree, m) -> void:
 		w.step_tick()
 	m._drain_events()
 	m._refresh_hud()
-	_check(not workshop.crafting and int(w.creation_caskets) == wallet_before + 1 and _last_toast(m) == "天工阁炼制完成：凡阶营造匣 +1，宗门匣库现有 %d 枚。" % int(w.creation_caskets), "凡阶营造匣礼成直接进入宗门匣库，回执用实际品阶且不对应额外物品栏")
+	_check(not workshop.crafting and int(w.casket_count()) == wallet_before + 1 and _last_toast(m) == Loc.tf("toast.casket_crafted", [1, int(w.casket_count())]) and _last_toast(m).contains("已入储物戒") and _last_toast(m).contains("现有 %d 枚" % int(w.casket_count())) and _slot_state(panel, 0) == Defs.CASKET_OUTPUT and panel._used_label.text == "已用 5/25 格", "凡阶营造匣礼成直接叠入戒内已有堆，回执报真实数量且不另占一格")
 	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and not hud._status_label.text.contains("配方") and _count(hud._detail_label.text, "炼制配方：凡阶营造匣") == 1, "出完一炉后状态报告等待原料，详情中凡阶营造匣配方仍只一行")
 	_check(panel.visible and panel._item_buttons.is_empty() and not panel._slot_items.is_empty(), "炼完后天工阁不再接受灵石以外当前方所需料，戒中物品仍能浏览但不能误送")
 
@@ -257,16 +260,16 @@ func _run_main(tree: SceneTree, m) -> void:
 	hud._ring_button.pressed.emit()
 	_check(hud.is_ring_panel_open(), "回到场景仍可直接从顶栏再开")
 	await _test_ring_layout(hud, tree)
-	_check(hud.is_ring_panel_open() and panel._slots.size() == 25 and panel._used_label.text == "已用 4/25 格", "五档缩放重排后玉简仍打开，格子和用量未丢")
+	_check(hud.is_ring_panel_open() and panel._slots.size() == 25 and panel._used_label.text == "已用 5/25 格" and panel._slot_amounts[0] == w.casket_count(), "五档缩放重排后玉简仍打开，格子、营造匣数量和用量未丢")
 	hud._ring_button.pressed.emit()
-	_check(not hud.is_ring_panel_open() and hud._ring_button.text == "储物戒 4/25" and panel._target_label.text == Loc.t("hud.ring.target_none"), "总览收起鼠标模式后，玉简保留真实库存但不再声称仍选中天工阁")
+	_check(not hud.is_ring_panel_open() and hud._ring_button.text == "储物戒 5/25" and panel._target_label.text == Loc.t("hud.ring.target_none"), "总览收起鼠标模式后，玉简保留真实库存但不再声称仍选中天工阁")
 	m._on_left_click_tile(Vector2i(24, 30))
 	m._refresh_hud()
 	_check(m.selected == workshop, "回到场景可直接再次点选仍在原位的天工阁")
 	hud._ring_button.pressed.emit()
 	_check(hud.is_ring_panel_open() and panel._target_label.text == Loc.tf("hud.ring.target_ready", ["天工阁", "凡阶营造匣"]), "重新打开玉简即读到点名后的送回目标与实际品阶")
 	hud._ring_button.pressed.emit()
-	_check(not hud.is_ring_panel_open() and hud._ring_button.text == "储物戒 4/25" and panel._target_label.text.contains("天工阁") and panel._target_label.text.contains("凡阶营造匣"), "关闭再读仍保留真实库存和最后生产目标，名称正确")
+	_check(not hud.is_ring_panel_open() and hud._ring_button.text == "储物戒 5/25" and panel._target_label.text.contains("天工阁") and panel._target_label.text.contains("凡阶营造匣"), "关闭再读仍保留真实库存和最后生产目标，名称正确")
 	_check(Loc.missing_keys().is_empty(), "本轮新增界面与日志用到的文案键全部有本地化")
 
 
@@ -284,3 +287,9 @@ func run_all(tree: SceneTree) -> int:
 	await tree.process_frame
 	_cleanup_fixture()
 	return failed
+
+func _set_caskets(w, amount: int) -> void:
+	if amount > 0:
+		w.storage_ring.items[Defs.CASKET_OUTPUT] = amount
+	else:
+		w.storage_ring.items.erase(Defs.CASKET_OUTPUT)

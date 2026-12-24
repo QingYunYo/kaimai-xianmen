@@ -3,7 +3,9 @@ extends RefCounted
 
 const Defs := preload("res://scripts/sim/game_defs.gd")
 const StorageRing := preload("res://scripts/sim/storage_ring.gd")
-const SAVE_SCHEMA := 7
+const ROTATION_SCHEMA := 7
+const CASKET_RING_SCHEMA := 8
+const SAVE_SCHEMA := CASKET_RING_SCHEMA
 const LEGACY_SAVE_SCHEMA := 2
 const WENDAO_LEGACY_SCHEMA := 3
 const WUXING_LEGACY_SCHEMA := 4
@@ -68,8 +70,8 @@ var sect_first_breakthrough_done: bool = false
 var vein_progress: int = 0
 var vein_awake: bool = false
 var vein_wake_ticks: int = 0
-var creation_caskets: int = Defs.INITIAL_CASKETS
 var storage_ring = StorageRing.new()
+var pending_caskets: int = 0
 var zhuji_stock: int = 1
 var guide_done: Array[String] = []
 var pending_cards: Array[Dictionary] = []
@@ -118,8 +120,9 @@ func _reset_runtime() -> void:
 	vein_progress = 0
 	vein_awake = false
 	vein_wake_ticks = 0
-	creation_caskets = Defs.INITIAL_CASKETS
 	storage_ring.clear()
+	pending_caskets = 0
+	storage_ring.add(Defs.CASKET_OUTPUT, Defs.INITIAL_CASKETS)
 	zhuji_stock = 1
 	guide_done.clear()
 	pending_cards.clear()
@@ -544,8 +547,33 @@ func can_build(kind: String) -> bool:
 	return true
 
 
+func casket_count() -> int:
+	return storage_ring.count(Defs.CASKET_OUTPUT)
+
+
+func _flush_pending_caskets(announce: bool = false) -> int:
+	if pending_caskets <= 0:
+		return 0
+	var amount: int = mini(pending_caskets, storage_ring.max_addable(Defs.CASKET_OUTPUT))
+	if amount <= 0 or not storage_ring.add(Defs.CASKET_OUTPUT, amount):
+		return 0
+	pending_caskets -= amount
+	if announce:
+		events.append({"type": "casket_reward_stored", "amount": amount, "remaining": pending_caskets})
+	return amount
+
+
+func _grant_caskets(amount: int) -> void:
+	if amount <= 0:
+		return
+	pending_caskets += amount
+	_flush_pending_caskets()
+	if pending_caskets > 0:
+		events.append({"type": "casket_reward_waiting", "amount": pending_caskets})
+
+
 func can_afford_building(_kind: String) -> bool:
-	return creation_caskets > 0
+	return casket_count() > 0
 
 
 func can_place_building(kind: String, origin: Vector2i) -> bool:
@@ -586,7 +614,8 @@ func remove_belt(tile: Vector2i) -> bool:
 func place_building(kind: String, origin: Vector2i):
 	if not can_build(kind) or not can_afford_building(kind) or not can_place_building(kind, origin):
 		return null
-	creation_caskets -= 1
+	if not storage_ring.take_one(Defs.CASKET_OUTPUT):
+		return null
 	var b := _make_building(kind, origin)
 	buildings.append(b)
 	for cell in footprint_cells(kind, origin):
@@ -603,17 +632,59 @@ func place_building(kind: String, origin: Vector2i):
 	return b
 
 
-func remove_building_at(origin: Vector2i) -> bool:
+func _add_refund(refund: Dictionary, item: String, amount: int) -> void:
+	if amount > 0:
+		refund[item] = int(refund.get(item, 0)) + amount
+
+
+func _building_removal_refund(b: Building) -> Dictionary:
+	var refund: Dictionary = {Defs.CASKET_OUTPUT: 1}
+	if str(Defs.BUILDING_KINDS[b.kind]["category"]) == "machine" and b.crafting:
+		var active: String = b.active_recipe_id if b.active_recipe_id != "" else b.recipe_id
+		if Defs.RECIPES.has(active):
+			for item in Defs.RECIPES[active]["inputs"].keys():
+				_add_refund(refund, str(item), int(Defs.RECIPES[active]["inputs"][item]))
+	for item in b.input_buf.keys():
+		_add_refund(refund, str(item), int(b.input_buf[item]))
+	for item in b.output_buf.keys():
+		_add_refund(refund, str(item), int(b.output_buf[item]))
+	if b.kind == "xiulian" and b.occupant >= 0:
+		var d: Disciple = disciples[b.occupant]
+		if d.assigned_room == b and d.buffer_level > 0 and Defs.CULTIVATION_RULES.has(d.realm_tier):
+			var daily: String = str(Defs.CULTIVATION_RULES[d.realm_tier]["daily_item"])
+			_add_refund(refund, daily, d.buffer_level)
+	if b.kind == Defs.WENDAO_KIND:
+		_add_refund(refund, "lingshi", wendao_stones)
+		if wendao_guaranteed_root != "":
+			_add_refund(refund, "lingshi", Defs.WENDAO_TARGET_COST)
+	return refund
+
+
+func building_removal_block_reason(origin: Vector2i) -> String:
 	var b = occupied.get(origin, null)
 	if b == null or not bool(Defs.BUILDING_KINDS[b.kind].get("buildable", false)):
+		return "not_buildable"
+	if b.kind == "xiulian" and b.occupant >= 0 and disciples[b.occupant].phase == "breaking":
+		return "breaking"
+	if not storage_ring.can_add_many(_building_removal_refund(b)):
+		return "ring_full"
+	return ""
+
+
+func remove_building_at(origin: Vector2i) -> bool:
+	var b = occupied.get(origin, null)
+	var reason: String = building_removal_block_reason(origin)
+	if reason != "":
+		return false
+	var refund: Dictionary = _building_removal_refund(b)
+	if not storage_ring.add_many(refund):
 		return false
 	if b.kind == "xiulian" and b.occupant >= 0:
 		var d: Disciple = disciples[b.occupant]
-		if d.phase == "breaking":
-			return false
 		d.assigned_room = null
 		d.phase = "idle"
 		d.waiting_for_pill = false
+		d.buffer_level = 0
 		b.occupant = -1
 		b.crafting = false
 	elif b.kind in Defs.STATION_KINDS and b.occupant >= 0:
@@ -621,10 +692,12 @@ func remove_building_at(origin: Vector2i) -> bool:
 		worker.stationed_at = null
 		worker.phase = "idle"
 		b.occupant = -1
+	if b.kind == Defs.WENDAO_KIND:
+		wendao_stones = 0
+		wendao_guaranteed_root = ""
 	for cell in footprint_cells(b.kind, b.origin):
 		occupied.erase(cell)
 	buildings.erase(b)
-	creation_caskets += 1
 	return true
 
 
@@ -945,23 +1018,33 @@ func _step_machine(b: Building) -> void:
 		var active: String = b.active_recipe_id if b.active_recipe_id != "" else b.recipe_id
 		var rec: Dictionary = Defs.RECIPES[active]
 		if _advance_work(b, building_bonus_percent(b), int(rec["period_ticks"])):
+			var ring_ready: bool = true
 			for item in rec["outputs"].keys():
-				var amount: int = int(rec["outputs"][item])
-				b.total_produced[item] = int(b.total_produced.get(item, 0)) + amount
-				if str(item) == Defs.CASKET_OUTPUT:
-					creation_caskets += amount
-					_inc_stat("caskets_crafted", amount)
-					events.append({"type": "casket_crafted", "amount": amount, "origin": b.origin})
-					continue
-				b.output_buf[item] = int(b.output_buf.get(item, 0)) + amount
-				_inc_stat(item, amount)
-				if str(item) in ["zhuji_dan", "peiyuan_dan", "ningjin_dan"]:
-					_inc_stat(str(item) + "_crafted", amount)
-				_emit_produced(b, str(item), amount)
-			b.crafting = false
-			b.progress_ticks = 0
-			b.bonus_units = 0
-			b.active_recipe_id = ""
+				if str(item) == Defs.CASKET_OUTPUT and not storage_ring.can_add(str(item), int(rec["outputs"][item])):
+					ring_ready = false
+			if ring_ready:
+				for item in rec["outputs"].keys():
+					var amount: int = int(rec["outputs"][item])
+					if str(item) == Defs.CASKET_OUTPUT:
+						if not storage_ring.add(str(item), amount):
+							continue
+						b.total_produced[item] = int(b.total_produced.get(item, 0)) + amount
+						_inc_stat("caskets_crafted", amount)
+						events.append({"type": "casket_crafted", "amount": amount, "origin": b.origin})
+						continue
+					b.total_produced[item] = int(b.total_produced.get(item, 0)) + amount
+					b.output_buf[item] = int(b.output_buf.get(item, 0)) + amount
+					_inc_stat(item, amount)
+					if str(item) in ["zhuji_dan", "peiyuan_dan", "ningjin_dan"]:
+						_inc_stat(str(item) + "_crafted", amount)
+					_emit_produced(b, str(item), amount)
+				b.crafting = false
+				b.progress_ticks = 0
+				b.bonus_units = 0
+				b.active_recipe_id = ""
+			else:
+				b.progress_ticks = int(rec["period_ticks"])
+				b.bonus_units = 0
 	_push_outputs(b)
 
 
@@ -985,7 +1068,7 @@ func _push_outputs(b: Building) -> void:
 	if adjacent.is_empty():
 		return
 	for item in b.output_buf.keys():
-		if int(b.output_buf[item]) <= 0:
+		if int(b.output_buf[item]) <= 0 or str(item) == Defs.CASKET_OUTPUT:
 			continue
 		for offset in adjacent.size():
 			var slot: int = (b.out_cursor + offset) % adjacent.size()
@@ -1225,7 +1308,7 @@ func _settle_breakthrough(d: Disciple) -> void:
 	if d.realm_tier == 1:
 		if first:
 			sect_first_breakthrough_done = true
-			creation_caskets += Defs.HONOR_CASKETS
+			_grant_caskets(Defs.HONOR_CASKETS)
 			_unlock_m3_fields()
 			_queue_card({
 				"id": "honor:first:%d" % elapsed_ticks, "type": CARD_FIRST, "disciple": d.index,
@@ -1477,6 +1560,7 @@ func _sync_guides() -> void:
 
 
 func step_tick() -> void:
+	_flush_pending_caskets(true)
 	elapsed_ticks += 1
 	for b in buildings:
 		var category: String = str(Defs.BUILDING_KINDS[b.kind]["category"])
@@ -1560,7 +1644,7 @@ func to_save_dict() -> Dictionary:
 		"schema": SAVE_SCHEMA, "elapsed_ticks": elapsed_ticks, "stats": stats.duplicate(true),
 		"sect_first_reserved": sect_first_reserved, "sect_first_breakthrough_done": sect_first_breakthrough_done,
 		"vein_progress": vein_progress, "vein_awake": vein_awake, "vein_wake_ticks": vein_wake_ticks,
-		"creation_caskets": creation_caskets, "storage_ring": storage_ring.to_save(), "zhuji_stock": zhuji_stock,
+		"storage_ring": storage_ring.to_save(), "pending_caskets": pending_caskets, "ring_overcap": storage_ring.used_slots() > Defs.STORAGE_RING_SLOTS, "zhuji_stock": zhuji_stock,
 		"guide_done": guide_done.duplicate(), "pending_cards": pending_cards.duplicate(true),
 		"wendao": {
 			"cycle_started": wendao_cycle_started, "phase_ticks": wendao_phase_ticks,
@@ -1573,26 +1657,58 @@ func to_save_dict() -> Dictionary:
 
 func restore_from_save_dict(data: Dictionary) -> bool:
 	var schema: int = int(data.get("schema", -1))
-	if not [SAVE_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
+	if not [CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
 		return false
 	if schema >= WUXING_LEGACY_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
 		return false
-	for key in ["elapsed_ticks", "stats", "sect_first_breakthrough_done", "vein_progress", "vein_awake", "creation_caskets", "belts", "buildings", "disciples"]:
+	var required_keys: Array = ["elapsed_ticks", "stats", "sect_first_breakthrough_done", "vein_progress", "vein_awake", "belts", "buildings", "disciples"]
+	if schema < CASKET_RING_SCHEMA:
+		required_keys.append("creation_caskets")
+	else:
+		required_keys.append("pending_caskets")
+	for key in required_keys:
 		if not data.has(key):
 			return false
 	if typeof(data["stats"]) != TYPE_DICTIONARY or typeof(data["belts"]) != TYPE_ARRAY or typeof(data["buildings"]) != TYPE_ARRAY or typeof(data["disciples"]) != TYPE_ARRAY:
 		return false
 	var et: int = int(data["elapsed_ticks"])
-	var caskets: int = int(data["creation_caskets"])
+	var legacy_caskets: int = 0
+	var pending_caskets_saved: int = 0
+	if schema < CASKET_RING_SCHEMA:
+		var legacy_raw = data["creation_caskets"]
+		if typeof(legacy_raw) not in [TYPE_INT, TYPE_FLOAT] or float(legacy_raw) != float(int(legacy_raw)):
+			return false
+		legacy_caskets = int(legacy_raw)
+		if legacy_caskets < 0:
+			return false
+	else:
+		var pending_raw = data["pending_caskets"]
+		if typeof(pending_raw) not in [TYPE_INT, TYPE_FLOAT] or float(pending_raw) != float(int(pending_raw)):
+			return false
+		pending_caskets_saved = int(pending_raw)
+		if pending_caskets_saved < 0:
+			return false
+	var ring_overcap: bool = false
+	if schema >= CASKET_RING_SCHEMA:
+		if typeof(data.get("ring_overcap", null)) != TYPE_BOOL:
+			_restore_failed()
+			return false
+		ring_overcap = bool(data["ring_overcap"])
 	var vp: int = int(data["vein_progress"])
-	if et < 0 or caskets < 0 or vp < 0 or vp > Defs.VEIN_GOAL:
+	if et < 0 or vp < 0 or vp > Defs.VEIN_GOAL:
 		return false
-	if schema >= MANUAL_RECIPE_SCHEMA and not storage_ring.restore(data.get("storage_ring", null)):
+	if schema >= MANUAL_RECIPE_SCHEMA and not storage_ring.restore(data.get("storage_ring", null), schema >= CASKET_RING_SCHEMA, ring_overcap):
 		_restore_failed()
 		return false
 	_reset_runtime()
 	if schema >= MANUAL_RECIPE_SCHEMA:
-		storage_ring.restore(data["storage_ring"])
+		storage_ring.restore(data["storage_ring"], schema >= CASKET_RING_SCHEMA, ring_overcap)
+		if schema < CASKET_RING_SCHEMA:
+			storage_ring.adopt_legacy_caskets(legacy_caskets)
+	else:
+		storage_ring.clear()
+		storage_ring.adopt_legacy_caskets(legacy_caskets)
+	pending_caskets = pending_caskets_saved
 	for i in Defs.DISCIPLE_DEFS.size():
 		var fresh := Disciple.new()
 		fresh.index = i
@@ -1615,7 +1731,6 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	vein_progress = vp
 	vein_awake = bool(data["vein_awake"])
 	vein_wake_ticks = clampi(int(data.get("vein_wake_ticks", 0)), 0, Defs.VEIN_WAKE_TICKS)
-	creation_caskets = caskets
 	zhuji_stock = clampi(int(data.get("zhuji_stock", 0)), 0, 1)
 	for id in data.get("guide_done", []):
 		var gid: String = str(id)
@@ -1933,7 +2048,7 @@ func _restore_building(kind: String, origin: Vector2i, raw: Dictionary, schema: 
 			return false
 		if category == "machine" and b.bonus_units != 0 and not b.crafting:
 			return false
-	if schema >= SAVE_SCHEMA:
+	if schema >= ROTATION_SCHEMA:
 		if typeof(raw.get("rotation_enabled", null)) != TYPE_BOOL or typeof(raw.get("rotation_tier", null)) not in [TYPE_INT, TYPE_FLOAT]:
 			return false
 		var rot_enabled: bool = bool(raw["rotation_enabled"])

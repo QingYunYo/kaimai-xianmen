@@ -90,10 +90,10 @@ func _test_unlock_and_definitions() -> void:
 	_check(Defs.BUILDING_KINDS["qingya_lingpu"]["period_ticks"] == 60 and Defs.BUILDING_KINDS["chiyang_lingpu"]["period_ticks"] == 80, "两座灵圃沿用六十、八十刻生产节奏")
 	_check(Defs.BUILD_ORDER.size() == 9 and Defs.BUILD_ORDER[6] == Defs.TIANGONG_KIND and Defs.BUILD_ORDER[7] == Defs.QINGYA_PLOT_KIND and Defs.BUILD_ORDER[8] == Defs.CHIYANG_PLOT_KIND, "工具栏原六项不变，末尾追加三座新设施")
 	_check(Defs.all_guides().size() == 19 and Defs.WUXING_GUIDE.size() == 3 and Defs.WUXING_GUIDE[0]["id"] == "lingpu_built" and Defs.WUXING_GUIDE[1]["id"] == "casket_crafted" and Defs.WUXING_GUIDE[2]["id"] == "disciple_stationed", "原十六目标不改，末尾追加灵圃、制匣、驻派三目标")
-	var caskets: int = _w.creation_caskets
+	var caskets: int = _w.casket_count()
 	for kind in [Defs.TIANGONG_KIND, Defs.QINGYA_PLOT_KIND, Defs.CHIYANG_PLOT_KIND]:
 		_check(not _w.can_build(kind), "未解锁不能建造 " + kind)
-		_check(_w.place_building(kind, A) == null and _w.creation_caskets == caskets, "未解锁落建被拒不扣营造匣 " + kind)
+		_check(_w.place_building(kind, A) == null and _w.casket_count() == caskets, "未解锁落建被拒不扣营造匣 " + kind)
 	var old_danlu = _w.place_building("danlu", D)
 	_check(old_danlu != null and _w.building_bonus_percent(old_danlu) == 0, "旧丹炉仍可建，但问道台未落成时火灵根不生效")
 	_check(not _w.can_station_disciple(0, old_danlu) and not _w.station_disciple(0, old_danlu), "解锁前不能驻派也不改弟子状态")
@@ -105,7 +105,7 @@ func _test_unlock_and_definitions() -> void:
 	_check(_w.root_qi_percent("wood") == 5 and _w.root_qi_percent("fire") == 5, "解锁后青岚出木气运、砚舟出火气运，各5%")
 	_check(_w.building_bonus_percent(old_danlu) == 5, "已建旧丹炉也立即得到火气运")
 	_check(_w.can_build(Defs.TIANGONG_KIND) and _w.can_build(Defs.QINGYA_PLOT_KIND) and _w.can_build(Defs.CHIYANG_PLOT_KIND), "三相解锁后可建造")
-	_check(_w.place_building(Defs.TIANGONG_KIND, E) != null and _w.creation_caskets == caskets - 3, "天工阁落成耗一凡阶营造匣")
+	_check(_w.place_building(Defs.TIANGONG_KIND, E) != null and _w.casket_count() == caskets - 3, "天工阁落成耗一凡阶营造匣")
 	_check(_w.stats["wendao_built"] == 1 and _w.guide_progress("lingpu_built") == 0 and _w.guide_progress("casket_crafted") == 0 and _w.guide_progress("disciple_stationed") == 0, "落台本身不提前完成新三目标")
 
 
@@ -124,7 +124,7 @@ func _test_root_qi_and_dual_facility() -> void:
 	_check(_w.root_qi_percent("wood") == 15 and _w.root_qi_provider_index("wood") == 0, "两个同境同根时取名册靠前者且仍只一份气运")
 	water_t.realm_tier = 1
 	_check(_w.root_qi_percent("water") == 10 and _w.root_qi_provider_index("water") == water_t.index, "筑基水灵根提供10%")
-	_w.creation_caskets = 20
+	_set_caskets(_w, 20)
 	var mirror = _w.place_building("julingzhen", A)
 	var earth_oven = _w.place_building("julingshi", B)
 	var danlu = _w.place_building("danlu", C)
@@ -243,8 +243,8 @@ func _test_station_rules() -> void:
 	m = _w.building_bonus_detail(workshop)
 	_check(m["stationed"] == 1 and m["qi_percent"] == 15 and m["station_work"] == 40 and m["station_same"] == 15 and m["total"] == 70, "金丹火修驻天工阁：火气运15%＋工作40%＋同源15%＝70%")
 	_check(not _w.unstation_disciple(99) and not _w.unstation_disciple(-1), "越界收回请求被拒")
-	var caskets: int = _w.creation_caskets
-	_check(_w.remove_building_at(E) and _w.creation_caskets == caskets + 1, "拆天工阁返一凡阶营造匣")
+	var caskets: int = _w.casket_count()
+	_check(_w.remove_building_at(E) and _w.casket_count() == caskets + 1, "拆天工阁返一凡阶营造匣")
 	_check(d1.phase == "idle" and d1.stationed_at == null, "拆掉工位自动释放驻派弟子，不丢人")
 	_check(_w.can_station_disciple(1, danlu) and _w.station_disciple(1, danlu), "释放后的弟子可再驻派别处")
 	_check(_w.remove_building_at(D) and _w.disciples[1].phase == "idle" and _w.disciples[1].stationed_at == null, "拆丹炉也释放其筑基／金丹火修")
@@ -313,16 +313,16 @@ func _test_tiangong_crafting_and_offering() -> void:
 	_w.disciples[1].spirit_root = "earth"
 	var workshop = _w.place_building(Defs.TIANGONG_KIND, E)
 	var belts_before: Dictionary = _w.belts.duplicate()
-	var caskets0: int = _w.creation_caskets
+	var caskets0: int = _w.casket_count()
 	_check(caskets0 == 4 and workshop != null and _w.stats["caskets_crafted"] == 0, "天工阁落成后营造匣余四，未造匣不计统计")
 	workshop.input_buf["lingshi"] = 3
 	_tick()
 	_check(workshop.crafting and workshop.active_recipe_id == "zaoxia" and int(workshop.input_buf.get("lingshi", 0)) == 1 and workshop.progress_ticks == 1 and workshop.bonus_units == 0, "照霞开炉只扣2灵石，多出的1枚留输入缓冲；无金火气运时为原始速度")
 	_tick(238)
-	_check(workshop.crafting and workshop.progress_ticks == 239 and _w.creation_caskets == caskets0 and _w.stats["caskets_crafted"] == 0, "总239刻仍在炼匣，营造匣未提前到账")
+	_check(workshop.crafting and workshop.progress_ticks == 239 and _w.casket_count() == caskets0 and _w.stats["caskets_crafted"] == 0, "总239刻仍在炼匣，营造匣未提前到账")
 	_tick()
 	_check(not workshop.crafting and workshop.progress_ticks == 0 and workshop.bonus_units == 0 and workshop.active_recipe_id == "" and int(workshop.input_buf.get("lingshi", 0)) == 1, "满240刻完成并清炉况，只消耗了两枚灵石")
-	_check(_w.creation_caskets == caskets0 + 1 and _w.stats["caskets_crafted"] == 1 and int(workshop.total_produced.get(Defs.CASKET_OUTPUT, 0)) == 1, "成匣直接入营造匣钱包并记累计制匣1与工坊累计产出")
+	_check(_w.casket_count() == caskets0 + 1 and _w.stats["caskets_crafted"] == 1 and int(workshop.total_produced.get(Defs.CASKET_OUTPUT, 0)) == 1, "成匣直接入营造匣钱包并记累计制匣1与工坊累计产出")
 	var casket_emitted: bool = false
 	for ev in _w.events:
 		if str(ev.get("type", "")) == "produced" and str(ev.get("item", "")) == Defs.CASKET_OUTPUT:
@@ -331,22 +331,22 @@ func _test_tiangong_crafting_and_offering() -> void:
 	_check(int(workshop.output_buf.get(Defs.CASKET_OUTPUT, 0)) == 0 and not _w.stats.has(Defs.CASKET_OUTPUT) and _w.belts.keys() == belts_before.keys(), "营造匣不占输出格、不变成第十二种库存物品、不吃物品加成也不上灵渠")
 	_tick()
 	_check(not workshop.crafting and workshop.progress_ticks == 0 and int(workshop.input_buf.get("lingshi", 0)) == 1, "余下仅1枚灵石不足第二炉，不扣料不开工，留在输入缓冲")
-	_check(_w.remove_building_at(E) and _w.creation_caskets == caskets0 + 2, "拆天工阁返一枚凡阶营造匣，保留此前已成匣")
+	_check(_w.remove_building_at(E) and _w.casket_count() == caskets0 + 2, "拆天工阁返一枚凡阶营造匣，保留此前已成匣")
 	_fresh()
 	_unlock()
 	workshop = _w.place_building(Defs.TIANGONG_KIND, E)
-	var caskets_before: int = _w.creation_caskets
+	var caskets_before: int = _w.casket_count()
 	workshop.input_buf["lingshi"] = 2
 	_tick(228)
-	_check(workshop.crafting and workshop.progress_ticks == 239 and workshop.bonus_units == 40 and _w.creation_caskets == caskets_before, "砚舟5%火气运：228刻时进度239、余量40，营造匣未增")
+	_check(workshop.crafting and workshop.progress_ticks == 239 and workshop.bonus_units == 40 and _w.casket_count() == caskets_before, "砚舟5%火气运：228刻时进度239、余量40，营造匣未增")
 	_tick()
-	_check(not workshop.crafting and _w.creation_caskets == caskets_before + 1 and _w.stats["caskets_crafted"] == 1, "火气运5%使240刻工期缩短到229刻")
+	_check(not workshop.crafting and _w.casket_count() == caskets_before + 1 and _w.stats["caskets_crafted"] == 1, "火气运5%使240刻工期缩短到229刻")
 	_fresh()
 	_unlock()
 	workshop = _w.place_building(Defs.TIANGONG_KIND, E)
-	caskets_before = _w.creation_caskets
-	_w.creation_caskets += 1
-	_check(_w.place_building(Defs.QINGYA_PLOT_KIND, A) != null and _w.creation_caskets == caskets_before, "新造出的营造匣可用于落建另一座设施，确实回到经济闭环")
+	caskets_before = _w.casket_count()
+	_w.storage_ring.add(Defs.CASKET_OUTPUT, 1)
+	_check(_w.place_building(Defs.QINGYA_PLOT_KIND, A) != null and _w.casket_count() == caskets_before, "新造出的营造匣可用于落建另一座设施，确实回到经济闭环")
 
 
 func _test_tiangong_dual_element_speed() -> void:
@@ -377,7 +377,7 @@ func _test_tiangong_dual_element_speed() -> void:
 	_tick(170)
 	_check(workshop.crafting and workshop.progress_ticks == 215 and workshop.bonus_units == 90 and _w.stats["caskets_crafted"] == 0, "27%临时驻派加成：170刻时进度215、余量90，未到工期不产出")
 	_tick(20)
-	_check(not workshop.crafting and workshop.progress_ticks == 0 and _w.stats["caskets_crafted"] == 1 and _w.creation_caskets == 5, "27%驻派加成使实际工期缩至约19秒并真实入账一匣")
+	_check(not workshop.crafting and workshop.progress_ticks == 0 and _w.stats["caskets_crafted"] == 1 and _w.casket_count() == 5, "27%驻派加成使实际工期缩至约19秒并真实入账一匣")
 
 
 func _test_garden_neutral_and_boost() -> void:
@@ -497,7 +497,7 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	var chiyang = _w.place_building(Defs.CHIYANG_PLOT_KIND, C)
 	var danlu = _w.place_building("danlu", D)
 	_check(_w.set_danlu_recipe(danlu, "juqi_dan"), "持久化夹具手选聚气丹方")
-	_check(workshop != null and qing != null and chiyang != null and danlu != null and _w.creation_caskets == 1, "持久化夹具：落台后建四设施耗至余一匣")
+	_check(workshop != null and qing != null and chiyang != null and danlu != null and _w.casket_count() == 1, "持久化夹具：落台后建四设施耗至余一匣")
 	_w.disciples[0].realm_tier = 2
 	_w.disciples[0].realm = "jindan"
 	_w.disciples[0].cultivation = 100
@@ -519,7 +519,7 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	danlu.input_buf["lingye"] = 1
 	danlu.input_buf["qingya_cao"] = 1
 	_tick(229)
-	_check(_w.stats["caskets_crafted"] == 1 and _w.creation_caskets == 2 and not workshop.crafting, "真实完成一炉照霞：得匣、累计一并改变")
+	_check(_w.stats["caskets_crafted"] == 1 and _w.casket_count() == 2 and not workshop.crafting, "真实完成一炉照霞：得匣、累计一并改变")
 	workshop.input_buf["lingshi"] = 2
 	qing.output_buf.clear()
 	chiyang.output_buf.clear()
@@ -562,11 +562,11 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	var ld = loaded.disciples[0]
 	_check(lw != null and ld.phase == "stationed" and ld.stationed_at == lw and lw.occupant == 0, "恢复后金丹弟子仍驻天工阁、设施占用互指")
 	_check(loaded.building_bonus_detail(lw)["total"] == 50 and _w.building_bonus_detail(workshop)["total"] == 50 and loaded.building_bonus_detail(lw)["station_work"] == 40, "恢复后天工阁仍为火气运10%＋工作40%＋无同源＝50%，双方计算一致")
-	_check(loaded.creation_caskets == 2 and loaded.stats["caskets_crafted"] == 1 and loaded.root_qi_percent("water") == 5, "钱包、制匣累计、水源气运均恢复")
+	_check(loaded.casket_count() == 2 and loaded.stats["caskets_crafted"] == 1 and loaded.root_qi_percent("water") == 5, "钱包、制匣累计、水源气运均恢复")
 	for i in range(230):
 		_w.step_tick()
 		loaded.step_tick()
-	_check(loaded.creation_caskets == _w.creation_caskets and loaded.stats["caskets_crafted"] == _w.stats["caskets_crafted"], "读档与未存的原世界继续运行取得相同营造匣产出和累计")
+	_check(loaded.casket_count() == _w.casket_count() and loaded.stats["caskets_crafted"] == _w.stats["caskets_crafted"], "读档与未存的原世界继续运行取得相同营造匣产出和累计")
 	_check(JSON.stringify(_canonical_save(loaded.to_save_dict())) == JSON.stringify(_canonical_save(_w.to_save_dict())), "续跑230刻后两世界完整规范状态一致，余量不漂移不丢匣")
 	var bad: Dictionary = saved.duplicate(true)
 	bad.erase("wendao")
@@ -650,6 +650,7 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	# 以下测试旧档兼容：在复制档中移除全部新字段并降schema4
 	var legacy: Dictionary = saved.duplicate(true)
 	legacy["schema"] = 4
+	legacy["creation_caskets"] = int(saved["storage_ring"].get(Defs.CASKET_OUTPUT, 0))
 	for key in ["gardens_built", "caskets_crafted", "station_assigned"]:
 		legacy["stats"].erase(key)
 	for bb in legacy["buildings"]:
@@ -665,6 +666,7 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	_tick(12)
 	var old_save: Dictionary = _w.to_save_dict()
 	old_save["schema"] = 4
+	old_save["creation_caskets"] = _w.casket_count()
 	for key in ["gardens_built", "caskets_crafted", "station_assigned"]:
 		old_save["stats"].erase(key)
 	for bb in old_save["buildings"]:
@@ -718,3 +720,9 @@ func run_all(_tree: SceneTree = null) -> int:
 	for fn in tests:
 		fn.call()
 	return failed
+
+func _set_caskets(w, amount: int) -> void:
+	if amount > 0:
+		w.storage_ring.items[Defs.CASKET_OUTPUT] = amount
+	else:
+		w.storage_ring.items.erase(Defs.CASKET_OUTPUT)

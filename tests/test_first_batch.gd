@@ -96,8 +96,8 @@ func _test_capacity_and_recruitment() -> void:
 
 	var r = SimWorld.new()
 	r.stats.second_breakthroughs = 1
-	var casks: int = r.creation_caskets
-	_check(r.place_building(Defs.WENDAO_KIND, Vector2i(42, 20)) != null and r.creation_caskets == casks - 1, "招募测试先真实落成问道台")
+	var casks: int = r.casket_count()
+	_check(r.place_building(Defs.WENDAO_KIND, Vector2i(42, 20)) != null and r.casket_count() == casks - 1, "招募测试先真实落成问道台")
 	r.wendao_candidate = {"profile_id": "jingxing", "spirit_root": "water", "cultivation": 17}
 	_check(not r.can_recruit_wendao_candidate(), "炼气二人在册已满，即使候补就绪也禁止入册")
 	var recruited_before: int = int(r.stats.wendao_recruited)
@@ -105,11 +105,11 @@ func _test_capacity_and_recruitment() -> void:
 	r.disciples[0].realm_tier = 1
 	r.disciples[0].realm = "zhuji"
 	_check(r.disciple_capacity_for_tier(0) == 4 and r.can_recruit_wendao_candidate(), "有弟子真正晋入筑基后名额随之扩大，候补可入册")
-	casks = r.creation_caskets
+	casks = r.casket_count()
 	_check(r.recruit_wendao_candidate(), "未满额时可由问道台正式招募")
 	var newbie = r.disciples[2]
 	_check(r.disciples.size() == 3 and newbie.index == 2 and newbie.profile_id == "jingxing" and newbie.spirit_root == "water" and newbie.recruited and newbie.realm_tier == 0 and newbie.realm == "lianqi" and newbie.cultivation == 17, "新徒入册保真：静星、水灵根、炼气、测灵修为十七、已入册")
-	_check(int(r.stats.wendao_recruited) == recruited_before + 1 and r.wendao_candidate.is_empty() and r.creation_caskets == casks, "入册只记招募一次、清候补且不额外扣匣")
+	_check(int(r.stats.wendao_recruited) == recruited_before + 1 and r.wendao_candidate.is_empty() and r.casket_count() == casks, "入册只记招募一次、清候补且不额外扣匣")
 	_check(_append(r, "zhiwei", "fire", 0, 5) != null and _append(r, "yunxiu", "earth", 0, 9) != null, "测试夹具补至四人")
 	r.wendao_candidate = {"profile_id": "huaijin", "spirit_root": "metal", "cultivation": 20}
 	_check(not r.can_recruit_wendao_candidate() and not r.recruit_wendao_candidate() and r.disciples.size() == 5 and not r.wendao_candidate.is_empty(), "四个炼气名额全部占满后再次拒绝，不能只限制候补显示")
@@ -119,7 +119,7 @@ func _test_breakthrough_reservation_and_capacity() -> void:
 	var w = SimWorld.new()
 	w.sect_first_breakthrough_done = true
 	w.stats.second_breakthroughs = 1
-	w.creation_caskets = 20
+	_set_caskets(w, 20)
 	var keeper = w.disciples[0]
 	keeper.realm_tier = 1
 	keeper.realm = "zhuji"
@@ -178,7 +178,7 @@ func _promote_from_full(w, d, room, pill: String, captured: bool = false) -> voi
 
 func _test_honor_once_across_reload() -> void:
 	var w = SimWorld.new()
-	w.creation_caskets = 20
+	_set_caskets(w, 20)
 	var room = w.place_building("xiulian", A)
 	var d0 = w.disciples[0]
 	var d1 = w.disciples[1]
@@ -199,7 +199,7 @@ func _test_honor_once_across_reload() -> void:
 	_check(settled.get("became_second", true) == false and settled.get("first", true) == false and settled.get("realm_tier", 0) == 2, "结丹结算同样不误标二破解锁")
 	var d2 = _append(w, "jingxing", "water", 0, 0)
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 7 and saved.has("storage_ring"), "存档升为当前 schema 并带储物戒字段")
+	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 8 and saved.has("storage_ring") and int(saved["storage_ring"].get(Defs.CASKET_OUTPUT, 0)) == w.casket_count() and w.casket_count() > 0, "存档使用当前schema8，营造匣与其他物品同存于储物戒")
 	var w2 = SimWorld.new()
 	_check(w2.restore_from_save_dict(saved), "仅加载内存保存字典，不读写真实档")
 	_check(int(w2.stats["second_breakthroughs"]) == 1 and w2.wendao_unlocked() and w2.pending_cards.is_empty(), "读档恢复二破历史与已领卡状态，不重塞旧荣誉卡或重置解锁")
@@ -247,7 +247,7 @@ func _test_storage_roundtrip() -> void:
 	var w = SimWorld.new()
 	w.sect_first_breakthrough_done = true
 	w._unlock_m3_fields()
-	w.creation_caskets = 8
+	_set_caskets(w, 8)
 	var f = w.place_building("danlu", A)
 	_check(f != null and f.recipe_id == "" and not w.set_danlu_recipe(f, "lingshi"), "新炉未选方，非本炉配方拒绝")
 	_check(w.set_danlu_recipe(f, "juqi_dan") and f.recipe_id == "juqi_dan", "丹炉可手选聚气丹")
@@ -270,7 +270,7 @@ func _test_storage_roundtrip() -> void:
 	for b in r.buildings:
 		if b.kind == "danlu":
 			rf = b
-	_check(r.storage_ring.count("lingye") == 2 and r.storage_ring.count("qingya_cao") == 1 and r.storage_ring.count("chiyang_hua") == 0 and r.storage_ring.used_slots() == 2 and rf != null and rf.recipe_id == "zhuji_dan" and int(rf.output_buf.get("zhuji_dan", 0)) == 1, "读档后先前退入戒指的灵液二、青芽草一仍在两格中，已选筑基丹方与新炼成一枚的产出缓冲逐项保留，炼制消耗不会二次扣除戒指实物")
+	_check(r.storage_ring.count("lingye") == 2 and r.storage_ring.count("qingya_cao") == 1 and r.storage_ring.count("chiyang_hua") == 0 and r.storage_ring.used_slots() == 3 and r.storage_ring.count(Defs.CASKET_OUTPUT) == 7 and rf != null and rf.recipe_id == "zhuji_dan" and int(rf.output_buf.get("zhuji_dan", 0)) == 1, "读档后营造匣与退入戒指的灵液二、青芽草一共占三格，已选筑基丹方与新炼成一枚的产出缓冲逐项保留，炼制消耗不会二次扣除戒指实物")
 	saved["storage_ring"]["qi"] = -3
 	var bad = SimWorld.new()
 	_check(not bad.restore_from_save_dict(saved) and bad.storage_ring.count("qi") == 0, "异常负数库存被存档校验拒绝，不回填到储物戒")
@@ -396,7 +396,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m.selected = furnace
 	m._refresh_hud()
 	_check(hud._status_label.text == Loc.t("hud.desc.recipe_unselected") and hud._advice_label.text == Loc.t("hud.advice.recipe_unselected") and hud._recipe_label.text == Loc.t("hud.desc.recipe_none"), "新炉状态、建议和丹方栏均为尚未选择，不显示名不副实的预计产物")
-	_check(hud._detail_label.text.contains(Loc.t("hud.desc.recipe_unselected_hint")) and hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_empty", [0, Defs.STORAGE_RING_SLOTS])), "未选方详情说明不收料不生产，同时如实显示储物戒为空")
+	_check(hud._detail_label.text.contains(Loc.t("hud.desc.recipe_unselected_hint")) and hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", [1, Defs.STORAGE_RING_SLOTS])), "未选方详情说明不收料不生产，同时如实显示储物戒内已有开局营造匣")
 	_check(not hud._recipe_buttons[0].disabled and not hud._recipe_buttons[1].disabled and not hud._recipe_buttons[2].disabled and not hud._recipe_buttons[3].disabled and hud._recipe_note.visible and hud._recipe_note.text == Loc.t("hud.recipe.select_first"), "四张已按进度开放的丹方按钮均可手选，并提示选方后才收料")
 	var no_current: bool = true
 	for i in range(4):
@@ -441,22 +441,27 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._refresh_hud()
 	var ring = w.storage_ring
 	_check(furnace.recipe_id == "zhuji_dan" and not furnace.crafting and int(furnace.input_buf["lingye"]) == 0 and int(furnace.input_buf["qingya_cao"]) == 0 and int(furnace.input_buf["chiyang_hua"]) == 0, "空闲时真实点击筑基丹可改方，炉前灵液、青芽草、赤阳花整数清回")
-	_check(ring.count("lingye") == 2 and ring.count("qingya_cao") == 1 and ring.count("chiyang_hua") == 1 and ring.used_slots() == 3 and ring.count("lingshi") == 0, "未用的有效原料逐份进入储物戒，成品缓冲与零值键不被卷入")
-	_check(hud._toast.text == Loc.tf("toast.danlu_recipe_returned", [Defs.recipe_name("zhuji_dan"), "灵液×2、青芽草×1、赤阳花×1", 3, 25]), "退料提示报清新方名、各原料实数与戒指已用三格，顺序随炉前物料表")
-	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", [3, 25])) and not hud._detail_label.text.contains("灵液×2"), "选中丹炉详情实时显示储物戒格数并引导从顶栏查看，不重复罗列物品")
+	_check(ring.count("lingye") == 2 and ring.count("qingya_cao") == 1 and ring.count("chiyang_hua") == 1 and ring.used_slots() == 4 and ring.count(Defs.CASKET_OUTPUT) > 0 and ring.count("lingshi") == 0, "未用的有效原料逐份进入储物戒，与原有营造匣共占四格，成品缓冲与零值键不被卷入")
+	_check(hud._toast.text == Loc.tf("toast.danlu_recipe_returned", [Defs.recipe_name("zhuji_dan"), "灵液×2、青芽草×1、赤阳花×1", 4, 25]), "退料提示报清新方名、各原料实数与戒指含匣已用四格，顺序随炉前物料表")
+	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", [4, 25])) and not hud._detail_label.text.contains("灵液×2"), "选中丹炉详情实时显示储物戒格数并引导从顶栏查看，不重复罗列物品")
 	_check(hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._recipe_buttons[1].text == Loc.t("hud.recipe.zhuji_dan") + Loc.t("hud.recipe.current_mark") and hud._detail_label.text.contains(Defs.recipe_name("zhuji_dan")) and not hud._detail_label.text.contains("炼制配方：炼制聚气丹"), "退料改方后界面立即显示新选筑基丹，状态等待原料，不残留旧方")
 	# 真实点选凝金丹，再令炉前有一枚其专用原料；填满戒指后任何需要新格的退料都必须整笔失败。
 	hud._recipe_buttons[3].pressed.emit()
 	m._refresh_hud()
-	_check(furnace.recipe_id == "ningjin_dan" and ring.used_slots() == 3 and hud._toast.text == Loc.tf("toast.danlu_recipe_selected", [Defs.recipe_name("ningjin_dan")]), "空闲无料时可再手选凝金丹，不清走已入戒物料")
+	_check(furnace.recipe_id == "ningjin_dan" and ring.used_slots() == 4 and hud._toast.text == Loc.tf("toast.danlu_recipe_selected", [Defs.recipe_name("ningjin_dan")]), "空闲无料时可再手选凝金丹，不清走已入戒物料")
 	furnace.input_buf["xuanyin_shen"] = 1
-	_check(ring.add_many({"qi": 2200}) and ring.used_slots() == 25 and ring.free_slots() == 0, "测试夹具把戒指余下二十二格填满，验证真实满戒边界")
+	_check(ring.add_many({"qi": 2100}) and ring.used_slots() == 25 and ring.free_slots() == 0, "测试夹具把戒指余下二十一格填满，验证真实满戒边界")
 	m._refresh_hud()
-	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", [25, 25])) and not hud._detail_label.text.contains("灵气×2200"), "满戒时详情保持紧凑的二十五比二十五格占用提示，完整堆叠在图鉴式储物戒玉简查看")
+	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.storage_ring_items", [25, 25])) and not hud._detail_label.text.contains("灵气×2100"), "满戒时详情保持紧凑的二十五比二十五格占用提示，完整堆叠在图鉴式储物戒玉简查看")
 	_check(w.danlu_recipe_block_reason(furnace, "juqi_dan") == "ring_full", "没有空余格容纳炉前玄阴参时配方切换被标为储物戒已满")
 	hud._recipe_buttons[0].pressed.emit()
 	m._refresh_hud()
-	_check(furnace.recipe_id == "ningjin_dan" and int(furnace.input_buf["xuanyin_shen"]) == 1 and ring.count("xuanyin_shen") == 0 and ring.count("qi") == 2200 and ring.used_slots() == 25, "满戒请求被拒后丹方、炉前玄阴参、戒指库存与格数全部原样不变")
+	_check(furnace.recipe_id == "ningjin_dan" and int(furnace.input_buf["xuanyin_shen"]) == 1 and ring.count("xuanyin_shen") == 0 and ring.count("qi") == 2100 and ring.used_slots() == 25, "满戒请求被拒后丹方、炉前玄阴参、戒指库存与格数全部原样不变")
 	_check(hud._toast.text == Loc.t("toast.danlu_recipe_ring_full") and not furnace.crafting, "满戒不改方有专门提示，不错误声称已退回或已选新方")
 	_check(hud._recipe_buttons[3].text == Loc.t("hud.recipe.ningjin_dan") + Loc.t("hud.recipe.current_mark") and hud._recipe_buttons[0].disabled and hud._recipe_buttons[0].tooltip_text == Loc.t("hud.recipe.ring_full_lock") and hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and hud._detail_label.text.contains(Defs.recipe_name("ningjin_dan")), "被满戒条件锁住的其它方给出空间不足说明，当前方显示与等待原料状态不变")
 
+func _set_caskets(w, amount: int) -> void:
+	if amount > 0:
+		w.storage_ring.items[Defs.CASKET_OUTPUT] = amount
+	else:
+		w.storage_ring.items.erase(Defs.CASKET_OUTPUT)

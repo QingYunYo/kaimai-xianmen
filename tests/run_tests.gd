@@ -16,6 +16,7 @@ const TestStorageAccess := preload("res://tests/test_storage_access.gd")
 const TestBrandIcon := preload("res://tests/test_brand_icon.gd")
 const TestCultivationRotation := preload("res://tests/test_cultivation_rotation.gd")
 const TestRotationUI := preload("res://tests/test_rotation_ui.gd")
+const TestCasketLedger := preload("res://tests/test_casket_ledger.gd")
 
 
 func _initialize() -> void:
@@ -39,6 +40,7 @@ func _run() -> void:
 	suites.append(TestBrandIcon.new())
 	suites.append(TestCultivationRotation.new())
 	suites.append(TestRotationUI.new())
+	suites.append(TestCasketLedger.new())
 	var failed: int = 0
 	var total_passed: int = 0
 	var selected: PackedStringArray = OS.get_environment("KAISHAN_TEST_SUITES").split(",", false)

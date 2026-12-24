@@ -18,7 +18,7 @@ static func diagnose(w, b) -> Dictionary:
 		"vein":
 			return _diagnose_vein(w)
 		"machine":
-			return _diagnose_machine(b, def)
+			return _diagnose_machine(w, b, def)
 		"cultivation":
 			return _diagnose_cultivation(w, b)
 	return {"code": "unavailable"}
@@ -48,8 +48,15 @@ static func _diagnose_vein(w) -> Dictionary:
 	}
 
 
-static func _diagnose_machine(b, def: Dictionary) -> Dictionary:
+static func _diagnose_machine(w, b, def: Dictionary) -> Dictionary:
 	if b.crafting:
+		var active: String = str(b.active_recipe_id) if str(b.active_recipe_id) != "" else str(b.recipe_id)
+		if Defs.RECIPES.has(active):
+			var rec: Dictionary = Defs.RECIPES[active]
+			if b.progress_ticks >= int(rec["period_ticks"]):
+				for item in rec["outputs"].keys():
+					if str(item) == Defs.CASKET_OUTPUT and not w.storage_ring.can_add(str(item), int(rec["outputs"][item])):
+						return {"code": "machine_ring_full", "item": str(item), "have": w.storage_ring.count(str(item)), "cap": Defs.STORAGE_RING_SLOTS}
 		return {}
 	var rid: String = str(b.recipe_id)
 	if rid == "":

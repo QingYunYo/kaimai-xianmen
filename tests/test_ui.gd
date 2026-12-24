@@ -67,7 +67,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	var first_target_x: float = opening_vp.x * 0.5 + ((Defs.LINGYAN_A_ORIGIN.x + 1.0) * Defs.TILE - m.camera.position.x) * m.camera.zoom.x
 	_check(first_target_x > m.hud._guide_book.get_global_rect().end.x + 8.0, "first objective landmark stays visible beside the open handbook (landmark centre x %.1f, book right %.1f)" % [first_target_x, m.hud._guide_book.get_global_rect().end.x])
 	_check(m.camera.limit_right == 1024 and m.camera.limit_bottom == 768, "camera bounds cover 64x48 tiles")
-	_check(w.creation_caskets == 6 and w.zhuji_stock == 1, "new game starts with six caskets and one founding pill")
+	_check(w.casket_count() == 6 and w.zhuji_stock == 1, "new game starts with six caskets and one founding pill")
 	var kinds: Array = []
 	for b in w.buildings:
 		kinds.append(b.kind)
@@ -90,7 +90,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._handle_key(_key(KEY_2))
 	_check(m.tool_id == "julingzhen", "key 2 selects julingzhen")
 	m._on_left_click_tile(Vector2i(30, 22))
-	_check(w.has_building_kind("julingzhen") and w.creation_caskets == 5, "UI click spends one casket on a real julingzhen")
+	_check(w.has_building_kind("julingzhen") and w.casket_count() == 5, "UI click spends one casket on a real julingzhen")
 	m._refresh_hud()
 	_check(m.hud._casket_label.text == "凡阶营造匣 ×5", "casket counter follows spending")
 	m._handle_key(_key(KEY_0))
@@ -103,19 +103,19 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(m.hud._status_label.text == Loc.t("hud.desc.state_waiting_materials") and m.hud._detail_label.text.contains(Defs.recipe_name("lingye")), "idle machine explains its state and product in separate lines: got [%s]" % m.hud._status_label.text)
 	_check(m.hud._detail_label.text.contains(Defs.item_name("qi")) and m.hud._detail_label.text.contains("2"), "machine detail lists two qi per lingye")
 	_check(m._demolish_single_tile(Vector2i(30, 22)), "demolish removes the whole two-by-two building")
-	_check(w.creation_caskets == 6 and not w.has_building_kind("julingzhen"), "demolishing returns exactly one casket for a two-by-two building")
+	_check(w.casket_count() == 6 and not w.has_building_kind("julingzhen"), "demolishing returns exactly one casket for a two-by-two building")
 	m._refresh_hud()
 
 	# Build the danlu and cultivation room through the actual player flow.
 	m._handle_key(_key(KEY_3))
 	_check(m.tool_id == "danlu", "key 3 selects danlu (new mapping)")
 	m._on_left_click_tile(Vector2i(30, 22))
-	_check(w.has_building_kind("danlu") and w.creation_caskets == 5, "danlu placed through UI")
+	_check(w.has_building_kind("danlu") and w.casket_count() == 5, "danlu placed through UI")
 	m._handle_key(_key(KEY_4))
 	_check(m.tool_id == "xiulian", "key 4 selects xiulian")
 	m._on_left_click_tile(Vector2i(28, 24))
 	var room = w.building_at(Vector2i(28, 24))
-	_check(room != null and room.kind == "xiulian" and m.selected == room and w.creation_caskets == 4, "placing cultivation room keeps it selected and charges one casket")
+	_check(room != null and room.kind == "xiulian" and m.selected == room and w.casket_count() == 4, "placing cultivation room keeps it selected and charges one casket")
 	m._refresh_hud()
 	_check(m.hud._sel_title.text == Defs.building_name("xiulian"), "room selection title")
 	_check(m.hud._leave_button.visible == false and not m.hud._assign_buttons[0].disabled, "empty room offers assignments to Qi-refining disciples")
@@ -155,7 +155,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	w.step_tick()
 	_check(w.elapsed_ticks == ticks_before + 1 and first.phase == "breaking" and first.breakthrough_stage == "charge", "full cultivation enters breakthrough charge stage")
 	_check(w.zhuji_stock == 0 and int(w.stats["zhuji_dan_crafted"]) == 0, "first breakthrough consumes the founder pill, not a crafted pill")
-	_check(w.creation_caskets == 4 and w.pending_cards.is_empty(), "no reward is granted before the breakthrough settles")
+	_check(w.casket_count() == 4 and w.pending_cards.is_empty(), "no reward is granted before the breakthrough settles")
 	m._drain_events()
 	m._refresh_hud()
 	_check(m.hud._bt_banner.visible and m.hud._bt_banner.text.contains(Defs.disciple_name(0)), "breakthrough banner names the disciple")
@@ -165,7 +165,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m.hud._on_banner_pressed()
 	_check(first.phase == "idle" and first.realm == "zhuji" and first.realm_tier == 1, "banner signal skips animation and settles realm")
 	_check(room.occupant == -1 and first.assigned_room == null, "settled disciple vacates the room")
-	_check(w.creation_caskets == 10 and w.zhuji_stock == 0, "first settlement adds six caskets only")
+	_check(w.casket_count() == 10 and w.zhuji_stock == 0, "first settlement adds six caskets only")
 	_check(not m.hud._bt_banner.visible and m.hud._tool_buttons["julingshi"].visible, "banner hides and julingshi tool appears after first breakthrough")
 	_check(m.hud._casket_label.text == "凡阶营造匣 ×10", "HUD reflects the six-casket first-breakthrough gift")
 	_check(w.pending_cards.size() == 1 and str(w.pending_cards[0]["type"]) == "first_breakthrough", "first unlock card queued")
@@ -177,7 +177,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	# Save/load through the real pause and manual slot flow, still in the isolated folder.
 	m._cancel_mouse_mode()
 	m._refresh_hud()
-	var snapshot_caskets: int = w.creation_caskets
+	var snapshot_caskets: int = w.casket_count()
 	var snapshot_buildings: int = w.buildings.size()
 	_check(m.save_manual_slot("manual_1"), "manual_1 saves through Main")
 	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1")["meta"]["slot"]) == "manual_1", "manual save lands in injected slot")
@@ -198,13 +198,13 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._tick_autosave(threshold * 0.5 + 0.01)
 	var timed_auto: Dictionary = SaveSystem.read_slot(TEST_DIR, "auto")
 	_check(bool(timed_auto.get("ok", false)) and m.autosave_count == 1 and int(timed_auto["meta"]["tick"]) == m.world.elapsed_ticks, "the periodic autosave writes a valid v2 snapshot at the current progress")
-	_check(m._demolish_single_tile(Vector2i(28, 24)) and not w.has_building_kind("xiulian") and w.creation_caskets == snapshot_caskets + 1, "post-snapshot change is visible at runtime")
+	_check(m._demolish_single_tile(Vector2i(28, 24)) and not w.has_building_kind("xiulian") and w.casket_count() == snapshot_caskets + 1, "post-snapshot change is visible at runtime")
 	var old_world = w
 	m._open_pause_menu()
 	_check(m.load_game_slot("manual_1"), "pause-menu load accepts valid manual_1")
 	w = m.world
 	_check(w != old_world and m.flow == MainScript.Flow.PLAYING, "load replaces world and returns to gameplay")
-	_check(w.has_building_kind("xiulian") and w.buildings.size() == snapshot_buildings and w.creation_caskets == snapshot_caskets, "load restores pre-demolition valley and caskets")
+	_check(w.has_building_kind("xiulian") and w.buildings.size() == snapshot_buildings and w.casket_count() == snapshot_caskets, "load restores pre-demolition valley and caskets")
 	_check(w.vein_awake == false and int(w.stats["second_breakthroughs"]) == 1 and w.pending_cards.is_empty(), "load restores honor and already-acknowledged cards: awake [%s], second [%s], cards [%s]" % [str(w.vein_awake), str(w.stats.get("second_breakthroughs")), str(w.pending_cards)])
 	_check(m.camera.position == Defs.CAMERA_HOME * Defs.TILE and m.hud.visible and m.view.visible, "loaded game gets fresh camera and visible HUD")
 	m.hud._on_codex_pressed()
@@ -351,7 +351,7 @@ func _check_books_zoom_and_saves(tree: SceneTree, m, w) -> void:
 	hud._on_codex_pressed()
 	_check(hud.is_codex_open(), "chronicle open before entering overview")
 	var ticks_before: int = w.elapsed_ticks
-	var caskets_before: int = w.creation_caskets
+	var caskets_before: int = w.casket_count()
 	m._handle_key(_key(KEY_F))
 	_check(m.is_overview_active() and is_equal_approx(m.camera.zoom.x, m._fit_zoom()) and m.camera.zoom.x < 1.0, "F fits the complete valley using the continuous viewport fit")
 	var view_half: Vector2 = tree.root.get_visible_rect().size * 0.5 / m.camera.zoom.x
@@ -359,7 +359,7 @@ func _check_books_zoom_and_saves(tree: SceneTree, m, w) -> void:
 	_check(hud._book_bar.visible and hud._book_bar.is_visible_in_tree() and hud._guide_toggle.visible and hud._codex_button.visible and hud._casket_panel.visible, "overview keeps only book entrances and independent casket resource")
 	_check(not hud.is_codex_open() and not hud._guide_content.is_visible_in_tree() and not hud._sel_panel.visible and not hud._speed_bar.visible and not hud._toolbar.visible and not hud._bt_banner.visible and not hud._card_panel.visible, "overview temporarily folds all nonessential overlays covering the valley")
 	_check(hud._overview_button.text == Loc.t("hud.zoom.restore") and hud._overview_button.is_visible_in_tree(), "the overview control stays available as the return action")
-	_check(w.elapsed_ticks == ticks_before and w.creation_caskets == caskets_before and not m._pan_dragging, "opening overview changes presentation only, never world progress or resources")
+	_check(w.elapsed_ticks == ticks_before and w.casket_count() == caskets_before and not m._pan_dragging, "opening overview changes presentation only, never world progress or resources")
 	_check(hud.is_map_wheel_blocked(Vector2(320.0, 180.0)) == false, "overview leaves map area open to wheel zoom")
 	m._handle_key(_key(KEY_F))
 	_check(not m.is_overview_active() and is_equal_approx(m.camera.zoom.x, saved_z) and m.camera.position.is_equal_approx(saved_pos), "second F restores the pre-overview magnification and camera position")
@@ -611,7 +611,7 @@ func _check_cards_and_codex(m, w) -> void:
 	hud._on_card_mouse_exited()
 	hud._process(2.1)
 	_check(w.pending_cards.is_empty() and not hud._card_panel.visible, "leaving the card resumes the timer and acknowledges it")
-	_check(w.creation_caskets == 10, "acknowledging the card does not double-grant caskets")
+	_check(w.casket_count() == 10, "acknowledging the card does not double-grant caskets")
 	hud._on_codex_pressed()
 	_check(hud._codex_seal.visible == false, "closing card without second breakthrough still shows no honor")
 	hud.close_codex()
@@ -649,7 +649,7 @@ func _check_second_breakthrough(m, w, room) -> void:
 	w.step_tick()
 	_check(second.phase == "breaking" and second.breakthrough_stage == "charge", "second full-cultivation disciple enters breakthrough")
 	_check(int(room.input_buf.get("zhuji_dan", 0)) == 0 and w.zhuji_stock == 0 and int(w.stats["zhuji_dan_consumed"]) == 2, "second breakthrough consumes the pill prepared in the room, not founder stock")
-	_check(int(w.stats["zhuji_dan_crafted"]) == 0 and w.creation_caskets == 10, "simulation fixture still has no crafted pill and no premature second reward")
+	_check(int(w.stats["zhuji_dan_crafted"]) == 0 and w.casket_count() == 10, "simulation fixture still has no crafted pill and no premature second reward")
 	m._drain_events()
 	m._refresh_hud()
 	_check(hud._bt_banner.visible and hud._bt_banner.text.contains(Defs.disciple_name(1)), "second charge stage banner names 砚舟")
@@ -657,7 +657,7 @@ func _check_second_breakthrough(m, w, room) -> void:
 	hud._on_banner_pressed()
 	_check(second.realm == "zhuji" and second.phase == "idle" and room.occupant == -1, "second breakthrough settles and frees room")
 	_check(int(w.stats["second_breakthroughs"]) == 1, "second settlement records honor evidence")
-	_check(w.creation_caskets == 10 and w.zhuji_stock == 0, "second reward is honorary: no casket or pill production bonus")
+	_check(w.casket_count() == 10 and w.zhuji_stock == 0, "second reward is honorary: no casket or pill production bonus")
 	_check(w.pending_cards.size() == 1 and str(w.pending_cards[0]["type"]) == "second_breakthrough", "second settlement queues one distinct reward card")
 	_check(hud._card_panel.visible and hud._card_title.text == Loc.t("card.second.title") and hud._card_title.text == "双璧同辉，问道台开启", "second reward announces the twin-jade honor and the wendao unlock")
 	_check(hud._card_body.text.contains(Loc.t("card.second.line.honor")) and hud._card_body.text.contains("宗门雅号：双璧"), "second card carries the honor line with Chinese punctuation")
@@ -751,20 +751,20 @@ func _check_post_unlock_controls_and_descriptions(m, w, danlu) -> void:
 	_check(m.selected == w.building_at(Vector2i(35, 15)) and m.selected.kind == "lingyan_b", "awakened second eye can be inspected after first breakthrough")
 	for tile in [Vector2i(35, 15), Vector2i(37, 27), Vector2i(47, 29), Vector2i(22, 21)]:
 		var before_count: int = w.buildings.size()
-		var before_caskets: int = w.creation_caskets
+		var before_caskets: int = w.casket_count()
 		_check(not m._demolish_single_tile(tile), "fixed landmark/wild field cannot be demolished at " + str(tile))
-		_check(w.buildings.size() == before_count and w.creation_caskets == before_caskets, "protected landmark attempt changes nothing at " + str(tile))
+		_check(w.buildings.size() == before_count and w.casket_count() == before_caskets, "protected landmark attempt changes nothing at " + str(tile))
 	m._handle_key(_key(KEY_1))
 	_check(m.tool_id == "belt", "key 1 selects belt")
 	m._on_left_click_tile(Vector2i(19, 21))
-	_check(w.belts.has(Vector2i(19, 21)) and w.creation_caskets == 10, "placing a belt tile costs no casket")
+	_check(w.belts.has(Vector2i(19, 21)) and w.casket_count() == 10, "placing a belt tile costs no casket")
 	m._cancel_mouse_mode()
 	_check(m._demolish_single_tile(Vector2i(19, 21)) and not w.belts.has(Vector2i(19, 21)), "belt tile can be removed through UI")
-	_check(w.creation_caskets == 10, "removing belt refunds nothing")
+	_check(w.casket_count() == 10, "removing belt refunds nothing")
 	# One whole-player building demolish via the UI still uses the refund contract.
-	var before_remove: int = w.creation_caskets
+	var before_remove: int = w.casket_count()
 	_check(m._demolish_single_tile(Vector2i(30, 22)) and not w.has_building_kind("danlu"), "player danlu can be demolished by clicking its origin")
-	_check(w.creation_caskets == before_remove + 1, "danlu demolish refunds one casket")
+	_check(w.casket_count() == before_remove + 1, "danlu demolish refunds one casket")
 	m._refresh_hud()
 	_check(hud._casket_label.text == Loc.tf("hud.caskets", [before_remove + 1]), "HUD updates after demolition refund")
 
@@ -798,13 +798,13 @@ func _check_first_jindan_ui(m, w) -> void:
 
 	# Build the late-game furnace through the real toolbar and inspect all four recipes.
 	m.selected = null
-	var caskets_before: int = w.creation_caskets
+	var caskets_before: int = w.casket_count()
 	m._handle_key(_key(KEY_3))
 	_check(m.tool_id == "danlu", "danlu tool still works after first breakthrough")
 	m._on_left_click_tile(Vector2i(30, 22))
 	m._handle_key(_key(KEY_0))
 	var furnace = w.building_at(Vector2i(30, 22))
-	_check(furnace != null and furnace.kind == "danlu" and w.creation_caskets == caskets_before - 1, "UI builds a real second-era furnace and charges one casket")
+	_check(furnace != null and furnace.kind == "danlu" and w.casket_count() == caskets_before - 1, "UI builds a real second-era furnace and charges one casket")
 	if furnace == null:
 		m.set_process(true)
 		return
@@ -854,7 +854,7 @@ func _check_first_jindan_ui(m, w) -> void:
 		Loc.tf("hud.desc.input_part", ["赤阳花", 0, 1]),
 		Loc.tf("hud.desc.input_part", ["灵液", 0, 2]),
 		Loc.tf("hud.desc.output_part", ["培元丹", 0, 1, 0]),
-		Loc.tf("hud.desc.storage_ring_empty", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]),
+		Loc.tf("hud.desc.storage_ring_items", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]),
 	])
 	_check(hud._detail_label.text == peiyuan_detail, "peiyuan inspector lists its recipe, exactly three ingredients and one-pill output, then the storage ring")
 	var peiyuan_lacks := PackedStringArray()
@@ -889,7 +889,7 @@ func _check_first_jindan_ui(m, w) -> void:
 		Loc.tf("hud.desc.input_part", ["紫霞芝", 0, 1]),
 		Loc.tf("hud.desc.input_part", ["灵液", 0, 4]),
 		Loc.tf("hud.desc.output_part", ["凝金丹", 0, 1, 0]),
-		Loc.tf("hud.desc.storage_ring_empty", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]),
+		Loc.tf("hud.desc.storage_ring_items", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]),
 	])
 	_check(hud._detail_label.text == ningjin_detail, "ningjin inspector lists four ingredients with exact required amounts, then the storage ring")
 	var ningjin_lacks := PackedStringArray()
@@ -990,7 +990,7 @@ func _check_first_jindan_ui(m, w) -> void:
 	room.input_buf["ningjin_dan"] = 1
 	m._refresh_hud()
 	_check(hud._advice_panel.visible and hud._advice_label.text == Loc.tf("hud.advice.cultivation_breakthrough_ready", ["凝金丹"]) and hud._detail_label.text.contains(Loc.tf("hud.desc.breakthrough_buffer", ["凝金丹", 1, 1])), "delivered ningjin turns the alarm into readiness and fills the visible special slot")
-	var caskets_full: int = w.creation_caskets
+	var caskets_full: int = w.casket_count()
 	var seconds_full: int = int(w.stats["second_breakthroughs"])
 	var jindan_before: int = int(w.stats["jindan_breakthroughs"])
 	w.step_tick()
@@ -1019,7 +1019,7 @@ func _check_first_jindan_ui(m, w) -> void:
 	m._refresh_hud()
 	_check(first.realm_tier == 2 and first.realm == "jindan" and first.phase == "idle" and first.cultivation == 0 and first.buffer_level == 0 and not first.waiting_for_pill, "natural 40-tick breakthrough settles as an idle gold-core disciple with cleared cultivation state")
 	_check(room.occupant == -1 and first.assigned_room == null and not room.crafting, "settled gold-core disciple leaves the room and frees it for a younger disciple")
-	_check(int(w.stats["jindan_breakthroughs"]) == jindan_before + 1 and w.creation_caskets == caskets_full and int(w.stats["second_breakthroughs"]) == seconds_full and w.pending_cards.is_empty(), "gold-core settlement adds a gold-core record only: no duplicate dual-jade honor, caskets or reward card")
+	_check(int(w.stats["jindan_breakthroughs"]) == jindan_before + 1 and w.casket_count() == caskets_full and int(w.stats["second_breakthroughs"]) == seconds_full and w.pending_cards.is_empty(), "gold-core settlement adds a gold-core record only: no duplicate dual-jade honor, caskets or reward card")
 	_check(hud._toast.text == Loc.tf("toast.jindan_reached", [Defs.disciple_name(0)]) and hud._toast.text.contains("金丹") and not hud._bt_banner.visible, "gold-core completion closes the banner and shows a dedicated post-breakthrough toast")
 	_check(hud._advice_panel.visible and hud._advice_label.text == Loc.t("hud.advice.cultivation_vacant") and hud._status_label.text == Loc.t("hud.desc.state_vacant") and hud._building_actions.visible and not hud._leave_button.visible, "vacant room after gold-core settlement is labelled vacant, restores assignment controls and asks for an assignable disciple")
 	var gold_identity: String = Loc.tf("hud.disciple.identity", [w.disciple_name_at(0), w.disciple_root_at(0), Defs.realm_name(str(first.realm)), Loc.t("hud.disciple.state.idle")])

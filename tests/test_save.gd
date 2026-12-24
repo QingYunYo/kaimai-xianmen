@@ -93,7 +93,7 @@ func _make_rich_world():
 	# A deliberate mid-run snapshot, including both persistent rewards and pending cards.
 	w.sect_first_breakthrough_done = true
 	w.sect_first_reserved = false
-	w.creation_caskets = 12
+	_set_caskets(w, 12)
 	w.zhuji_stock = 0
 	w._unlock_m3_fields()
 	w.vein_progress = 7
@@ -154,7 +154,7 @@ func _test_roundtrip_rich_world() -> void:
 	var errs: Array = []
 	_same(before, after, "world", errs)
 	_check(errs.is_empty(), "roundtrip preserves every serialized field: %s" % str(errs.slice(0, 6)))
-	_check(int(r.elapsed_ticks) == int(w.elapsed_ticks) and int(r.creation_caskets) == 12, "elapsed ticks and granted caskets restored")
+	_check(int(r.elapsed_ticks) == int(w.elapsed_ticks) and int(r.casket_count()) == 12, "elapsed ticks and granted caskets restored")
 	_check(int(r.zhuji_stock) == 0 and r.sect_first_breakthrough_done and not r.sect_first_reserved, "first breakthrough flags and pill spent state restored")
 	_check(str(r.disciples[0].phase) == "serving" and r.disciples[0].assigned_room != null, "disciple serving phase and room link restored")
 	var room = r.disciples[0].assigned_room
@@ -263,7 +263,7 @@ func _test_m3_persistence() -> void:
 	var w = WorldScript.new()
 	w.sect_first_breakthrough_done = true
 	w.sect_first_reserved = false
-	w.creation_caskets = 9
+	_set_caskets(w, 9)
 	w.zhuji_stock = 0
 	w.stats["second_breakthroughs"] = 1
 	w._unlock_m3_fields()
@@ -337,7 +337,7 @@ func _test_m3_persistence() -> void:
 	var old = WorldScript.new()
 	old.sect_first_breakthrough_done = true
 	old.sect_first_reserved = false
-	old.creation_caskets = 12
+	_set_caskets(old, 12)
 	old.zhuji_stock = 0
 	old.stats["second_breakthroughs"] = 1
 	old.stats["zhuji_dan_crafted"] = 2
@@ -346,6 +346,7 @@ func _test_m3_persistence() -> void:
 	old._sync_guides()
 	var old_world: Dictionary = old.to_save_dict()
 	old_world["schema"] = 2
+	old_world["creation_caskets"] = 12
 	var old_buildings: Array = []
 	for entry in old_world["buildings"]:
 		if not (str(entry.get("kind", "")) in ["xuanyin_field", "zixia_field"]):
@@ -364,7 +365,7 @@ func _test_m3_persistence() -> void:
 		return
 	var mx = rw.building_at(Defs.XUANYIN_FIELD_ORIGIN)
 	var mz = rw.building_at(Defs.ZIXIA_FIELD_ORIGIN)
-	_check(rw.sect_first_breakthrough_done and rw.creation_caskets == 12 and rw.zhuji_stock == 0 and int(rw.stats["second_breakthroughs"]) == 1 and int(rw.stats["zhuji_dan_crafted"]) == 2, "旧档原首破进度、营造匣、荣誉与原有统计不变")
+	_check(rw.sect_first_breakthrough_done and rw.casket_count() == 12 and rw.zhuji_stock == 0 and int(rw.stats["second_breakthroughs"]) == 1 and int(rw.stats["zhuji_dan_crafted"]) == 2, "旧档原首破进度、营造匣、荣誉与原有统计不变")
 	_check(mx != null and str(mx.kind) == "xuanyin_field" and mz != null and str(mz.kind) == "zixia_field", "旧档首破后读入会补生两处新灵圃")
 	_check(mx.origin == Defs.XUANYIN_FIELD_ORIGIN and mz.origin == Defs.ZIXIA_FIELD_ORIGIN and int(rw.buildings.size()) == int(old.buildings.size()) + 2, "补生灵圃使用首选地，不挪动或复制旧地标")
 	_check(rw.belts.is_empty() and rw.stats.get("peiyuan_dan_crafted", -1) == 0 and rw.stats.get("ningjin_dan_crafted", -1) == 0 and rw.stats.get("peiyuan_dan_consumed", -1) == 0 and rw.stats.get("ningjin_dan_consumed", -1) == 0 and rw.stats.get("jindan_breakthroughs", -1) == 0, "旧档未发生的新丹药统计补零，不凭空送丹药、灵渠或结丹次数")
@@ -390,6 +391,7 @@ func _test_m3_persistence() -> void:
 	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) == "save:corrupt", "schema 3 未首破却携带新灵圃的档判为损坏")
 	var old_fresh: Dictionary = WorldScript.new().to_save_dict()
 	old_fresh["schema"] = 2
+	old_fresh["creation_caskets"] = 6
 	_write_raw("manual_1", JSON.stringify(_wrap_fixture(old_fresh, "manual_1")))
 	var fresh_legacy: Dictionary = SaveSystem.load_world(TEST_DIR, "manual_1")
 	_check(bool(fresh_legacy.get("ok", false)) and int(fresh_legacy["world"].buildings.size()) == 5 and not fresh_legacy["world"].sect_first_breakthrough_done, "尚未首破的 M2 旧档照常读取，不提前出现新灵圃")
@@ -402,10 +404,10 @@ func _test_wendao_persistence() -> void:
 	w.disciples[1].realm_tier = 1
 	w.disciples[1].realm = "zhuji"
 	w.stats["second_breakthroughs"] = 1
-	w.creation_caskets = 6
+	_set_caskets(w, 6)
 	w.zhuji_stock = 0
 	var terrace = w.place_building("wendaotai", Vector2i(30, 22))
-	_check(terrace != null and w.creation_caskets == 5 and int(w.stats["wendao_built"]) == 1, "问道台存档夹具：落成扣一匣并记录建成")
+	_check(terrace != null and w.casket_count() == 5 and int(w.stats["wendao_built"]) == 1, "问道台存档夹具：落成扣一匣并记录建成")
 	_check(w.wendao_cycle_started and w.wendao_candidate.size() == 4, "落台即测灵一名候补并启动周期")
 	var first_pid: String = str(w.wendao_candidate.get("profile_id", ""))
 	var first_root: String = str(w.wendao_candidate.get("spirit_root", ""))
@@ -419,7 +421,7 @@ func _test_wendao_persistence() -> void:
 	_check(int(w.stats["wendao_recruited"]) == 1 and w.wendao_candidate.is_empty(), "招收计次且候补位清空，等待下一轮")
 	var room = w.place_building("xiulian", Vector2i(28, 24))
 	var assigned: bool = room != null and w.assign_disciple(2, room)
-	_check(assigned and w.creation_caskets == 4 and w.disciples[2].assigned_room == room, "新弟子可进入修炼室，原营造匣与地标不变")
+	_check(assigned and w.casket_count() == 4 and w.disciples[2].assigned_room == room, "新弟子可进入修炼室，原营造匣与地标不变")
 	for i in range(306):
 		w.step_tick()
 	w.drain_events()
@@ -450,7 +452,7 @@ func _test_wendao_persistence() -> void:
 	_check(r.disciples.size() == 3 and r.disciples[2].recruited and r.disciples[2].profile_id == first_pid and r.disciples[2].spirit_root == first_root and r.disciples[2].realm == "lianqi" and int(r.disciples[2].cultivation) == int(w.disciples[2].cultivation) and r.disciples[2].phase == w.disciples[2].phase, "招募弟子身份、灵根、修为与阶段保留，不退回固定双人旧模式")
 	_check(r.disciples[0].profile_id == "qinglan" and r.disciples[1].profile_id == "yanzhou" and not r.disciples[0].recruited and not r.disciples[1].recruited and r.disciple_name_at(2) == w.disciple_name_at(2), "原有两位弟子的档案不被改写，新弟子名册显示其专属姓名")
 	_check(r.disciples[2].assigned_room != null and r.disciples[2].assigned_room == r.building_at(Vector2i(28, 24)) and int(r.stats["wendao_recruited"]) == 1 and int(r.stats["wendao_stones_received"]) == 3 and int(r.stats["wendao_targets_set"]) == 2, "新弟子的修炼室双向关联与问道四项统计随档恢复")
-	_check(r.has_building_kind("wendaotai") and r.wendao_building().origin == Vector2i(30, 22) and int(r.creation_caskets) == 4, "读档后问道台位置与营造匣余数保持")
+	_check(r.has_building_kind("wendaotai") and r.wendao_building().origin == Vector2i(30, 22) and int(r.casket_count()) == 4, "读档后问道台位置与营造匣余数保持")
 	for i in range(Defs.WENDAO_PERIOD_TICKS - saved_phase):
 		r.step_tick()
 	r.drain_events()
@@ -472,10 +474,11 @@ func _test_wendao_persistence() -> void:
 	legacy.stats["second_breakthroughs"] = 1
 	legacy.disciples[1].realm_tier = 1
 	legacy.disciples[1].realm = "zhuji"
-	legacy.creation_caskets = 12
+	_set_caskets(legacy, 12)
 	legacy._sync_guides()
 	var ld: Dictionary = legacy.to_save_dict()
 	ld["schema"] = 3
+	ld["creation_caskets"] = 12
 	ld.erase("wendao")
 	for key in ["wendao_built", "wendao_recruited", "wendao_targets_set", "wendao_stones_received"]:
 		ld["stats"].erase(key)
@@ -487,7 +490,7 @@ func _test_wendao_persistence() -> void:
 	var ow = old_loaded.get("world")
 	_check(bool(old_loaded.get("ok", false)) and ow != null, "r12 的 schema 3 旧档仍可读取，不强制已有问道台：" + str(old_loaded.get("error", "")))
 	if ow != null:
-		_check(ow.disciples.size() == 2 and ow.disciples[0].profile_id == "qinglan" and ow.disciples[1].profile_id == "yanzhou" and ow.disciples[1].realm_tier == 1 and int(ow.stats["second_breakthroughs"]) == 1 and int(ow.creation_caskets) == 12, "旧档原有境界、名册身份、营造匣与筑基计次不变")
+		_check(ow.disciples.size() == 2 and ow.disciples[0].profile_id == "qinglan" and ow.disciples[1].profile_id == "yanzhou" and ow.disciples[1].realm_tier == 1 and int(ow.stats["second_breakthroughs"]) == 1 and int(ow.casket_count()) == 12, "旧档原有境界、名册身份、营造匣与筑基计次不变")
 		_check(not ow.wendao_cycle_started and int(ow.wendao_phase_ticks) == 0 and ow.wendao_candidate.is_empty() and str(ow.wendao_guaranteed_root) == "" and int(ow.wendao_stones) == 0 and int(ow.wendao_rng_state) == Defs.WENDAO_RNG_SEED and ow.wendao_building() == null, "旧档问道进度从干净初始态开始，不凭空送候补、灵石或保底")
 		_check(int(ow.stats["wendao_built"]) == 0 and int(ow.stats["wendao_recruited"]) == 0 and not ow.guide_done.has("wendao_built") and not ow.guide_done.has("wendao_recruited"), "旧档不误发新问道统计或手札完成")
 		_check(int(ow.to_save_dict()["schema"]) == WorldScript.SAVE_SCHEMA and ow.to_save_dict().has("wendao") and ow.to_save_dict()["stats"].has("gardens_built") and ow.to_save_dict()["disciples"][0].has("stationed_at_origin"), "旧档再次保存升级为含问道、五行与仓库状态的当前 schema")
@@ -527,6 +530,7 @@ func _test_wendao_persistence() -> void:
 	corrupt_cases.append(["original marked recruited", forged_recruit])
 	var legacy_smuggle: Dictionary = before.duplicate(true)
 	legacy_smuggle["schema"] = 3
+	legacy_smuggle["creation_caskets"] = int(before["storage_ring"].get(Defs.CASKET_OUTPUT, 0))
 	corrupt_cases.append(["schema 3 carrying wendao terrace", legacy_smuggle])
 	var all_rejected: bool = true
 	var accepted: Array = []
@@ -536,3 +540,9 @@ func _test_wendao_persistence() -> void:
 			all_rejected = false
 			accepted.append(str(case[0]))
 	_check(all_rejected, "非法/缺失问道字段、假候补、重复名册身份及旧档夹带问道台全部拒绝：%s" % str(accepted))
+
+func _set_caskets(w, amount: int) -> void:
+	if amount > 0:
+		w.storage_ring.items[Defs.CASKET_OUTPUT] = amount
+	else:
+		w.storage_ring.items.erase(Defs.CASKET_OUTPUT)

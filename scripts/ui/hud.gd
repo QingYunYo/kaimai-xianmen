@@ -1179,7 +1179,9 @@ func _apply_static_texts() -> void:
 		_mode_label.text = Loc.t("hud.demolish.banner")
 	if _casket_label != null:
 		_casket_label.tooltip_text = Loc.t("hud.caskets_hint")
-		_casket_label.text = Loc.tf("hud.caskets", [int(world.creation_caskets) if world != null else 0])
+		_casket_label.text = Loc.tf("hud.caskets", [world.casket_count() if world != null else 0])
+		if world != null and int(world.pending_caskets) > 0:
+			_casket_label.tooltip_text = Loc.tf("hud.caskets_hint_pending", [Loc.t("hud.caskets_hint"), int(world.pending_caskets)])
 	if _ring_button != null:
 		var ring_used: int = world.storage_ring.used_slots() if world != null else 0
 		var ring_cap: int = world.storage_ring.capacity_slots() if world != null else Defs.STORAGE_RING_SLOTS
@@ -1211,6 +1213,7 @@ func show_toast(text: String) -> void:
 	_toast.text = text
 	_toast.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	_toast.visible = true
+	_toast.move_to_front()
 	_toast_timer = 3.0
 
 
@@ -1343,8 +1346,10 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 			_card_panel.visible = false
 		_sync_book_controls()
 		return
-	_casket_label.text = Loc.tf("hud.caskets", [int(w.creation_caskets)])
+	_casket_label.text = Loc.tf("hud.caskets", [w.casket_count()])
 	_casket_label.tooltip_text = Loc.t("hud.caskets_hint")
+	if int(w.pending_caskets) > 0:
+		_casket_label.tooltip_text = Loc.tf("hud.caskets_hint_pending", [Loc.t("hud.caskets_hint"), int(w.pending_caskets)])
 	_ring_button.text = Loc.tf("hud.ring.button", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()])
 	_ring_selected = sel if sel != null and w.buildings.has(sel) else null
 	if _ring_panel.visible:
@@ -1957,6 +1962,8 @@ func _format_advice(w, b) -> String:
 			return Loc.tf("hud.advice.vein_needs_lingshi", [int(advice["remaining"])])
 		"machine_ready":
 			return Loc.t("hud.advice.machine_ready")
+		"machine_ring_full":
+			return Loc.t("hud.advice.machine_ring_full")
 		"machine_idle":
 			var parts := PackedStringArray()
 			var missing: Array = advice.get("missing", [])
@@ -2056,13 +2063,17 @@ func _describe(b, w) -> Dictionary:
 				lines.append(Loc.tf("hud.desc.input_part", [Defs.item_name(item_id), int(b.input_buf.get(item_id, 0)), int(recipe["inputs"][item_id])]))
 			for out_id in recipe["outputs"]:
 				lines.append(Loc.tf("hud.desc.output_part", [Defs.item_name(out_id), int(b.output_buf.get(out_id, 0)), int(recipe["outputs"][out_id]), int(b.total_produced.get(out_id, 0))]))
+			var running: Dictionary = ProductionAdvisor.diagnose(w, b)
+			var running_code: String = str(running.get("code", ""))
 			if b.crafting:
-				var pct2: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, Defs.recipe_period_ticks(recipe))))
-				status = Loc.tf("hud.desc.state_crafting", [mini(pct2, 100)])
-				color = Defs.COL_OK
+				if running_code == "machine_ring_full":
+					status = Loc.t("hud.desc.state_machine_ring_full")
+					color = Defs.COL_GOLD
+				else:
+					var pct2: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, Defs.recipe_period_ticks(recipe))))
+					status = Loc.tf("hud.desc.state_crafting", [mini(pct2, 100)])
+					color = Defs.COL_OK
 			else:
-				var running: Dictionary = ProductionAdvisor.diagnose(w, b)
-				var running_code: String = str(running.get("code", ""))
 				if running_code == "machine_ready":
 					status = Loc.t("hud.desc.state_machine_ready")
 					color = Defs.COL_OK

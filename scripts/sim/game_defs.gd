@@ -323,6 +323,10 @@ static func all_guides() -> Array:
 	return out
 
 
+static func is_storable_item(item_id: String) -> bool:
+	return item_id == CASKET_OUTPUT or ITEMS.has(item_id)
+
+
 static func item_name(item_id: String) -> String:
 	if item_id == CASKET_OUTPUT:
 		return Loc.t("item.creation_casket.name")

@@ -62,7 +62,7 @@ func run_all(_tree: SceneTree = null) -> int:
 func _test_unlock_gate_and_settlement() -> void:
 	_w = SimWorld.new()
 	_check(not _w.wendao_unlocked() and not _w.can_build(Defs.WENDAO_KIND), "第二筑基前问道台未解锁")
-	_check(_w.place_building(Defs.WENDAO_KIND, SITE) == null and _w.creation_caskets == Defs.INITIAL_CASKETS, "未解锁不可落台且不扣匣")
+	_check(_w.place_building(Defs.WENDAO_KIND, SITE) == null and _w.casket_count() == Defs.INITIAL_CASKETS, "未解锁不可落台且不扣匣")
 	_check(_w.wendao_building() == null and not _w.wendao_cycle_started and _w.wendao_candidate.is_empty() and _w.wendao_seconds_left() == 0.0, "未落台没有候选或倒计时")
 	_check(not _w.recruit_wendao_candidate() and not _w.set_wendao_target("wood"), "未落台不可招募或定向")
 	_w.sect_first_breakthrough_done = true
@@ -89,7 +89,7 @@ func _test_candidate_cycle_and_recruitment() -> void:
 	_fresh_unlocked()
 	_w.events.clear()
 	var b = _w.place_building(Defs.WENDAO_KIND, SITE)
-	_check(b != null and _w.wendao_building() == b and _w.creation_caskets == Defs.INITIAL_CASKETS - 1, "选空地落台只扣一枚营造匣")
+	_check(b != null and _w.wendao_building() == b and _w.casket_count() == Defs.INITIAL_CASKETS - 1, "选空地落台只扣一枚营造匣")
 	for cell in [SITE, SITE + Vector2i(1, 0), SITE + Vector2i(0, 1), SITE + Vector2i(1, 1)]:
 		_check(_w.building_at(cell) == b, "问道台占位 " + str(cell))
 	_check(int(_w.stats["wendao_built"]) == 1 and _w.wendao_cycle_started and _w.wendao_phase_ticks == 0, "落台即记统计并启动周期")
@@ -98,7 +98,7 @@ func _test_candidate_cycle_and_recruitment() -> void:
 	_check(not _w._wendao_profile_in_use(str(first["profile_id"])) and str(first["profile_id"]) != "qinglan" and str(first["profile_id"]) != "yanzhou", "候选只从十二名新弟子里选且不与原两位重名")
 	_check(int(first["cultivation"]) >= 0 and int(first["cultivation"]) <= 30 and int(first["realm_tier"]) == 0, "候选修为在0–30且从炼气起步")
 	_check(_w.wendao_seconds_left() == 30.0 and _w.can_recruit_wendao_candidate(), "初候补可招且有30秒倒计时")
-	_check(not _w.can_build(Defs.WENDAO_KIND) and _w.place_building(Defs.WENDAO_KIND, Vector2i(34, 30)) == null and _w.creation_caskets == Defs.INITIAL_CASKETS - 1, "同宗门只能有一座问道台")
+	_check(not _w.can_build(Defs.WENDAO_KIND) and _w.place_building(Defs.WENDAO_KIND, Vector2i(34, 30)) == null and _w.casket_count() == Defs.INITIAL_CASKETS - 1, "同宗门只能有一座问道台")
 	_tick(299)
 	_check(_w.wendao_candidate == first and _w.wendao_phase_ticks == 299 and absf(_w.wendao_seconds_left() - 0.1) < 0.0001, "第299刻仍是原候补且只余0.1秒")
 	_tick()
@@ -330,18 +330,18 @@ func _test_demolish_pause_and_resume() -> void:
 	var saved_phase: int = _w.wendao_phase_ticks
 	var saved_rng: int = _w.wendao_rng_state
 	var saved_elapsed: int = _w.elapsed_ticks
-	_check(_w.remove_building_at(SITE) and _w.wendao_building() == null and _w.creation_caskets == Defs.INITIAL_CASKETS, "拆除问道台返还凡阶营造匣")
+	_check(_w.remove_building_at(SITE) and _w.wendao_building() == null and _w.casket_count() == Defs.INITIAL_CASKETS, "拆除问道台返还凡阶营造匣")
 	_check(int(_w.stats["wendao_built"]) == 1 and int(_w.stats["wendao_stones_received"]) == 3, "拆除不撤销已达成统计")
 	_check(_w.wendao_cycle_started and _w.wendao_phase_ticks == saved_phase and _w.wendao_candidate == saved_candidate, "拆除保留当前候补与周期进度")
-	_check(_w.wendao_guaranteed_root == "fire" and _w.wendao_stones == 2 and _w.wendao_rng_state == saved_rng, "拆除未用灵石与已付费保底均保留")
+	_check(_w.wendao_guaranteed_root == "" and _w.wendao_stones == 0 and _w.wendao_rng_state == saved_rng and int(_w.storage_ring.count("lingshi")) == 3, "拆台退回寄存的两枚灵石与已付的一枚保底灵石，清空台内保管状态")
 	_check(_w.wendao_seconds_left() == 0.0 and not _w.can_recruit_wendao_candidate() and not _w.can_set_wendao_target("water"), "拆后暂停：不显示倒计时、不可招募或再定向")
 	_tick(430)
-	_check(_w.elapsed_ticks == saved_elapsed + 430 and _w.wendao_phase_ticks == saved_phase and _w.wendao_candidate == saved_candidate and _w.wendao_guaranteed_root == "fire" and _w.wendao_stones == 2 and _w.wendao_rng_state == saved_rng, "无台期间世界继续走时，道台自身完全冻结不偷跑保底")
-	_check(_w.place_building(Defs.WENDAO_KIND, Vector2i(34, 24)) != null and int(_w.stats["wendao_built"]) == 2 and _w.creation_caskets == Defs.INITIAL_CASKETS - 1, "拆后另择地重建成功并再记落成统计")
-	_check(_w.wendao_phase_ticks == saved_phase and _w.wendao_candidate == saved_candidate and _w.wendao_guaranteed_root == "fire" and _w.wendao_stones == 2, "重建从原刻续接，不免费重抽也不吞寄存与保底")
+	_check(_w.elapsed_ticks == saved_elapsed + 430 and _w.wendao_phase_ticks == saved_phase and _w.wendao_candidate == saved_candidate and _w.wendao_guaranteed_root == "" and _w.wendao_stones == 0 and _w.wendao_rng_state == saved_rng, "无台期间世界继续走时，道台自身完全冻结，不会把已退的灵石再扣一次")
+	_check(_w.place_building(Defs.WENDAO_KIND, Vector2i(34, 24)) != null and int(_w.stats["wendao_built"]) == 2 and _w.casket_count() == Defs.INITIAL_CASKETS - 1, "拆后另择地重建成功并再记落成统计")
+	_check(_w.wendao_phase_ticks == saved_phase and _w.wendao_candidate == saved_candidate and _w.wendao_guaranteed_root == "" and _w.wendao_stones == 0, "重建从原刻续接，不免费重抽；已退的灵石和保底不被重建继承")
 	_tick(300 - saved_phase)
-	_check(str(_w.wendao_candidate.get("spirit_root", "")) == "fire" and _w.wendao_guaranteed_root == "", "续跑到原定更新刻兑现火灵根保底")
-	_check(int(_w.wendao_stones) == 2 and int(_w.stats["wendao_recruited"]) == 0, "重建不凭空多退灵石或自动招人")
+	_check(not _w.wendao_candidate.is_empty() and Defs.WENDAO_ROOTS.has(str(_w.wendao_candidate.get("spirit_root", ""))) and _w.wendao_guaranteed_root == "", "重建后的原定更新刻正常测灵，不再带定向保底")
+	_check(int(_w.wendao_stones) == 0 and int(_w.storage_ring.count("lingshi")) == 3 and int(_w.stats["wendao_recruited"]) == 0, "重建不重复退款、不吞回灵石或自动招人")
 	# 招完后在空候补窗口拆建，不应靠拆建刷出即时新候补。
 	_tick(12)
 	_check(_w.recruit_wendao_candidate() and _w.wendao_candidate.is_empty(), "空窗测试先招走候补")

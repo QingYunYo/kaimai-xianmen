@@ -1002,6 +1002,7 @@ func _sync_locale() -> void:
 func _drain_events() -> void:
 	if world == null:
 		return
+	var casket_notice: String = ""
 	for ev in world.drain_events():
 		var t: String = str(ev.get("type", ""))
 		if t == "breakthrough_settled":
@@ -1040,7 +1041,15 @@ func _drain_events() -> void:
 			if rot_index >= 0 and rot_index < world.disciples.size():
 				hud.show_toast(Loc.tf("toast.rotation_assigned", [world.disciple_name_at(rot_index), Defs.realm_name(str(world.disciples[rot_index].realm))]))
 		elif t == "casket_crafted":
-			hud.show_toast(Loc.tf("toast.casket_crafted", [int(ev.get("amount", 1)), world.creation_caskets]))
+			hud.show_toast(Loc.tf("toast.casket_crafted", [int(ev.get("amount", 1)), world.casket_count()]))
+		elif t == "casket_reward_waiting":
+			casket_notice = Loc.tf("toast.casket_reward_waiting", [int(ev.get("amount", 0))])
+		elif t == "casket_reward_stored":
+			var still_waiting: int = int(ev.get("remaining", 0))
+			if still_waiting > 0:
+				casket_notice = Loc.tf("toast.casket_reward_stored_partial", [int(ev.get("amount", 0)), world.casket_count(), still_waiting])
+			else:
+				casket_notice = Loc.tf("toast.casket_reward_stored", [int(ev.get("amount", 0)), world.casket_count()])
 		elif t == "danlu_recipe_changed":
 			var returned: Dictionary = ev.get("returned", {})
 			var recipe_name: String = Defs.recipe_name(str(ev.get("recipe", "")))
@@ -1060,6 +1069,8 @@ func _drain_events() -> void:
 			view._spawn_fx("produce", Vector2(ev["building"].origin) * Defs.TILE - Vector2(0, 4), "+%d %s" % [int(ev["amount"]), Defs.item_name(str(ev["item"]))])
 		elif t == "vein_absorbed":
 			view._spawn_fx("produce", Vector2(ev["origin"]) * Defs.TILE - Vector2(0, 4), Loc.tf("toast.vein_absorbed", [int(ev["progress"]), Defs.VEIN_GOAL]))
+	if casket_notice != "":
+		hud.show_toast(casket_notice)
 
 
 func _on_card_acknowledged(card_id: String) -> void:
@@ -1561,9 +1572,14 @@ func _demolish_single_tile(tile: Vector2i) -> bool:
 				view._spawn_fx("remove", Vector2(tile) * Defs.TILE + Vector2(8, 8))
 			if selected == hb:
 				selected = null
-			if hud != null and str(hb.kind) == Defs.WENDAO_KIND:
-				hud.show_toast(Loc.t("toast.wendao_demolished"))
+			if hud != null:
+				if str(hb.kind) == Defs.WENDAO_KIND:
+					hud.show_toast(Loc.t("toast.wendao_demolished"))
+				else:
+					hud.show_toast(Loc.tf("toast.demolish_returned", [Defs.building_name(str(hb.kind))]))
 			return true
+		if hud != null and world.building_removal_block_reason(tile) == "ring_full":
+			hud.show_toast(Loc.t("toast.demolish_ring_full"))
 		return false
 	if world.remove_belt(tile):
 		if view != null:
@@ -1578,6 +1594,8 @@ func _demolish_box_delete(rect: Rect2i) -> int:
 	if not is_world_interactive() or world == null or rect.size.x <= 0 or rect.size.y <= 0:
 		return 0
 	var removed: int = 0
+	var removed_buildings: int = 0
+	var ring_blocked: bool = false
 	var buildings_to_remove: Array = []
 	for b in world.buildings:
 		var def = Defs.BUILDING_KINDS.get(b.kind, {})
@@ -1594,11 +1612,19 @@ func _demolish_box_delete(rect: Rect2i) -> int:
 			if selected == b:
 				selected = null
 			removed += 1
+			removed_buildings += 1
+		elif hud != null and world.building_removal_block_reason(b.origin) == "ring_full":
+			ring_blocked = true
 	for cell in world.belts.keys():
 		if rect.has_point(cell) and world.remove_belt(cell):
 			if view != null:
 				view._spawn_fx("remove", Vector2(cell) * Defs.TILE + Vector2(8, 8))
 			removed += 1
+	if hud != null and buildings_to_remove.size() > 0:
+		if ring_blocked:
+			hud.show_toast(Loc.t("toast.demolish_ring_full"))
+		elif removed_buildings > 0 and not buildings_to_remove.all(func(b): return str(b.kind) == Defs.WENDAO_KIND):
+			hud.show_toast(Loc.tf("toast.demolish_box_returned", [removed_buildings]))
 	return removed
 
 

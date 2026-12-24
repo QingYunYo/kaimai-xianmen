@@ -66,7 +66,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	await tree.process_frame
 	_check(hud._tool_buttons.size() == 9 and hud._tool_buttons.has("wendaotai") and not hud._tool_buttons[Defs.TIANGONG_KIND].visible and not hud._tool_buttons[Defs.QINGYA_PLOT_KIND].visible and hud._tool_buttons["belt"].visible, "初始九工具仅显示已解锁项，隐藏问道及五行三工具，聚灵阵未被漏判")
 	_check(not hud._tool_buttons["wendaotai"].visible and not w.can_build(Defs.WENDAO_KIND), "二次筑基前问道台工具隐藏且域层拒绝建造")
-	_check(w.creation_caskets == 6 and w.place_building(Defs.WENDAO_KIND, Vector2i(30, 22)) == null and w.creation_caskets == 6 and w.wendao_building() == null, "未解锁时落台不生效也不扣凡阶营造匣")
+	_check(w.casket_count() == 6 and w.place_building(Defs.WENDAO_KIND, Vector2i(30, 22)) == null and w.casket_count() == 6 and w.wendao_building() == null, "未解锁时落台不生效也不扣凡阶营造匣")
 
 	# 真实修炼室与 HUD 指派把第二位弟子推到筑基，再自然结算发卡。
 	var first = w.disciples[0]
@@ -80,7 +80,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(m.tool_id == "xiulian", "按 4 选择修炼室")
 	m._on_left_click_tile(Vector2i(28, 24))
 	var room = w.building_at(Vector2i(28, 24))
-	_check(room != null and room.kind == "xiulian" and m.selected == room and w.creation_caskets == 5, "通过真实地图点击落成修炼室并耗一枚营造匣")
+	_check(room != null and room.kind == "xiulian" and m.selected == room and w.casket_count() == 5, "通过真实地图点击落成修炼室并耗一枚营造匣")
 	m._on_hud_assign(1)
 	m._refresh_hud()
 	_check(room.occupant == 1 and second.assigned_room == room, "从 HUD 把第二位弟子指引入室")
@@ -97,7 +97,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._drain_events()
 	m._refresh_hud()
 	_check(second.realm_tier == 1 and second.realm == "zhuji" and w.stats["second_breakthroughs"] == 1 and w.wendao_unlocked(), "破境结算后第二位弟子筑基并开启测灵招募资格")
-	_check(w.creation_caskets == 5 and w.zhuji_stock == 1, "解锁问道台不额外赠匣也不赠丹：原有创派筑基丹仍在")
+	_check(w.casket_count() == 5 and w.zhuji_stock == 1, "解锁问道台不额外赠匣也不赠丹：原有创派筑基丹仍在")
 	_check(hud._tool_buttons["wendaotai"].visible and w.can_build(Defs.WENDAO_KIND), "二破后底部真实工具按钮出现问道台")
 	_check(w.pending_cards.size() == 1 and str(w.pending_cards[0]["type"]) == "second_breakthrough", "二次筑基只发一张双璧问道卡")
 	var expected_body: String = "\n".join([Loc.t("card.second.line.honor"), Loc.t("card.second.line.wendao"), Loc.t("card.second.line.guide"), Loc.t("card.second.lore")])
@@ -134,8 +134,8 @@ func _run_main(tree: SceneTree, m) -> void:
 	var terrace = w.wendao_building()
 	_check(terrace != null and terrace.kind == Defs.WENDAO_KIND and m.selected == terrace and m.tool_id == "", "地图点击落成问道台、自动选中并退出营造工具")
 	m._refresh_hud()
-	_check(w.creation_caskets == 4 and int(w.stats["wendao_built"]) == 1 and hud._toast.text == Loc.t("toast.wendao_built"), "落台真实消耗一枚营造匣并显示带候补结果的落成提示")
-	_check(not hud._tool_buttons["wendaotai"].visible and not w.can_build(Defs.WENDAO_KIND) and w.place_building(Defs.WENDAO_KIND, Vector2i(34, 22)) == null and w.creation_caskets == 4, "已有问道台时工具不再提供且域层拒绝第二座、不重复耗匣")
+	_check(w.casket_count() == 4 and int(w.stats["wendao_built"]) == 1 and hud._toast.text == Loc.t("toast.wendao_built"), "落台真实消耗一枚营造匣并显示带候补结果的落成提示")
+	_check(not hud._tool_buttons["wendaotai"].visible and not w.can_build(Defs.WENDAO_KIND) and w.place_building(Defs.WENDAO_KIND, Vector2i(34, 22)) == null and w.casket_count() == 4, "已有问道台时工具不再提供且域层拒绝第二座、不重复耗匣")
 	_check(hud._sel_panel.visible and hud._wendao_box.visible and hud._wendao_box.is_visible_in_tree(), "选中问道台显示专属测灵面板")
 	_check(str(w.current_guide().get("id", "")) == "wendao_recruited" and hud._guide_goal_id == "wendao_recruited" and hud._guide_detail.text == Loc.tf("guide.progress", [0, 1]), "落台即完成第一段并推进到“结缘首位新弟子”0/1")
 
@@ -161,7 +161,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(hud._disciple_labels.size() == 2 and w.disciples.size() == 2, "候补在招收入门前不进入名册、不占名额")
 
 	# 先验证整座拆除退款与重建提醒，再以同一路径重建。
-	_check(m._demolish_single_tile(Vector2i(30, 22)) and m.selected == null and w.wendao_building() == null and w.creation_caskets == 5, "退格拆整座问道台一次返还凡阶营造匣一枚并清空选中")
+	_check(m._demolish_single_tile(Vector2i(30, 22)) and m.selected == null and w.wendao_building() == null and w.casket_count() == 5, "退格拆整座问道台一次返还凡阶营造匣一枚并清空选中")
 	m._refresh_hud()
 	_check(hud._toast.text == Loc.t("toast.wendao_demolished") and not hud._wendao_box.visible and hud._tool_buttons["wendaotai"].visible and int(w.stats["wendao_built"]) == 1, "拆除后提示退款、隐藏专属面板并恢复可重建工具，历史建成次数不回收")
 	_check(w.current_guide().get("id", "") == "wendao_recruited" and hud._hint_label.text == Loc.t("hint.wendao_rebuild") and hud._hint_label.text.contains("按 6"), "拆台后未结缘目标保留，主提示改为按 6 重建才能继续招募")
@@ -169,7 +169,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._on_left_click_tile(Vector2i(30, 22))
 	terrace = w.wendao_building()
 	m._refresh_hud()
-	_check(terrace != null and m.selected == terrace and w.creation_caskets == 4 and int(w.stats["wendao_built"]) == 2 and not w.wendao_candidate.is_empty(), "重建耗一枚匣、累计建成两次，并立即测得新的第一位候补")
+	_check(terrace != null and m.selected == terrace and w.casket_count() == 4 and int(w.stats["wendao_built"]) == 2 and not w.wendao_candidate.is_empty(), "重建耗一枚匣、累计建成两次，并立即测得新的第一位候补")
 	candidate_name = w.wendao_candidate_name()
 	candidate_root_id = w.wendao_candidate_root()
 	candidate_root = Defs.root_name(candidate_root_id)
@@ -321,7 +321,7 @@ func _run_main(tree: SceneTree, m) -> void:
 
 	# 最终整座拆走：无台时真实工具回归、原数据保留，旧双璧与已招弟子不回滚。
 	m._refresh_hud()
-	_check(m._demolish_single_tile(Vector2i(31, 23)) and w.wendao_building() == null and w.creation_caskets == 5 and w.disciples.size() == 10 and w.wendao_stones == 0, "点占地内任一格均可整座拆台，返还一枚营造匣而不清空灵石或弟子")
+	_check(m._demolish_single_tile(Vector2i(31, 23)) and w.wendao_building() == null and w.casket_count() == 5 and w.disciples.size() == 10 and w.wendao_stones == 0, "点占地内任一格均可整座拆台，返还一枚营造匣而不清空灵石或弟子")
 	m._refresh_hud()
 	_check(w.disciple_count_at_tier(0) == 8 and int(w.stats["wendao_targets_set"]) == 1 and int(w.stats["wendao_recruited"]) == 8 and hud._toast.text == Loc.t("toast.wendao_demolished"), "拆台后既成弟子、寄存记录与荣誉统计均保留，只停止后续测灵")
 	_check(hud._tool_buttons["wendaotai"].visible and w.can_build(Defs.WENDAO_KIND) and hud._hint_label.text == Loc.t("hint.lingpu_built") and not hud._wendao_box.visible, "拆台后工具再次可选，手札保留未完成的灵圃目标，问道面板隐藏")

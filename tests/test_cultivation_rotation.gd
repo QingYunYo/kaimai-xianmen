@@ -35,7 +35,7 @@ func _add(w, profile: String, root: String, tier: int, recruited: bool = true, c
 
 func _world(unlocked: bool = true):
 	var w = SimWorld.new()
-	w.creation_caskets = 30
+	_set_caskets(w, 30)
 	w.sect_first_breakthrough_done = true
 	w.stats["second_breakthroughs"] = 1 if unlocked else 0
 	w._unlock_m3_fields()
@@ -66,7 +66,7 @@ func _count_events(w, type_name: String) -> int:
 
 func _test_unlock_only_on_second_jade() -> void:
 	var w = SimWorld.new()
-	w.creation_caskets = 20
+	_set_caskets(w, 20)
 	var room = w.place_building("xiulian", A)
 	var first = w.disciples[0]
 	var second = w.disciples[1]
@@ -272,7 +272,7 @@ func _test_rotation_save_roundtrip() -> void:
 	first.phase = "serving"
 	_check(w.set_room_rotation(room, true, 1), "在室修炼且开启筑基轮值的状态用于存读验证")
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 7, "启用轮值后的新档写当前schema7")
+	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 8, "启用轮值后的新档写当前schema8")
 	var raw_room: Dictionary = {}
 	for raw in saved["buildings"]:
 		if str(raw["kind"]) == "xiulian":
@@ -341,6 +341,8 @@ func _test_legacy_and_invalid_rotation_data() -> void:
 	for legacy in [6, 5]:
 		var old: Dictionary = good.duplicate(true)
 		old["schema"] = legacy
+		old["creation_caskets"] = int(old["storage_ring"].get(Defs.CASKET_OUTPUT, 0))
+		old["storage_ring"].erase(Defs.CASKET_OUTPUT)
 		var w_old = SimWorld.new()
 		_check(w_old.restore_from_save_dict(old), "带额外轮值键的 schema%d 仍按旧版规则加载" % legacy)
 		var old_room = null
@@ -349,7 +351,7 @@ func _test_legacy_and_invalid_rotation_data() -> void:
 				old_room = b
 		_check(old_room != null and old_room.occupant == first.index and not old_room.rotation_enabled and old_room.rotation_tier == -1, "schema%d 忽略新轮值字段，旧在室弟子继续正常修炼" % legacy)
 		var old_saved: Dictionary = w_old.to_save_dict()
-		_check(int(old_saved["schema"]) == 7 and not bool(old_saved["buildings"][0].get("rotation_enabled", true)) and int(old_saved["buildings"][0].get("rotation_tier", 0)) == -1, "旧档再存升级 schema7，不凭空启用自动轮值")
+		_check(int(old_saved["schema"]) == SimWorld.SAVE_SCHEMA and int(old_saved["schema"]) == 8 and not bool(old_saved["buildings"][0].get("rotation_enabled", true)) and int(old_saved["buildings"][0].get("rotation_tier", 0)) == -1, "旧档再存升级 schema8，不凭空启用自动轮值")
 		w_old.unassign_disciple(first.index)
 		for i in range(3):
 			w_old.step_tick()
@@ -413,3 +415,9 @@ func run_all(tree: SceneTree) -> int:
 	if failed > 0:
 		print("ROTATION MODEL FAILURES: %d" % failed)
 	return failed
+
+func _set_caskets(w, amount: int) -> void:
+	if amount > 0:
+		w.storage_ring.items[Defs.CASKET_OUTPUT] = amount
+	else:
+		w.storage_ring.items.erase(Defs.CASKET_OUTPUT)

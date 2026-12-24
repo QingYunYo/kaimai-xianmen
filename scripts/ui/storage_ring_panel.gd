@@ -10,6 +10,7 @@ const UITheme := preload("res://scripts/ui/ui_theme.gd")
 
 const GRID_SIDE := 5
 const ITEM_ICON_DIR := "res://art/inkvein_v1/sprites/items/"
+const CASKET_ICON_PATH := "res://assets/ui/storage/casket_of_creation.png"
 
 var _world = null
 var _selected = null
@@ -156,7 +157,8 @@ func _make_slot(slot_index: int) -> Button:
 func _icon_texture(item_id: String) -> Texture2D:
 	if _textures.has(item_id):
 		return _textures[item_id]
-	var path: String = ProjectSettings.globalize_path(ITEM_ICON_DIR + item_id + ".png")
+	var asset: String = CASKET_ICON_PATH if item_id == Defs.CASKET_OUTPUT else ITEM_ICON_DIR + item_id + ".png"
+	var path: String = ProjectSettings.globalize_path(asset)
 	if not FileAccess.file_exists(path):
 		return null
 	var img := Image.load_from_file(path)
@@ -175,13 +177,18 @@ func refresh(w, selected = null) -> void:
 	var ring = w.storage_ring if w != null else null
 	var used: int = ring.used_slots() if ring != null else 0
 	var capacity: int = ring.capacity_slots() if ring != null else Defs.STORAGE_RING_SLOTS
-	_used_label.text = Loc.tf("hud.ring.used", [used, capacity])
+	if w != null and int(w.pending_caskets) > 0:
+		_used_label.text = Loc.tf("hud.ring.used_pending", [used, capacity, int(w.pending_caskets)])
+	else:
+		_used_label.text = Loc.tf("hud.ring.used", [used, capacity])
 	_rule_label.text = Loc.t("hud.ring.rule")
 	_slot_items.clear()
 	_slot_amounts.clear()
 	_item_buttons.clear()
 	if ring != null:
-		for item in Defs.ITEMS.keys():
+		var stack_items: Array = [Defs.CASKET_OUTPUT]
+		stack_items.append_array(Defs.ITEMS.keys())
+		for item in stack_items:
 			var remaining: int = ring.count(str(item))
 			while remaining > 0:
 				var chunk: int = mini(remaining, Defs.STORAGE_STACK_CAP)
@@ -231,13 +238,18 @@ func refresh(w, selected = null) -> void:
 		amount_label.text = "×%d" % stack_count
 		amount_label.visible = true
 		btn.set_meta("item_id", item_id)
+		var item_label: String = Defs.item_name(item_id)
+		if item_id == Defs.CASKET_OUTPUT:
+			btn.disabled = true
+			btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			btn.tooltip_text = Loc.tf("hud.ring.slot_casket", [item_label, stack_count])
+			continue
 		var reason: String = w.ring_return_block_reason(selected, item_id) if w != null else "invalid_target"
 		var can_send: bool = reason == ""
 		btn.disabled = not can_send
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_send else Control.CURSOR_ARROW
 		icon.modulate = Color(1.0, 1.0, 1.0, 1.0 if can_send else 0.46)
 		amount_label.modulate = Color(1.0, 1.0, 1.0, 1.0 if can_send else 0.55)
-		var item_label: String = Defs.item_name(item_id)
 		if can_send:
 			btn.tooltip_text = Loc.tf("hud.ring.slot_ready", [item_label, stack_count])
 		else:

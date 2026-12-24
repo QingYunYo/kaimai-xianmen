@@ -91,9 +91,9 @@ func _run_main(tree: SceneTree, m) -> void:
 	for kind in new_tools:
 		hidden_ok = hidden_ok and not hud._tool_buttons[str(kind)].visible and not w.can_build(str(kind)) and not w.wuxing_unlocked()
 	_check(hidden_ok, "问道台尚未落成时三件新工具隐藏，域层也不允许建造")
-	var caskets_before: int = w.creation_caskets
+	var caskets_before: int = w.casket_count()
 	var denied: bool = w.place_building(Defs.TIANGONG_KIND, Vector2i(24, 30)) == null and w.place_building(Defs.QINGYA_PLOT_KIND, Vector2i(30, 30)) == null and w.place_building(Defs.CHIYANG_PLOT_KIND, Vector2i(36, 30)) == null
-	_check(denied and w.creation_caskets == caskets_before, "五行未开启时直接放置三设施均被拒绝且不扣匣")
+	_check(denied and w.casket_count() == caskets_before, "五行未开启时直接放置三设施均被拒绝且不扣匣")
 
 	# 以隔离夹具补齐前序历史；问道台仍须真实经按键与地图落成，才会打开五行。
 	_seed_earlier_progress(w)
@@ -103,7 +103,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._handle_key(_key(KEY_6))
 	m._on_left_click_tile(Vector2i(30, 22))
 	var terrace = w.wendao_building()
-	_check(terrace != null and w.wuxing_unlocked() and w.creation_caskets == 5, "真实落成问道台后五行司职开放，只扣落台的一枚营造匣")
+	_check(terrace != null and w.wuxing_unlocked() and w.casket_count() == 5, "真实落成问道台后五行司职开放，只扣落台的一枚营造匣")
 	m._refresh_hud()
 	var shown_ok: bool = true
 	for kind in new_tools:
@@ -119,7 +119,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	var qingya = w.building_at(Vector2i(30, 30))
 	_check(qingya != null and qingya.kind == Defs.QINGYA_PLOT_KIND and m.selected == qingya and m.tool_id == "", "点击落成青芽圃、耗一枚匣并自动选中退出工具")
 	m._refresh_hud()
-	_check(w.creation_caskets == 4 and int(w.stats["gardens_built"]) == 1 and str(w.current_guide().get("id", "")) == "casket_crafted", "只建一座圃即完成灵圃目标，下一目标为天工阁制匣")
+	_check(w.casket_count() == 4 and int(w.stats["gardens_built"]) == 1 and str(w.current_guide().get("id", "")) == "casket_crafted", "只建一座圃即完成灵圃目标，下一目标为天工阁制匣")
 	_check(hud._hint_label.text == Loc.t("hint.tiangong_build") and hud._wuxing_box.visible and hud._wuxing_box.is_visible_in_tree(), "尚无天工阁时提示按 7 落阁，选中的灵圃显示五行面板")
 	var qingya_expected: String = Loc.tf("hud.wuxing.qi_line", [Defs.root_name("wood"), 5]) + "\n" + Loc.tf("hud.wuxing.efficiency", [5, 100 + 5])
 	_check(hud._wuxing_info_label.text == qingya_expected and hud._wuxing_info_label.text.contains("+5%") and hud._wuxing_info_label.text.contains("105%"), "青芽圃显示木灵根气运加百分之五，总效率百分之一百零五")
@@ -140,7 +140,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._on_left_click_tile(Vector2i(18, 34))
 	var furnace = w.building_at(Vector2i(18, 34))
 	_check(chiyang != null and chiyang.kind == Defs.CHIYANG_PLOT_KIND and workshop != null and workshop.kind == Defs.TIANGONG_KIND and furnace != null and furnace.kind == "danlu", "赤阳圃、天工阁与对照丹炉都通过真实按键和地图点击落成")
-	_check(w.creation_caskets == 1 and int(w.stats["gardens_built"]) == 2 and int(w.stats["caskets_crafted"]) == 0, "四座新落设施共耗四匣，剩一枚；制匣统计尚未完成")
+	_check(w.casket_count() == 1 and int(w.stats["gardens_built"]) == 2 and int(w.stats["caskets_crafted"]) == 0, "四座新落设施共耗四匣，剩一枚；制匣统计尚未完成")
 	m._refresh_hud()
 	_check(hud._hint_label.text == Loc.t("hint.casket_crafting") and str(w.current_guide().get("id", "")) == "casket_crafted", "天工阁落成后提示准备灵石制匣，不直接跳过制作发奖")
 
@@ -218,19 +218,19 @@ func _run_main(tree: SceneTree, m) -> void:
 	m.selected = workshop
 	m._refresh_hud()
 	workshop.input_buf["lingshi"] = 2
-	var caskets_pre: int = w.creation_caskets
+	var caskets_pre: int = w.casket_count()
 	w.step_tick()
 	_check(workshop.crafting and int(workshop.input_buf.get("lingshi", 0)) == 0 and workshop.active_recipe_id == "zaoxia", "天工阁在下一真实刻接单并消耗两份灵石")
 	for i in range(198):
 		w.step_tick()
-	_check(workshop.crafting and int(workshop.output_buf.get(Defs.CASKET_OUTPUT, 0)) == 0 and w.creation_caskets == caskets_pre and int(w.stats["caskets_crafted"]) == 0, "第199刻仍在锻造，匣不入普通产出缓冲、不提前入宗门匣库")
+	_check(workshop.crafting and int(workshop.output_buf.get(Defs.CASKET_OUTPUT, 0)) == 0 and w.casket_count() == caskets_pre and int(w.stats["caskets_crafted"]) == 0, "第199刻仍在锻造，匣不入普通产出缓冲、不提前入宗门匣库")
 	m._drain_events()
 	w.step_tick()
-	_check(not workshop.crafting and w.creation_caskets == caskets_pre + 1 and int(w.stats["caskets_crafted"]) == 1 and int(workshop.total_produced.get(Defs.CASKET_OUTPUT, 0)) == 1, "第200刻照霞礼成：120%驻派效率把240刻缩至200刻，凡阶营造匣直接入宗门匣库")
+	_check(not workshop.crafting and w.casket_count() == caskets_pre + 1 and int(w.stats["caskets_crafted"]) == 1 and int(workshop.total_produced.get(Defs.CASKET_OUTPUT, 0)) == 1, "第200刻照霞礼成：120%驻派效率把240刻缩至200刻，凡阶营造匣直接入宗门匣库")
 	_check(int(workshop.output_buf.get(Defs.CASKET_OUTPUT, 0)) == 0 and int(w.stats.get(Defs.CASKET_OUTPUT, 0)) == 0, "营造匣不计入十一项灵物库存，天工阁也不把它当普通货物外运")
 	m._drain_events()
 	m._refresh_hud()
-	_check(hud._toast.text == Loc.tf("toast.casket_crafted", [1, w.creation_caskets]) and hud._toast.text.contains("营造匣 +1"), "完成时用真实事件提示营造匣增一枚并报当前匣库总数")
+	_check(hud._toast.text == Loc.tf("toast.casket_crafted", [1, w.casket_count()]) and hud._toast.text.contains("营造匣 +1"), "完成时用真实事件提示营造匣增一枚并报当前匣库总数")
 	_check(w.current_guide().is_empty() and w.guide_done.has("lingpu_built") and w.guide_done.has("casket_crafted") and w.guide_done.has("disciple_stationed"), "建圃、制匣、驻派三项目标都经真实行为达成并写入手札历史")
 	_check(hud._hint_label.text == Loc.t("hint.done") and hud._guide_title.text == Loc.t("guide.all_done") and hud._guide_title.text.contains("五行"), "全部十九目标奏功后手札显示五行归位总提示，不残留未完成旧目标")
 
@@ -293,11 +293,11 @@ func _run_main(tree: SceneTree, m) -> void:
 	# 整座拆阁只影响建筑与岗位；已制出的匣、历史与已召回弟子不回滚。
 	hud._station_buttons[1].pressed.emit()
 	m._refresh_hud()
-	var caskets_final: int = w.creation_caskets
+	var caskets_final: int = w.casket_count()
 	var crafted_final: int = int(w.stats["caskets_crafted"])
 	_check(m._demolish_single_tile(Vector2i(24, 30)) and w.building_at(Vector2i(24, 30)) == null and workshop.occupant == -1, "天工阁整座拆除后建筑与工位一并消失")
 	m._refresh_hud()
-	_check(w.creation_caskets == caskets_final + 1 and int(w.stats["caskets_crafted"]) == crafted_final and int(w.stats["gardens_built"]) == 2 and w.guide_done.has("casket_crafted"), "拆阁返一圈营造匣但已制造成果、建圃统计和手札历史均保留")
+	_check(w.casket_count() == caskets_final + 1 and int(w.stats["caskets_crafted"]) == crafted_final and int(w.stats["gardens_built"]) == 2 and w.guide_done.has("casket_crafted"), "拆阁返一圈营造匣但已制造成果、建圃统计和手札历史均保留")
 	_check(hud._wuxing_box.visible == false or m.selected == null, "拆去选中设施后不残留驻派面板")
 	_check(w.wuxing_unlocked() and int(w.stats["caskets_crafted"]) == crafted_final, "已解锁的五行规则不因拆阁回退，其他圃与丹炉仍可享加成")
 	m.set_process(true)

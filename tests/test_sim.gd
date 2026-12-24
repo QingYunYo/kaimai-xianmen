@@ -76,12 +76,12 @@ func _test_geometry() -> void:
 	_check(_w.can_build("julingzhen") and _w.can_build("danlu") and _w.can_build("xiulian"), "初始三种可建")
 	_check(not _w.can_build("julingshi") and not _w.can_build("lingtian"), "首破前不出聚灵石阵且灵田不可建")
 	var b = _w.place_building("julingzhen", Vector2i(25, 20))
-	_check(b != null and _w.creation_caskets == 5, "落位扣营造匣")
+	_check(b != null and _w.casket_count() == 5, "落位扣营造匣")
 	_check(not _w.can_place_building("danlu", Vector2i(26, 21)), "占位重叠拒绝")
 	_check(_w.place_belt(Vector2i(24, 20), Vector2i.RIGHT), "铺渠")
 	_check(not _w.can_place_building("danlu", Vector2i(23, 19)) and not _w.place_belt(Vector2i(24, 20), Vector2i(1, 1)), "灵渠占位与方向校验")
 	_check(_w.place_belt(Vector2i(24, 20), Vector2i.DOWN) and _w.belts[Vector2i(24, 20)].dir == Vector2i.DOWN, "已有灵渠可改向")
-	_check(_w.remove_building_at(Vector2i(25, 20)) and _w.creation_caskets == 6, "拆除返匣")
+	_check(_w.remove_building_at(Vector2i(25, 20)) and _w.casket_count() == 6, "拆除返匣")
 	_check(not _w.remove_building_at(Defs.LINGYAN_A_ORIGIN), "地标不可拆")
 
 
@@ -182,7 +182,7 @@ func _test_machine_buffers_and_recipes() -> void:
 	furnace.input_buf["chiyang_hua"] = 1
 	_check(not _w.set_danlu_recipe(furnace, "zhuji_dan"), "开炉中即使已解锁其他丹方也禁止切换")
 	_check(furnace.recipe_id == "juqi_dan" and furnace.active_recipe_id == "juqi_dan", "开炉中改方失败，当前方与在炼方不变")
-	_check(int(furnace.input_buf["chiyang_hua"]) == 1 and _w.storage_ring.used_slots() == 0, "在炼期间原料仍留炉前，未错误退入戒指")
+	_check(int(furnace.input_buf["chiyang_hua"]) == 1 and _w.storage_ring.count("chiyang_hua") == 0, "在炼期间原料仍留炉前，未错误退入戒指")
 	_tick(50)
 	_check(int(furnace.output_buf["juqi_dan"]) == 1 and int(furnace.output_buf["zhuji_dan"]) == 0, "旧方第60刻交付聚气丹")
 	_check(not furnace.crafting and furnace.recipe_id == "juqi_dan" and int(furnace.input_buf["chiyang_hua"]) == 1, "出炉当刻仍保持原方与炉前余料")
@@ -272,7 +272,7 @@ func _test_vein_and_boost() -> void:
 func _test_cultivation_and_rewards() -> void:
 	_fresh()
 	var room = _w.place_building("xiulian", Vector2i(25, 20))
-	_check(room != null and int(_w.creation_caskets) == 5, "修炼室落位扣匣")
+	_check(room != null and int(_w.casket_count()) == 5, "修炼室落位扣匣")
 	var d = _w.disciples[0]
 	_check(not _w.skip_breakthrough(0) and room.occupant == -1, "未破境不可跳过；新室空置")
 	_check(_w.assign_disciple(0, room) and d.assigned_room == room and room.occupant == 0, "首位弟子入室")
@@ -301,7 +301,7 @@ func _test_cultivation_and_rewards() -> void:
 	_tick()
 	_check(d.phase == "idle" and d.realm_tier == 1 and d.realm == "zhuji" and d.cultivation == 0, "自动结算筑基，修为清零")
 	_check(d.assigned_room == null and room.occupant == -1 and not room.crafting, "结算后离室腾房")
-	_check(_w.sect_first_breakthrough_done and _w.creation_caskets == 11, "首位破境奖六匣：5+6=11")
+	_check(_w.sect_first_breakthrough_done and _w.casket_count() == 11, "首位破境奖六匣：5+6=11")
 	_check(int(_w.stats["second_breakthroughs"]) == 0 and _w.pending_cards.size() == 1, "首位只发首次荣誉卡")
 	var card: Dictionary = _w.pending_cards[0]
 	_check(card["type"] == "first_breakthrough" and card["honor_id"] == "shuangbi" and int(card["caskets"]) == 6 and int(card["disciple"]) == 0, "双璧荣誉卡内容")
@@ -320,12 +320,12 @@ func _test_second_disciple() -> void:
 	while _w.disciples[0].phase != "breaking" and guard < 1500:
 		_tick()
 		guard += 1
-	_check(_w.skip_breakthrough(0) and _w.sect_first_breakthrough_done and _w.creation_caskets == 11, "跳过演出仍结算首破与六匣")
+	_check(_w.skip_breakthrough(0) and _w.sect_first_breakthrough_done and _w.casket_count() == 11, "跳过演出仍结算首破与六匣")
 	_check(_w.pending_cards.size() == 1 and str(_w.pending_cards[0]["id"]).begins_with("honor:first:"), "首破荣誉卡待确认")
 	_check(_w.acknowledge_card(str(_w.pending_cards[0]["id"])), "确认首破荣誉卡")
 	_w.drain_events()
 	var room2 = _w.place_building("xiulian", Vector2i(29, 20))
-	_check(room2 != null and int(_w.creation_caskets) == 10, "第二室再扣一匣")
+	_check(room2 != null and int(_w.casket_count()) == 10, "第二室再扣一匣")
 	var d = _w.disciples[1]
 	_check(_w.assign_disciple(1, room2), "次徒入第二室")
 	_w.place_belt(Vector2i(29, 22), Vector2i.RIGHT)
@@ -341,7 +341,7 @@ func _test_second_disciple() -> void:
 	_check(_w.belts[Vector2i(29, 22)].item == "" and int(room2.input_buf["zhuji_dan"]) == 0, "候丹时仍能从相邻渠取筑基丹")
 	_check(d.phase == "breaking" and not d.waiting_for_pill and int(_w.stats["zhuji_dan_consumed"]) == 2, "次徒消耗渠中筑基丹入破境")
 	_check(_w.skip_breakthrough(1) and d.realm_tier == 1, "次徒破境可跳过演出")
-	_check(int(_w.stats["second_breakthroughs"]) == 1 and _w.creation_caskets == 10, "次徒破境计次且不发额外营造匣")
+	_check(int(_w.stats["second_breakthroughs"]) == 1 and _w.casket_count() == 10, "次徒破境计次且不发额外营造匣")
 	_check(_w.pending_cards.size() == 1 and _w.pending_cards[0]["type"] == "second_breakthrough" and _w.pending_cards[0]["honor_id"] == "shuangbi", "次徒补发双璧荣誉卡")
 	_check(int(_w.stats["zhuji_dan_crafted"]) == 0 and not _w.guide_done.has("zhuji_dan") and _w.guide_done.has("second"), "次徒破境不冒充玩家炼丹，G09入札")
 	var found_settle: bool = false
@@ -356,7 +356,7 @@ func _test_full_playthrough() -> void:
 	var j1 = _w.place_building("julingzhen", Vector2i(17, 24))
 	var danlu = _w.place_building("danlu", Vector2i(29, 24))
 	var room = _w.place_building("xiulian", Vector2i(29, 27))
-	_check(j1 != null and danlu != null and room != null and _w.creation_caskets == 3, "新局用三枚凡匣建成第一条聚气丹产线")
+	_check(j1 != null and danlu != null and room != null and _w.casket_count() == 3, "新局用三枚凡匣建成第一条聚气丹产线")
 	_check(danlu.recipe_id == "" and not danlu.crafting and _w.set_danlu_recipe(danlu, "juqi_dan"), "全流程实际操作：先手选炼制聚气丹，再开始进料生产")
 	var routes: Dictionary = {
 		Vector2i(17, 23): Vector2i.DOWN,
@@ -385,7 +385,7 @@ func _test_full_playthrough() -> void:
 	for tile in routes.keys():
 		if _w.place_belt(tile, routes[tile]):
 			laid += 1
-	_check(laid == 51 and _w.belts.size() == 51 and _w.creation_caskets == 3, "按规划铺好五十一格灵渠且不耗营造匣: %d" % laid)
+	_check(laid == 51 and _w.belts.size() == 51 and _w.casket_count() == 3, "按规划铺好五十一格灵渠且不耗营造匣: %d" % laid)
 	_check(_w.assign_disciple(0, room), "首位弟子入室，掌门遗丹尚待修为圆满")
 	var first = _w.disciples[0]
 	var second = _w.disciples[1]
@@ -403,7 +403,7 @@ func _test_full_playthrough() -> void:
 			first_tick = i + 1
 			j2 = _w.place_building("julingzhen", Vector2i(35, 19))
 			julingshi = _w.place_building("julingshi", Vector2i(42, 17))
-			_check(j2 != null and julingshi != null and _w.creation_caskets == 7, "首位筑基礼匣到账后买到第二座聚灵阵与聚灵石阵")
+			_check(j2 != null and julingshi != null and _w.casket_count() == 7, "首位筑基礼匣到账后买到第二座聚灵阵与聚灵石阵")
 			_check(_w.assign_disciple(1, room), "首位破境离室后次徒可入同一修炼室")
 		if j2 != null and not switched and int(_w.stats.get("juqi_dan", 0)) >= 20 and not danlu.crafting:
 			switched = _w.set_danlu_recipe(danlu, "zhuji_dan")
@@ -423,7 +423,7 @@ func _test_full_playthrough() -> void:
 	_check(int(_w.stats.get("lingshi_offered", 0)) == 20 and _w.vein_progress == 20 and _w.vein_awake, "二十枚玩家所炼灵石经灵渠送达并点亮泉眼: %d" % int(_w.stats.get("lingshi_offered", 0)))
 	_check(_w.guide_done.has("sect") and str(_w.current_guide().get("id", "")) == "peiyuan_dan", "G01–G10 自然全部入札，手札接续首位金丹篇")
 	_check(_w.pending_cards.size() == 2 and str(_w.pending_cards[0]["type"]) == "first_breakthrough" and str(_w.pending_cards[1]["type"]) == "second_breakthrough", "两次破境各留一张未确认奖励卡，进度不依赖点卡")
-	_check(_w.creation_caskets == 7 and int(_w.stats.get("second_breakthroughs", 0)) == 1, "全流程只发两次礼匣与一项永久荣誉，没有额外产能奖励")
+	_check(_w.casket_count() == 7 and int(_w.stats.get("second_breakthroughs", 0)) == 1, "全流程只发两次礼匣与一项永久荣誉，没有额外产能奖励")
 	_check(completed_tick > 0 and float(completed_tick) * Defs.TICK <= 330.0, "纯模拟自然通关时间在约五分钟目标内: tick=%d (%.1f s)" % [completed_tick, float(completed_tick) * Defs.TICK])
 	print("M2-A E2E: completed at tick %d (%.1f s), first=%d, second=%d, juqi=%d, crafted zhuji=%d, offered lingshi=%d" % [completed_tick, float(completed_tick) * Defs.TICK, first_tick, second_tick, int(_w.stats.get("juqi_dan", 0)), int(_w.stats.get("zhuji_dan_crafted", 0)), int(_w.stats.get("lingshi_offered", 0))])
 
@@ -442,7 +442,7 @@ func _test_skip_and_remove() -> void:
 	_tick(10)
 	_check(d.cultivation == snapshot, "离室不服丹")
 	_check(_w.assign_disciple(0, room) and _w.remove_building_at(Vector2i(25, 20)), "非破境可拆室返匣")
-	_check(d.assigned_room == null and d.cultivation == snapshot and _w.creation_caskets == 6, "拆室保留修为并返一匣")
+	_check(d.assigned_room == null and d.cultivation == snapshot and _w.casket_count() == 6, "拆室保留修为并返一匣")
 
 
 func _test_production_advisor() -> void:
@@ -823,7 +823,7 @@ func _test_m3_alpha() -> void:
 	_check(int(_w.stats.get("juqi_dan_consumed", 0)) == 0 and int(room.input_buf["juqi_dan"]) == 2, "筑基全过程不误耗室内留存的聚气丹")
 	_check(zhuji_d.phase == "breaking" and int(zhuji_d.realm_tier) == 1 and zhuji_d.waiting_for_pill == false, "修为圆满时专用槽已有凝金丹，自动进入结丹演出而不空等")
 	_check(_w.guide_done.has("peiyuan_cultivation") and not _w.guide_done.has("jindan"), "服满十二枚培元丹手札完成，但演出未结算不提前记结丹成功")
-	var caskets_before: int = _w.creation_caskets
+	var caskets_before: int = _w.casket_count()
 	var cards_before: int = _w.pending_cards.size()
 	var events_before: Array = _w.drain_events()
 	var began := false
@@ -836,7 +836,7 @@ func _test_m3_alpha() -> void:
 	_tick()
 	_check(zhuji_d.realm_tier == 2 and zhuji_d.realm == "jindan" and zhuji_d.phase == "idle" and zhuji_d.assigned_room == null, "第40息自然结算为金丹并退出修炼室")
 	_check(int(room.occupant) == -1 and not room.crafting and int(zhuji_d.cultivation) == 0 and int(zhuji_d.buffer_level) == 0, "结丹后修炼室释放，修为与药力缓冲清零")
-	_check(_w.creation_caskets == caskets_before and _w.pending_cards.size() == cards_before, "结丹不重复发放首次破境营造匣或荣誉卡")
+	_check(_w.casket_count() == caskets_before and _w.pending_cards.size() == cards_before, "结丹不重复发放首次破境营造匣或荣誉卡")
 	_check(int(_w.stats.get("jindan_breakthroughs", 0)) == 1 and int(_w.stats.get("second_breakthroughs", 0)) == 0 and _w.guide_done.has("jindan"), "结丹单独计次并完成首位金丹手札")
 	_check(Defs.cultivation_rule(zhuji_d.realm_tier).is_empty() and not _w.assign_disciple(0, room), "金丹境后续道途未开放前不回流修炼室")
 	var reached := false

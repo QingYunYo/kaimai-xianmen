@@ -1,5 +1,5 @@
 extends RefCounted
-## 随身储物戒：同类物品按堆叠上限占格，不保存机器缓冲或货币类营造匣。
+## 随身储物戒：同类物品按堆叠上限占格；营造匣也是其中一种真实库存，不再另设钱包。
 
 const Defs := preload("res://scripts/sim/game_defs.gd")
 
@@ -32,7 +32,7 @@ func capacity_slots() -> int:
 
 
 func free_slots() -> int:
-	return capacity_slots() - used_slots()
+	return maxi(0, capacity_slots() - used_slots())
 
 
 func _added_slots(item: String, amount: int) -> int:
@@ -42,8 +42,18 @@ func _added_slots(item: String, amount: int) -> int:
 	return _slots_for(have + amount) - _slots_for(have)
 
 
+func max_addable(item: String) -> int:
+	if not Defs.is_storable_item(item):
+		return 0
+	var have: int = count(item)
+	var stack_room: int = 0
+	if have > 0 and have % Defs.STORAGE_STACK_CAP != 0:
+		stack_room = Defs.STORAGE_STACK_CAP - have % Defs.STORAGE_STACK_CAP
+	return stack_room + free_slots() * Defs.STORAGE_STACK_CAP
+
+
 func can_add(item: String, amount: int) -> bool:
-	if amount <= 0 or not Defs.ITEMS.has(item):
+	if amount <= 0 or not Defs.is_storable_item(item):
 		return false
 	return _added_slots(item, amount) <= free_slots()
 
@@ -51,10 +61,13 @@ func can_add(item: String, amount: int) -> bool:
 func can_add_many(amounts: Dictionary) -> bool:
 	var added: int = 0
 	for key in amounts.keys():
-		if typeof(key) != TYPE_STRING or not Defs.ITEMS.has(str(key)):
+		if typeof(key) != TYPE_STRING or not Defs.is_storable_item(str(key)):
 			return false
-		var amount: int = int(amounts[key])
-		if amount <= 0:
+		var raw_amount = amounts[key]
+		if typeof(raw_amount) not in [TYPE_INT, TYPE_FLOAT]:
+			return false
+		var amount: int = int(raw_amount)
+		if amount <= 0 or float(amount) != float(raw_amount):
 			return false
 		added += _added_slots(str(key), amount)
 	return added <= free_slots()
@@ -92,12 +105,16 @@ func to_save() -> Dictionary:
 	return items.duplicate(true)
 
 
-func restore(raw) -> bool:
+func restore(raw, allow_casket: bool = true, allow_over_capacity: bool = false) -> bool:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return false
 	var candidate := {}
 	for key in raw.keys():
-		if typeof(key) != TYPE_STRING or not Defs.ITEMS.has(str(key)):
+		if typeof(key) != TYPE_STRING:
+			return false
+		var item_id: String = str(key)
+		var accepted: bool = Defs.ITEMS.has(item_id) or (allow_casket and item_id == Defs.CASKET_OUTPUT)
+		if not accepted:
 			return false
 		var value = raw[key]
 		if typeof(value) not in [TYPE_INT, TYPE_FLOAT]:
@@ -105,9 +122,27 @@ func restore(raw) -> bool:
 		var amount: int = int(value)
 		if amount <= 0 or float(amount) != float(value):
 			return false
-		candidate[str(key)] = amount
+		candidate[item_id] = amount
 	items = candidate
-	if used_slots() > capacity_slots():
+	var overcap: bool = used_slots() > capacity_slots()
+	if overcap != allow_over_capacity:
 		items.clear()
 		return false
+	if overcap:
+		var ordinary_slots: int = 0
+		for item in items.keys():
+			if item != Defs.CASKET_OUTPUT:
+				ordinary_slots += _slots_for(int(items[item]))
+		if not items.has(Defs.CASKET_OUTPUT) or ordinary_slots > capacity_slots():
+			items.clear()
+			return false
+	return true
+
+
+## 旧档把营造匣另存为钱包。合并进已满的戒时暂许超格，确保不吞旧资产；腾格前不能继续添新堆。
+func adopt_legacy_caskets(amount: int) -> bool:
+	if amount < 0 or items.has(Defs.CASKET_OUTPUT):
+		return false
+	if amount > 0:
+		items[Defs.CASKET_OUTPUT] = amount
 	return true
