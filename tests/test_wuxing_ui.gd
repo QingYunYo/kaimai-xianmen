@@ -127,7 +127,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	for sb in hud._station_buttons:
 		garden_buttons_hidden = garden_buttons_hidden and not sb.visible
 	_check(garden_buttons_hidden, "灵圃只享气运，不出现驻派按钮")
-	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.garden_base", [6])) and hud._status_label.text.contains("青芽草"), "灵圃详情给出青芽草生长读数与六秒基础周期")
+	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.garden_base", [6])) and hud._status_label.text.contains("青芽草"), "灵圃详情给出青芽草生长读数与六天基础周期")
 
 	# 真实按键营造赤阳圃与天工阁，再按 3 放一座既有丹炉用于两处驻派对照。
 	m._handle_key(_key(KEY_9))

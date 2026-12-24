@@ -1767,10 +1767,6 @@ func _refresh_codex(w) -> void:
 	_codex_body.text = "\n".join(lines)
 
 
-func _period_seconds(ticks: int) -> int:
-	return int(round(float(ticks) * Defs.TICK))
-
-
 func _recipe_formula(recipe_id: String) -> String:
 	var rec: Dictionary = Defs.RECIPES[recipe_id]
 	var reactants: PackedStringArray = []
@@ -1779,8 +1775,8 @@ func _recipe_formula(recipe_id: String) -> String:
 	var products: PackedStringArray = []
 	for oid in rec["outputs"]:
 		products.append("%s×%d" % [Defs.item_name(str(oid)), int(rec["outputs"][oid])])
-	var seconds: int = int(round(float(rec["period_ticks"]) * Defs.TICK))
-	return "%s → %s（%d 秒）" % [" + ".join(reactants), " + ".join(products), seconds]
+	var days: int = int(round(float(rec["period_days"])))
+	return "%s → %s（%d 天）" % [" + ".join(reactants), " + ".join(products), days]
 
 
 func is_codex_open() -> bool:
@@ -2009,9 +2005,9 @@ func _describe(b, w) -> Dictionary:
 	if cat == "wendao":
 		var lianqi_count: int = w.disciple_count_at_tier(0)
 		var lianqi_cap: int = w.disciple_capacity_for_tier(0)
-		lines.append(Loc.tf("hud.desc.wendao_next", [int(ceil(w.wendao_seconds_left()))]))
+		lines.append(Loc.tf("hud.desc.wendao_next", [int(ceil(w.wendao_days_left()))]))
 		lines.append(Loc.tf("hud.desc.wendao_capacity", [lianqi_count, lianqi_cap]))
-		lines.append(Loc.tf("hud.desc.wendao_rule", [int(round(float(Defs.WENDAO_PERIOD_TICKS) * Defs.TICK))]))
+		lines.append(Loc.tf("hud.desc.wendao_rule", [int(round(float(Defs.WENDAO_PERIOD_DAYS)))]))
 		if w.wendao_candidate.is_empty():
 			status = Loc.t("hud.desc.wendao_waiting")
 			color = Defs.COL_GOLD
@@ -2026,22 +2022,22 @@ func _describe(b, w) -> Dictionary:
 			status = Loc.t("hud.desc.lingyan_b_sleeping")
 			color = Defs.COL_TEXT_DIM
 		else:
-			var period: int = Defs.source_ticks(float(def["period"]), w.vein_awake)
+			var period: int = Defs.source_ticks(float(def["period_days"]), w.vein_awake)
 			var pct: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, period)))
 			status = Loc.tf("hud.desc.source_progress", [mini(pct, 100), Defs.item_name("qi"), int(b.output_buf.get("qi", 0))])
 			color = Defs.COL_OK
 	elif cat == "garden":
 		var out_id: String = str(def["output"])
-		var grow_period: int = int(def["period_ticks"])
+		var grow_period: int = Defs.days_to_ticks(float(def["period_days"]))
 		var grow_pct: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, grow_period)))
 		status = Loc.tf("hud.desc.wild_progress", [mini(grow_pct, 100), Defs.item_name(out_id), int(b.output_buf.get(out_id, 0))])
 		lines.append(Loc.tf("hud.desc.wild_buffer", [Defs.item_name(out_id), int(b.output_buf.get(out_id, 0)), Defs.OUTPUT_BUFFER_CAP]))
 		lines.append(Loc.tf("hud.desc.wild_total", [Defs.item_name(out_id), int(b.total_produced.get(out_id, 0))]))
-		lines.append(Loc.tf("hud.desc.garden_base", [int(round(float(grow_period) * Defs.TICK))]))
+		lines.append(Loc.tf("hud.desc.garden_base", [int(round(float(def["period_days"])))]))
 		color = Defs.COL_OK
 	elif cat == "wild":
 		var out_id: String = str(def["output"])
-		var grow_period: int = int(def["period_ticks"])
+		var grow_period: int = Defs.days_to_ticks(float(def["period_days"]))
 		var grow_pct: int = int(100.0 * float(b.progress_ticks) / float(maxi(1, grow_period)))
 		status = Loc.tf("hud.desc.wild_progress", [mini(grow_pct, 100), Defs.item_name(out_id), int(b.output_buf.get(out_id, 0))])
 		lines.append(Loc.tf("hud.desc.wild_buffer", [Defs.item_name(out_id), int(b.output_buf.get(out_id, 0)), Defs.OUTPUT_BUFFER_CAP]))
@@ -2132,7 +2128,7 @@ func _describe(b, w) -> Dictionary:
 			if not rule.is_empty() and d.phase != "breaking":
 				var daily: String = str(rule["daily_item"])
 				var special: String = str(rule["breakthrough_item"])
-				lines.append(Loc.tf("hud.desc.realm_rule", [_period_seconds(int(rule["serve_period"])), Defs.item_name(daily), int(rule["daily_gain"]), int(rule["cap"]), Defs.item_name(special)]))
+				lines.append(Loc.tf("hud.desc.realm_rule", [int(round(float(rule["serve_period_days"]))), Defs.item_name(daily), int(rule["daily_gain"]), int(rule["cap"]), Defs.item_name(special)]))
 				if int(d.buffer_level) > 0 or int(b.input_buf.get(daily, 0)) > 0:
 					lines.append(Loc.tf("hud.desc.daily_intake", [int(d.buffer_level), Defs.PILL_BUFFER_CAP, int(b.input_buf.get(daily, 0))]))
 				if d.cultivation >= int(rule["cap"]):

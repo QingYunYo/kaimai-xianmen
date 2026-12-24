@@ -86,8 +86,8 @@ func _test_unlock_and_definitions() -> void:
 	_check(_w.belt_bonus_percent() == 0, "解锁前灵渠没有水行加成")
 	_check(_w.stats.get("gardens_built", -1) == 0 and _w.stats.get("caskets_crafted", -1) == 0 and _w.stats.get("station_assigned", -1) == 0, "三项新累计为零")
 	_check(Defs.BUILDING_KINDS["tiangong_ge"].get("stationable", false) and Defs.BUILDING_KINDS["danlu"].get("stationable", false), "丹炉、天工阁可驻派")
-	_check(Defs.RECIPES["zaoxia"]["period_ticks"] == 240 and Defs.RECIPES["zaoxia"]["inputs"] == {"lingshi": 2} and Defs.RECIPES["zaoxia"]["outputs"] == {Defs.CASKET_OUTPUT: 1}, "照霞配方二灵石、二十四秒、一凡阶营造匣")
-	_check(Defs.BUILDING_KINDS["qingya_lingpu"]["period_ticks"] == 60 and Defs.BUILDING_KINDS["chiyang_lingpu"]["period_ticks"] == 80, "两座灵圃沿用六十、八十刻生产节奏")
+	_check(Defs.RECIPES["zaoxia"]["period_days"] == 24 and Defs.RECIPES["zaoxia"]["inputs"] == {"lingshi": 2} and Defs.RECIPES["zaoxia"]["outputs"] == {Defs.CASKET_OUTPUT: 1}, "照霞配方二灵石、二十四天、一凡阶营造匣")
+	_check(Defs.BUILDING_KINDS["qingya_lingpu"]["period_days"] == 6 and Defs.BUILDING_KINDS["chiyang_lingpu"]["period_days"] == 8, "两座灵圃沿用六天、八天生产节奏")
 	_check(Defs.BUILD_ORDER.size() == 9 and Defs.BUILD_ORDER[6] == Defs.TIANGONG_KIND and Defs.BUILD_ORDER[7] == Defs.QINGYA_PLOT_KIND and Defs.BUILD_ORDER[8] == Defs.CHIYANG_PLOT_KIND, "工具栏原六项不变，末尾追加三座新设施")
 	_check(Defs.all_guides().size() == 19 and Defs.WUXING_GUIDE.size() == 3 and Defs.WUXING_GUIDE[0]["id"] == "lingpu_built" and Defs.WUXING_GUIDE[1]["id"] == "casket_crafted" and Defs.WUXING_GUIDE[2]["id"] == "disciple_stationed", "原十六目标不改，末尾追加灵圃、制匣、驻派三目标")
 	var caskets: int = _w.casket_count()
@@ -377,7 +377,7 @@ func _test_tiangong_dual_element_speed() -> void:
 	_tick(170)
 	_check(workshop.crafting and workshop.progress_ticks == 215 and workshop.bonus_units == 90 and _w.stats["caskets_crafted"] == 0, "27%临时驻派加成：170刻时进度215、余量90，未到工期不产出")
 	_tick(20)
-	_check(not workshop.crafting and workshop.progress_ticks == 0 and _w.stats["caskets_crafted"] == 1 and _w.casket_count() == 5, "27%驻派加成使实际工期缩至约19秒并真实入账一匣")
+	_check(not workshop.crafting and workshop.progress_ticks == 0 and _w.stats["caskets_crafted"] == 1 and _w.casket_count() == 5, "27%驻派加成使实际工期缩至约1.9天并真实入账一匣")
 
 
 func _test_garden_neutral_and_boost() -> void:

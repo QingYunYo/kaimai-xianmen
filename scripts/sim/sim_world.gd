@@ -192,8 +192,8 @@ func _recipes_for_kind(kind: String) -> Array[String]:
 	return out
 
 
-func elapsed_time() -> float:
-	return float(elapsed_ticks) * Defs.TICK
+func elapsed_days() -> float:
+	return Defs.ticks_to_days(float(elapsed_ticks))
 
 
 func in_bounds(tile: Vector2i) -> bool:
@@ -388,10 +388,10 @@ func belt_bonus_percent() -> int:
 	return root_qi_percent("water")
 
 
-func wendao_seconds_left() -> float:
+func wendao_days_left() -> float:
 	if wendao_building() == null or not wendao_cycle_started:
 		return 0.0
-	return float(maxi(0, Defs.WENDAO_PERIOD_TICKS - wendao_phase_ticks)) * Defs.TICK
+	return Defs.ticks_to_days(float(maxi(0, Defs.wendao_period_ticks() - wendao_phase_ticks)))
 
 
 func wendao_candidate_name() -> String:
@@ -514,7 +514,7 @@ func _step_wendao(_b: Building) -> void:
 			events.append({"type": "wendao_stone_received", "amount": 1, "stored": wendao_stones})
 			break
 	wendao_phase_ticks += 1
-	if wendao_phase_ticks >= Defs.WENDAO_PERIOD_TICKS:
+	if wendao_phase_ticks >= Defs.wendao_period_ticks():
 		wendao_phase_ticks = 0
 		_generate_wendao_candidate()
 
@@ -1017,7 +1017,8 @@ func _step_machine(b: Building) -> void:
 	if b.crafting:
 		var active: String = b.active_recipe_id if b.active_recipe_id != "" else b.recipe_id
 		var rec: Dictionary = Defs.RECIPES[active]
-		if _advance_work(b, building_bonus_percent(b), int(rec["period_ticks"])):
+		var period: int = Defs.recipe_period_ticks(rec)
+		if _advance_work(b, building_bonus_percent(b), period):
 			var ring_ready: bool = true
 			for item in rec["outputs"].keys():
 				if str(item) == Defs.CASKET_OUTPUT and not storage_ring.can_add(str(item), int(rec["outputs"][item])):
@@ -1043,7 +1044,7 @@ func _step_machine(b: Building) -> void:
 				b.bonus_units = 0
 				b.active_recipe_id = ""
 			else:
-				b.progress_ticks = int(rec["period_ticks"])
+				b.progress_ticks = period
 				b.bonus_units = 0
 	_push_outputs(b)
 
@@ -1090,7 +1091,7 @@ func _step_source(b: Building) -> void:
 	if b.kind == "lingyan_b" and not sect_first_breakthrough_done:
 		return
 	var out_item: String = str(Defs.BUILDING_KINDS[b.kind]["output"])
-	var period: int = Defs.source_ticks(float(Defs.BUILDING_KINDS[b.kind]["period"]), vein_awake)
+	var period: int = Defs.source_ticks(float(Defs.BUILDING_KINDS[b.kind]["period_days"]), vein_awake)
 	var nxt: int = b.progress_ticks + 1
 	if nxt >= period:
 		if int(b.output_buf.get(out_item, 0)) < Defs.OUTPUT_BUFFER_CAP:
@@ -1109,7 +1110,7 @@ func _step_source(b: Building) -> void:
 func _step_wild(b: Building) -> void:
 	var def: Dictionary = Defs.BUILDING_KINDS[b.kind]
 	var out_item: String = str(def["output"])
-	var period: int = int(def["period_ticks"])
+	var period: int = Defs.days_to_ticks(float(def["period_days"]))
 	if b.progress_ticks + 1 >= period:
 		if int(b.output_buf.get(out_item, 0)) < Defs.OUTPUT_BUFFER_CAP:
 			b.progress_ticks = 0
@@ -1127,7 +1128,7 @@ func _step_wild(b: Building) -> void:
 func _step_garden(b: Building) -> void:
 	var def: Dictionary = Defs.BUILDING_KINDS[b.kind]
 	var out_item: String = str(def["output"])
-	var period: int = int(def["period_ticks"])
+	var period: int = Defs.days_to_ticks(float(def["period_days"]))
 	if b.progress_ticks >= period:
 		if int(b.output_buf.get(out_item, 0)) >= Defs.OUTPUT_BUFFER_CAP:
 			_push_outputs(b)
@@ -1208,7 +1209,7 @@ func _step_cultivation(b: Building) -> void:
 			d.phase = "idle"
 		else:
 			d.progress_ticks += 1
-			if d.progress_ticks >= int(rule["serve_period"]):
+			if d.progress_ticks >= Defs.days_to_ticks(float(rule["serve_period_days"])):
 				d.progress_ticks = 0
 				d.buffer_level -= 1
 				d.cultivation = mini(cap, d.cultivation + int(rule["daily_gain"]))
@@ -1272,9 +1273,9 @@ func _try_breakthrough(b: Building, d: Disciple) -> void:
 
 func _step_breaking(d: Disciple) -> void:
 	d.breakthrough_ticks += 1
-	if d.breakthrough_ticks > Defs.ticks(Defs.BREAKTHROUGH_CHARGE):
+	if d.breakthrough_ticks > Defs.days_to_ticks(Defs.BREAKTHROUGH_CHARGE_DAYS):
 		d.breakthrough_stage = "burst"
-	if d.breakthrough_ticks >= Defs.ticks(Defs.BREAKTHROUGH_CHARGE) + Defs.ticks(Defs.BREAKTHROUGH_BURST):
+	if d.breakthrough_ticks >= Defs.days_to_ticks(Defs.BREAKTHROUGH_CHARGE_DAYS) + Defs.days_to_ticks(Defs.BREAKTHROUGH_BURST_DAYS):
 		_settle_breakthrough(d)
 
 
@@ -1580,11 +1581,11 @@ func step_tick() -> void:
 			"wendao":
 				_step_wendao(b)
 	_step_belts()
-	# 新入册、被召回或刚解除驻派的合格弟子，从下一息起可补入轮值空室。
+	# 新入册、被召回或刚解除驻派的合格弟子，从下一次轮值检查起可补入空室。
 	for b in buildings:
 		if b.kind == "xiulian" and b.rotation_enabled and int(b.occupant) == -1:
 			_fill_room_rotation(b)
-	if vein_awake and vein_wake_ticks < Defs.VEIN_WAKE_TICKS:
+	if vein_awake and vein_wake_ticks < Defs.days_to_ticks(Defs.VEIN_WAKE_DAYS):
 		vein_wake_ticks += 1
 	_sync_guides()
 
@@ -1730,7 +1731,7 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	sect_first_reserved = bool(data.get("sect_first_reserved", true))
 	vein_progress = vp
 	vein_awake = bool(data["vein_awake"])
-	vein_wake_ticks = clampi(int(data.get("vein_wake_ticks", 0)), 0, Defs.VEIN_WAKE_TICKS)
+	vein_wake_ticks = clampi(int(data.get("vein_wake_ticks", 0)), 0, Defs.days_to_ticks(Defs.VEIN_WAKE_DAYS))
 	zhuji_stock = clampi(int(data.get("zhuji_stock", 0)), 0, 1)
 	for id in data.get("guide_done", []):
 		var gid: String = str(id)
@@ -1758,7 +1759,7 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		var phase: int = int(wr["phase_ticks"])
 		var stones: int = int(wr["stones"])
 		var rng_state: int = int(wr["rng_state"])
-		if phase < 0 or phase >= Defs.WENDAO_PERIOD_TICKS or stones < 0 or stones > Defs.WENDAO_STONE_CAP or rng_state <= 0 or rng_state > 0xffffffff:
+		if phase < 0 or phase >= Defs.wendao_period_ticks() or stones < 0 or stones > Defs.WENDAO_STONE_CAP or rng_state <= 0 or rng_state > 0xffffffff:
 			_restore_failed()
 			return false
 		var pending_root: String = str(root_raw)

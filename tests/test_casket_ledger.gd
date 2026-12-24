@@ -96,7 +96,7 @@ func _test_workshop_stall() -> Array:
 	var ws = w.place_building(Defs.TIANGONG_KIND, B)
 	_check(ws != null and w.casket_count() == 5, "天工阁从真实库存扣一枚后落成")
 	_check(w.return_ring_item(ws, "lingshi") and w.return_ring_item(ws, "lingshi"), "逐份送回两份灵石作为一炉真实投入")
-	var period: int = int(Defs.RECIPES["zaoxia"]["period_ticks"])
+	var period: int = Defs.recipe_period_ticks(Defs.RECIPES["zaoxia"])
 	w.step_tick()
 	_check(ws.crafting and ws.progress_ticks == 1 and w.storage_ring.count("lingshi") == 0 and ws.input_buf.get("lingshi", 0) == 0, "开工时消耗炉前两份灵石")
 	_fill_ring(w, 100)
@@ -115,7 +115,7 @@ func _test_workshop_stall() -> Array:
 	w.storage_ring.items[str(Defs.ITEMS.keys()[0])] = 100
 	w.step_tick()
 	var ev: Dictionary = _last_event(w, "casket_crafted")
-	_check(not ws.crafting and ws.progress_ticks == 0 and ws.active_recipe_id == "" and w.casket_count() == 101 and w.storage_ring.used_slots() == 24, "出现空位后的下一息自动入戒一枚并恢复空闲")
+	_check(not ws.crafting and ws.progress_ticks == 0 and ws.active_recipe_id == "" and w.casket_count() == 101 and w.storage_ring.used_slots() == 24, "出现空位后的次日自动入戒一枚并恢复空闲")
 	_check(int(w.stats["caskets_crafted"]) == 1 and int(ws.total_produced[Defs.CASKET_OUTPUT]) == 1 and int(ws.output_buf.get(Defs.CASKET_OUTPUT, 0)) == 0 and int(ev.get("amount", 0)) == 1 and ev.get("origin", Vector2i.ZERO) == B, "完成时只记一次实物入戒与制作，礼成事件注明数量与位置")
 	var topped = SimWorld.new()
 	topped.stats["wendao_built"] = 1
@@ -245,7 +245,7 @@ func _test_save_and_migration(stalled: Array) -> void:
 	var resumed = SimWorld.new()
 	_check(resumed.restore_from_save_dict(stalled_raw), "天工阁停在已炼成等空位的存档可恢复")
 	var ws = resumed.building_at(B)
-	_check(ws != null and ws.crafting and ws.progress_ticks == int(Defs.RECIPES["zaoxia"]["period_ticks"]) and resumed.casket_count() == 100 and int(resumed.stats["caskets_crafted"]) == 0 and str(ProductionAdvisor.diagnose(resumed, ws).get("code", "")) == "machine_ring_full", "读档不丢失待入戒进度，也不凭存档恢复就重复发匣")
+	_check(ws != null and ws.crafting and ws.progress_ticks == Defs.recipe_period_ticks(Defs.RECIPES["zaoxia"]) and resumed.casket_count() == 100 and int(resumed.stats["caskets_crafted"]) == 0 and str(ProductionAdvisor.diagnose(resumed, ws).get("code", "")) == "machine_ring_full", "读档不丢失待入戒进度，也不凭存档恢复就重复发匣")
 	_free_one_regular_slot(resumed)
 	resumed.events.clear()
 	resumed.step_tick()
@@ -362,7 +362,7 @@ func _run_ui(tree: SceneTree, m) -> void:
 	w.stats["wendao_built"] = 1
 	w.storage_ring.add("lingshi", 2)
 	var workshop = w.place_building(Defs.TIANGONG_KIND, B)
-	var period: int = int(Defs.RECIPES["zaoxia"]["period_ticks"])
+	var period: int = Defs.recipe_period_ticks(Defs.RECIPES["zaoxia"])
 	_check(workshop != null and w.return_ring_item(workshop, "lingshi") and w.return_ring_item(workshop, "lingshi"), "真实主场景内落成天工阁并备齐一炉灵石")
 	m._drain_events()
 	w.step_tick()

@@ -1168,7 +1168,7 @@ func _compute_hint() -> String:
 			if world.wendao_building() == null:
 				return Loc.t("hint.wendao_rebuild")
 			if world.wendao_candidate.is_empty():
-				return Loc.tf("hint.wendao_no_candidate", [int(ceil(world.wendao_seconds_left()))])
+				return Loc.tf("hint.wendao_no_candidate", [int(ceil(world.wendao_days_left()))])
 			var candidate_name: String = world.wendao_candidate_name()
 			var candidate_root: String = Defs.root_name(world.wendao_candidate_root())
 			if not world.can_recruit_wendao_candidate():

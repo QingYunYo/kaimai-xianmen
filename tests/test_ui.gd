@@ -149,7 +149,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	var first = w.disciples[0]
 	first.cultivation = 90
 	first.buffer_level = 1
-	first.progress_ticks = Defs.SERVE_PERIOD_TICKS - 1
+	first.progress_ticks = Defs.days_to_ticks(Defs.SERVE_PERIOD_DAYS) - 1
 	first.phase = "serving"
 	var ticks_before: int = w.elapsed_ticks
 	w.step_tick()
@@ -591,7 +591,7 @@ func _check_cards_and_codex(m, w) -> void:
 	_check(hud._codex_body.text.contains(Loc.tf("hud.codex.items.use", [Loc.t("hud.codex.items.use.qingya_cao")])), "discovered herb lists its real uses")
 	w.stats["juqi_dan"] = maxi(1, int(w.stats.get("juqi_dan", 0)))
 	m._refresh_hud()
-	_check(hud._codex_body.text.contains(Loc.tf("hud.codex.items.recipe", [Defs.recipe_name("juqi_dan"), "灵液×1 + 青芽草×1 → 聚气丹×1（6 秒）"])), "discovered pill derives its recipe name and formula from simulation data")
+	_check(hud._codex_body.text.contains(Loc.tf("hud.codex.items.recipe", [Defs.recipe_name("juqi_dan"), "灵液×1 + 青芽草×1 → 聚气丹×1（6 天）"])), "discovered pill derives its recipe name and formula from simulation data")
 	_check(hud._codex_body.text.contains(Loc.t("hud.codex.items.use.juqi_dan")), "discovered pill explains how disciples consume it")
 	_check(not hud._codex_body.text.contains(Loc.t("hud.codex.items.use.zhuji_dan")), "undiscovered pill does not leak its usage details")
 	hud._on_codex_tab_pressed("vein")
@@ -633,7 +633,7 @@ func _check_second_breakthrough(m, w, room) -> void:
 	var second = w.disciples[1]
 	second.cultivation = 90
 	second.buffer_level = 1
-	second.progress_ticks = Defs.SERVE_PERIOD_TICKS - 1
+	second.progress_ticks = Defs.days_to_ticks(Defs.SERVE_PERIOD_DAYS) - 1
 	second.phase = "serving"
 	room.input_buf["zhuji_dan"] = 1
 	m._refresh_hud()
@@ -732,7 +732,7 @@ func _check_post_unlock_controls_and_descriptions(m, w, danlu) -> void:
 		_check(not hud._status_label.text.is_empty() and not hud._status_label.text.begins_with("hud."), "status is localized for " + str(b.kind))
 		_check(not hud._detail_label.text.contains("hud.desc.") and not hud._detail_label.text.contains("%d"), "detail placeholders resolved for " + str(b.kind))
 		if b.kind == "lingyan_b":
-			_check(hud._status_label.text == Loc.tf("hud.desc.source_progress", [int(100.0 * float(b.progress_ticks) / float(Defs.LINGYAN_PERIOD_TICKS)), Defs.item_name("qi"), int(b.output_buf.get("qi", 0))]), "awakened second eye reports progress after first breakthrough: got [%s]" % hud._status_label.text)
+			_check(hud._status_label.text == Loc.tf("hud.desc.source_progress", [int(100.0 * float(b.progress_ticks) / float(Defs.days_to_ticks(Defs.LINGYAN_PERIOD_DAYS))), Defs.item_name("qi"), int(b.output_buf.get("qi", 0))]), "awakened second eye reports progress after first breakthrough: got [%s]" % hud._status_label.text)
 		elif b.kind == "qingya_field":
 			_check(hud._status_label.text.contains(Defs.item_name("qingya_cao")), "wild herb field readout names 青芽草: got [%s]" % hud._status_label.text)
 			_check(hud._status_label.text.contains("%") and hud._detail_label.text.contains(Loc.tf("hud.desc.wild_buffer", [Defs.item_name("qingya_cao"), int(b.output_buf.get("qingya_cao", 0)), Defs.OUTPUT_BUFFER_CAP])), "wild field readout shows growth percentage and output cap: state [%s], detail [%s]" % [hud._status_label.text, hud._detail_label.text])
@@ -788,7 +788,7 @@ func _check_first_jindan_ui(m, w) -> void:
 		_check(view._building_art_id(xuanyin) == "xuanyin_field" and m.art.structures.has(view._building_art_id(xuanyin)), "view resolves the new xuanyin garden sprite without aliasing to another building")
 		m.selected = xuanyin
 		m._refresh_hud()
-		_check(hud._sel_title.text == Defs.building_name("xuanyin_field") and hud._status_label.text == Loc.tf("hud.desc.wild_progress", [mini(100, int(100.0 * float(xuanyin.progress_ticks) / float(Defs.RARE_FIELD_PERIOD_TICKS))), Defs.item_name("xuanyin_shen"), int(xuanyin.output_buf.get("xuanyin_shen", 0))]), "xuanyin garden inspector shows its own growth percentage, product and stock")
+		_check(hud._sel_title.text == Defs.building_name("xuanyin_field") and hud._status_label.text == Loc.tf("hud.desc.wild_progress", [mini(100, int(100.0 * float(xuanyin.progress_ticks) / float(Defs.days_to_ticks(Defs.RARE_FIELD_PERIOD_DAYS)))), Defs.item_name("xuanyin_shen"), int(xuanyin.output_buf.get("xuanyin_shen", 0))]), "xuanyin garden inspector shows its own growth percentage, product and stock")
 		_check(hud._detail_label.text == "\n".join([Loc.tf("hud.desc.wild_buffer", [Defs.item_name("xuanyin_shen"), int(xuanyin.output_buf.get("xuanyin_shen", 0)), Defs.OUTPUT_BUFFER_CAP]), Loc.tf("hud.desc.wild_total", [Defs.item_name("xuanyin_shen"), int(xuanyin.total_produced.get("xuanyin_shen", 0))])]), "xuanyin garden detail names the cold ginseng rather than a shared placeholder")
 	if zixia != null:
 		_check(view._building_art_id(zixia) == "zixia_field" and m.art.structures.has(view._building_art_id(zixia)), "view resolves the new zixia garden sprite without aliasing to another building")
@@ -952,7 +952,7 @@ func _check_first_jindan_ui(m, w) -> void:
 	var first_line: String = "，".join([Loc.tf("hud.disciple_line", [Defs.disciple_name(0), Defs.disciple_spirit_root(0)]), Loc.tf("hud.status.cultivation_realm", ["筑基", 0, 300]), Loc.t("hud.status.in_room")])
 	_check(hud._disciple_labels[0].text == first_line and hud._disciple_labels[0].text.contains("修为 0/300"), "handbook roster shows the real foundation cultivation cap and room marker")
 	var foundation_rule: String = Loc.tf("hud.desc.realm_rule", [8, "培元丹", 25, 300, "凝金丹"])
-	_check(hud._detail_label.text.contains(foundation_rule) and foundation_rule.contains("每 8 秒服 1 颗培元丹") and foundation_rule.contains("修为 +25") and foundation_rule.contains("破境需凝金丹×1"), "room detail explains peiyuan cadence, gain, cap and ningjin breakthrough requirement")
+	_check(hud._detail_label.text.contains(foundation_rule) and foundation_rule.contains("每 8 天服 1 颗培元丹") and foundation_rule.contains("修为 +25") and foundation_rule.contains("破境需凝金丹×1"), "room detail explains peiyuan cadence, gain, cap and ningjin breakthrough requirement")
 	_check(hud._detail_label.text.contains(Loc.tf("hud.desc.daily_buffer", ["聚气丹", 0, Defs.PILL_BUFFER_CAP])) and hud._detail_label.text.contains(Loc.tf("hud.desc.peiyuan_buffer", ["培元丹", 0, Defs.PILL_BUFFER_CAP])) and hud._detail_label.text.contains(Loc.tf("hud.desc.ningjin_buffer", ["凝金丹", 0, Defs.PILL_CAP])), "room detail keeps qi and peiyuan five-slot buffers separate from the single ningjin slot")
 	_check(hud._advice_panel.visible and hud._advice_label.text == Loc.tf("hud.advice.cultivation_needs_daily", ["培元丹", "培元丹"]), "serving-age room without peiyuan asks for the right daily pill")
 	_check(is_equal_approx(view._cultivation_frac(room), 0.0) and view._status_short(room) == Loc.tf("view.cultivation_ratio", [0, 300]), "map progress uses the foundation cap and shows 0/300")
@@ -970,7 +970,7 @@ func _check_first_jindan_ui(m, w) -> void:
 	# Fast-forward the fixture to the last pill, then use real ticks for waiting, charge, burst and settlement.
 	first.cultivation = 275
 	first.buffer_level = 1
-	first.progress_ticks = Defs.cultivation_rule(1)["serve_period"] - 1
+	first.progress_ticks = Defs.days_to_ticks(float(Defs.cultivation_rule(1)["serve_period_days"])) - 1
 	first.phase = "serving"
 	room.input_buf["peiyuan_dan"] = 0
 	m._refresh_hud()
@@ -1056,8 +1056,8 @@ func _check_first_jindan_ui(m, w) -> void:
 			known_total += 1
 	var items_body: String = hud._codex_body.text
 	_check(items_body.contains(Loc.tf("hud.codex.items.head", [known_total, 11])) and items_body.contains("11"), "chronicle counts all eleven items dynamically after the M3 additions")
-	var peiyuan_formula: String = "青芽草×1 + 赤阳花×1 + 灵液×2 → 培元丹×1（8 秒）"
-	var ningjin_formula: String = "赤阳花×2 + 玄阴参×1 + 紫霞芝×1 + 灵液×4 → 凝金丹×1（16 秒）"
+	var peiyuan_formula: String = "青芽草×1 + 赤阳花×1 + 灵液×2 → 培元丹×1（8 天）"
+	var ningjin_formula: String = "赤阳花×2 + 玄阴参×1 + 紫霞芝×1 + 灵液×4 → 凝金丹×1（16 天）"
 	_check(hud._recipe_formula("peiyuan_dan") == peiyuan_formula and hud._recipe_formula("ningjin_dan") == ningjin_formula, "codex formula renderer spells both new recipes with their exact eight- and sixteen-second periods")
 	for entry in [["peiyuan_dan", "peiyuan_formula"], ["ningjin_dan", "ningjin_formula"]]:
 		var iid: String = str(entry[0])

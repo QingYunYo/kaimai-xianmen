@@ -124,7 +124,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(room.occupant == 1 and second.assigned_room == room, "从真实 HUD 指派第二位弟子入室")
 	second.cultivation = 90
 	second.buffer_level = 1
-	second.progress_ticks = Defs.SERVE_PERIOD_TICKS - 1
+	second.progress_ticks = Defs.days_to_ticks(Defs.SERVE_PERIOD_DAYS) - 1
 	second.phase = "serving"
 	room.input_buf["zhuji_dan"] = 1
 	w.step_tick()

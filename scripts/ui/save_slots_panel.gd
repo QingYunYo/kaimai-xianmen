@@ -267,10 +267,9 @@ func _slot_name(slot: String) -> String:
 
 
 func _meta_text(meta: Dictionary) -> String:
-	var secs: int = int(meta.get("play_seconds", 0))
-	var hh: int = secs / 3600
-	var mm: int = (secs % 3600) / 60
-	var time_text: String = "%02d:%02d:%02d" % [hh, mm, secs % 60]
+	# 旧档只记录 play_seconds；现实一秒即游戏一天，数值无需重算，直接按游戏历天数读取。
+	var days: int = int(meta.get("play_days", meta.get("play_seconds", 0)))
+	var time_text: String = Loc.tf("save.meta.play_days", [days])
 	var status: String = Loc.t("save.meta.first_done") if bool(meta.get("first_breakthrough", false)) else Loc.t("save.meta.first_not_yet")
 	var parts: Array = []
 	for d in meta.get("disciples", []):

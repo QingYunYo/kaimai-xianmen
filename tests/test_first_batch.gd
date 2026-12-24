@@ -332,7 +332,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(hud._assign_buttons[1].text.contains(_identity(w, 1, Loc.t("hud.disciple.state.cultivating"))), "砚舟入室后身份行显示火灵根、炼气与修炼状态")
 	w.disciples[1].cultivation = 90
 	w.disciples[1].buffer_level = 1
-	w.disciples[1].progress_ticks = Defs.SERVE_PERIOD_TICKS - 1
+	w.disciples[1].progress_ticks = Defs.days_to_ticks(Defs.SERVE_PERIOD_DAYS) - 1
 	w.disciples[1].phase = "serving"
 	room.input_buf["zhuji_dan"] = 1
 	w.step_tick()

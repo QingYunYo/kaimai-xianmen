@@ -86,7 +86,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(room.occupant == 1 and second.assigned_room == room, "从 HUD 把第二位弟子指引入室")
 	second.cultivation = 90
 	second.buffer_level = 1
-	second.progress_ticks = Defs.SERVE_PERIOD_TICKS - 1
+	second.progress_ticks = Defs.days_to_ticks(Defs.SERVE_PERIOD_DAYS) - 1
 	second.phase = "serving"
 	room.input_buf["zhuji_dan"] = 1
 	w.step_tick()
@@ -102,7 +102,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(w.pending_cards.size() == 1 and str(w.pending_cards[0]["type"]) == "second_breakthrough", "二次筑基只发一张双璧问道卡")
 	var expected_body: String = "\n".join([Loc.t("card.second.line.honor"), Loc.t("card.second.line.wendao"), Loc.t("card.second.line.guide"), Loc.t("card.second.lore")])
 	_check(hud._card_panel.visible and hud._card_title.text == Loc.t("card.second.title") and hud._card_title.text == "双璧同辉，问道台开启", "二破卡标题、术语与奖励同屏准确呈现")
-	_check(hud._card_body.text == expected_body and expected_body.contains("建筑解锁：问道台") and expected_body.contains("30 秒") and expected_body.contains("凡阶营造匣×1") and expected_body.contains("拆除返还营造匣×1") and expected_body.length() < 180, "二破卡四行说明测灵周期、入门名额、营造匣消耗、寄存定向与整座拆除返还")
+	_check(hud._card_body.text == expected_body and expected_body.contains("建筑解锁：问道台") and expected_body.contains("30 天") and expected_body.contains("凡阶营造匣×1") and expected_body.contains("拆除返还营造匣×1") and expected_body.length() < 180, "二破卡四行说明测灵周期、入门名额、营造匣消耗、寄存定向与整座拆除返还")
 	hud._on_card_confirm_pressed()
 	m._drain_events()
 	m._refresh_hud()
@@ -156,7 +156,7 @@ func _run_main(tree: SceneTree, m) -> void:
 		all_disabled = all_disabled and rb.visible and rb.disabled and rb.tooltip_text == Loc.t("hud.wendao.tip.no_stones")
 		roots_localized = roots_localized and rb.text == Loc.t(["金灵根", "木灵根", "水灵根", "火灵根", "土灵根"][root_names.find(rid)])
 	_check(hud._wendao_target_buttons.size() == 5 and all_disabled and roots_localized, "五个灵根按钮按金木水火土本地化，无灵石时全部禁用并解释先引荐灵石")
-	_check(hud._status_label.text == Loc.t("hud.desc.wendao_candidate") and hud._detail_label.text.contains(Loc.tf("hud.desc.wendao_next", [30])) and hud._detail_label.text.contains(Loc.tf("hud.desc.wendao_capacity", [0, 8])) and hud._detail_label.text.contains(Loc.tf("hud.desc.wendao_rule", [30])), "机器详情给出下一轮三十秒、炼气名额零比八和周期规则")
+	_check(hud._status_label.text == Loc.t("hud.desc.wendao_candidate") and hud._detail_label.text.contains(Loc.tf("hud.desc.wendao_next", [30])) and hud._detail_label.text.contains(Loc.tf("hud.desc.wendao_capacity", [0, 8])) and hud._detail_label.text.contains(Loc.tf("hud.desc.wendao_rule", [30])), "机器详情给出下一轮三十天、炼气名额零比八和周期规则")
 	_check(hud._advice_label.text == Loc.tf("hud.advice.wendao_candidate", [candidate_name, candidate_root, 0, 8]) and hud._hint_label.text == Loc.tf("hint.wendao_candidate", [candidate_name, candidate_root, candidate_cult, 30]), "顾问与手札动态点名同一位候补、灵根、修为及可用炼气名额")
 	_check(hud._disciple_labels.size() == 2 and w.disciples.size() == 2, "候补在招收入门前不进入名册、不占名额")
 
@@ -227,14 +227,14 @@ func _run_main(tree: SceneTree, m) -> void:
 	hud._wendao_target_buttons["water"].pressed.emit()
 	_check(w.wendao_stones == 0 and w.wendao_guaranteed_root == "fire" and int(w.stats["wendao_targets_set"]) == 1 and hud._toast.text == toast_before, "锁定期误触其他灵根信号也不会改选、退款或重复计次")
 
-	# 真实走满三十秒：候补按寄存时的定向出现；再招一人后继续循环至满员。
+	# 真实走满三十天：候补按寄存时的定向出现；再招一人后继续循环至满员。
 	var ticks: int = 0
-	while w.wendao_candidate.is_empty() and ticks < Defs.WENDAO_PERIOD_TICKS:
+	while w.wendao_candidate.is_empty() and ticks < Defs.wendao_period_ticks():
 		w.step_tick()
 		ticks += 1
 	m._drain_events()
 	m._refresh_hud()
-	_check(ticks == Defs.WENDAO_PERIOD_TICKS and not w.wendao_candidate.is_empty() and w.wendao_candidate_root() == "fire" and w.wendao_guaranteed_root == "" and w.wendao_stones == 0, "寄存定向在满三十秒的下一轮兑现为火灵根，保底清空而寄存不再扣")
+	_check(ticks == Defs.wendao_period_ticks() and not w.wendao_candidate.is_empty() and w.wendao_candidate_root() == "fire" and w.wendao_guaranteed_root == "" and w.wendao_stones == 0, "寄存定向在满三十天的下一轮兑现为火灵根，保底清空而寄存不再扣")
 	candidate_name = w.wendao_candidate_name()
 	candidate_root = Defs.root_name(w.wendao_candidate_root())
 	candidate_cult = int(w.wendao_candidate.get("cultivation", 0))
@@ -250,7 +250,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	var safety: int = 0
 	while w.disciple_count_at_tier(0) < w.disciple_capacity_for_tier(0) and safety < 12:
 		var waited: int = 0
-		while w.wendao_candidate.is_empty() and waited < Defs.WENDAO_PERIOD_TICKS:
+		while w.wendao_candidate.is_empty() and waited < Defs.wendao_period_ticks():
 			w.step_tick()
 			waited += 1
 		if w.wendao_candidate.is_empty():
@@ -272,7 +272,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(seen_profiles.size() == 8 and profile_checks_unique(seen_profiles, w), "八位新徒身份全部唯一，原两位弟子的名册不被替换")
 
 	ticks = 0
-	while w.wendao_candidate.is_empty() and ticks < Defs.WENDAO_PERIOD_TICKS:
+	while w.wendao_candidate.is_empty() and ticks < Defs.wendao_period_ticks():
 		w.step_tick()
 		ticks += 1
 	m._drain_events()

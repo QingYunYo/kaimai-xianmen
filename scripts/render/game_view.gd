@@ -471,18 +471,18 @@ func _progress_frac(b) -> float:
 	var def = Defs.BUILDING_KINDS[b.kind]
 	var cat: String = str(def["category"])
 	if cat == "source":
-		var period: int = Defs.source_ticks(float(def["period"]), world.vein_awake)
+		var period: int = Defs.source_ticks(float(def["period_days"]), world.vein_awake)
 		if b.kind == "lingyan_b" and not world.sect_first_breakthrough_done:
 			return 0.0
 		return clampf(float(b.progress_ticks) / float(period), 0.0, 1.0)
 	if cat == "wild":
-		return clampf(float(b.progress_ticks) / float(def["period_ticks"]), 0.0, 1.0)
+		return clampf(float(b.progress_ticks) / float(Defs.days_to_ticks(float(def["period_days"]))), 0.0, 1.0)
 	if cat == "machine":
 		var rid: String = str(b.active_recipe_id) if b.active_recipe_id != "" else str(b.recipe_id)
 		if not Defs.RECIPES.has(rid):
 			rid = str(def["recipe"])
 		if b.crafting or b.progress_ticks > 0:
-			return clampf(float(b.progress_ticks) / float(Defs.RECIPES[rid]["period_ticks"]), 0.0, 1.0)
+			return clampf(float(b.progress_ticks) / float(Defs.recipe_period_ticks(Defs.RECIPES[rid])), 0.0, 1.0)
 	return 0.0
 
 
@@ -543,12 +543,12 @@ func _draw_breakthrough_fx(ts: float) -> void:
 		var rsize: Vector2i = Defs.BUILDING_KINDS["xiulian"]["size"]
 		var center := Vector2((room.origin.x + rsize.x * 0.5) * ts, (room.origin.y + rsize.y * 0.5) * ts)
 		if d.breakthrough_stage == "charge":
-			var f: float = clampf(float(d.breakthrough_ticks) / float(Defs.ticks(Defs.BREAKTHROUGH_CHARGE)), 0.0, 1.0)
+			var f: float = clampf(float(d.breakthrough_ticks) / float(Defs.days_to_ticks(Defs.BREAKTHROUGH_CHARGE_DAYS)), 0.0, 1.0)
 			var rad: float = 8.0 + 10.0 * f + sin(f * PI) * 2.0
 			draw_arc(center, rad, 0.0, TAU, 28, Color(1.0, 0.843, 0.416, 0.35 + 0.5 * f), 2.0)
 			draw_circle(center, rad * 0.55, Color(1.0, 0.86, 0.5, 0.06 + 0.08 * f))
 		else:
-			var f2: float = clampf(float(d.breakthrough_ticks - Defs.ticks(Defs.BREAKTHROUGH_CHARGE)) / float(Defs.ticks(Defs.BREAKTHROUGH_BURST)), 0.0, 1.0)
+			var f2: float = clampf(float(d.breakthrough_ticks - Defs.days_to_ticks(Defs.BREAKTHROUGH_CHARGE_DAYS)) / float(Defs.days_to_ticks(Defs.BREAKTHROUGH_BURST_DAYS)), 0.0, 1.0)
 			var rad2: float = 10.0 + 34.0 * f2
 			draw_arc(center, rad2, 0.0, TAU, 36, Color(1.0, 0.843, 0.416, (1.0 - f2) * 0.95), 2.5)
 			draw_arc(center, maxf(4.0, rad2 - 7.0), 0.0, TAU, 28, Color(1.0, 0.94, 0.72, (1.0 - f2) * 0.55), 1.5)

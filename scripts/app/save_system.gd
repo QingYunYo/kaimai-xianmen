@@ -166,7 +166,7 @@ static func save_world(dir: String, slot: String, world, now_unix: int = 0) -> D
 		"saved_at": ts,
 		"saved_at_text": format_timestamp(ts),
 		"tick": int(world.elapsed_ticks),
-		"play_seconds": int(round(world.elapsed_time())),
+		"play_days": int(world.elapsed_days()),
 		"first_breakthrough": bool(world.sect_first_breakthrough_done),
 		"vein_awake": bool(world.vein_awake),
 		"buildings": world.buildings.size(),

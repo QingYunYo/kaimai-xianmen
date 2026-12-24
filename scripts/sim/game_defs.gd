@@ -4,8 +4,11 @@ extends RefCounted
 const Loc := preload("res://scripts/i18n.gd")
 const TITLE_KEY := "game.title"
 
-# ---- 世界与节拍 ----
-const TICK := 0.1
+# ---- 世界历法与内部节拍 ----
+# 游戏时间以“天”为唯一口径：现实 1 秒 = 游戏 1 天。刻只是每 0.1 天推进一次的内部量化。
+const REAL_SECONDS_PER_DAY := 1.0
+const TICKS_PER_DAY := 10
+const TICK := REAL_SECONDS_PER_DAY / float(TICKS_PER_DAY)
 const MAP_SIZE := Vector2i(64, 48)
 const TILE := 16.0
 const VIEW_SIZE := Vector2i(640, 360)
@@ -26,7 +29,7 @@ const ZOOM_WHEEL_FACTOR := 1.15
 # ---- 固定的环谷三景与野生灵田（2×2 左上原点）----
 const XUANYIN_FIELD_ORIGIN := Vector2i(26, 16)
 const ZIXIA_FIELD_ORIGIN := Vector2i(25, 28)
-const RARE_FIELD_PERIOD_TICKS := 120
+const RARE_FIELD_PERIOD_DAYS := 12
 const LINGYAN_A_ORIGIN := Vector2i(17, 21)
 const QINGYA_FIELD_ORIGIN := Vector2i(22, 21)
 const LINGYAN_B_ORIGIN := Vector2i(35, 15)
@@ -34,16 +37,16 @@ const CHIYANG_FIELD_ORIGIN := Vector2i(37, 27)
 const VEIN_ORIGIN := Vector2i(47, 29)
 const LINGYAN_A := LINGYAN_A_ORIGIN
 const LINGYAN_B := LINGYAN_B_ORIGIN
-const LINGYAN_PERIOD_TICKS := 20
+const LINGYAN_PERIOD_DAYS := 2.0
 const VEIN_GOAL := 20
 const VEIN_GAIN := 1.25
-const VEIN_WAKE_TICKS := 25
+const VEIN_WAKE_DAYS := 2.5
 const PILL_CAP := 1
 
-# ---- 问道台：第二位弟子筑基后开放；首版含测灵招募、定向问道 ----
+# ---- 问道台：第二位弟子筑基后开放；每 30 天测灵一次 ----
 const WENDAO_KIND := "wendaotai"
 const WENDAO_UNLOCK := "second_breakthrough"
-const WENDAO_PERIOD_TICKS := 300
+const WENDAO_PERIOD_DAYS := 30
 const WENDAO_CULTIVATION_MIN := 0
 const WENDAO_CULTIVATION_MAX := 30
 const WENDAO_STONE_CAP := 4
@@ -79,11 +82,11 @@ const HONOR_LORE_KEY := "honor.shuangbi.lore"
 # ---- 修炼与破境 ----
 const CULTIVATION_CAP := 100
 const CULTIVATION_PER_PILL := 10
-const SERVE_PERIOD_TICKS := 100
+const SERVE_PERIOD_DAYS := 10
 const PILL_BUFFER_CAP := 5
 const PILL_ITEM := "juqi_dan"
-const BREAKTHROUGH_CHARGE := 1.5
-const BREAKTHROUGH_BURST := 2.5
+const BREAKTHROUGH_CHARGE_DAYS := 1.5
+const BREAKTHROUGH_BURST_DAYS := 2.5
 # M3-alpha 首位金丹：炼气、筑基的日常丹/破境丹/上限由同一张表驱动。
 const PEIYUAN_DAN := "peiyuan_dan"
 const NINGJIN_DAN := "ningjin_dan"
@@ -91,12 +94,12 @@ const REALM_NAMES := ["lianqi", "zhuji", "jindan"]
 const CULTIVATION_RULES := {
 	0: {
 		"realm": "lianqi", "next_realm": "zhuji", "cap": CULTIVATION_CAP, "daily_item": PILL_ITEM,
-		"daily_gain": CULTIVATION_PER_PILL, "serve_period": SERVE_PERIOD_TICKS, "buffer_cap": PILL_BUFFER_CAP,
+		"daily_gain": CULTIVATION_PER_PILL, "serve_period_days": SERVE_PERIOD_DAYS, "buffer_cap": PILL_BUFFER_CAP,
 		"breakthrough_item": "zhuji_dan",
 	},
 	1: {
 		"realm": "zhuji", "next_realm": "jindan", "cap": 300, "daily_item": PEIYUAN_DAN,
-		"daily_gain": 25, "serve_period": 80, "buffer_cap": PILL_BUFFER_CAP,
+		"daily_gain": 25, "serve_period_days": 8, "buffer_cap": PILL_BUFFER_CAP,
 		"breakthrough_item": NINGJIN_DAN,
 	},
 }
@@ -129,27 +132,28 @@ const ITEMS := {
 	"ningjin_dan": {"name_key": "item.ningjin_dan.name", "short_key": "item.ningjin_dan.short", "color": Color(1.0, 0.93, 0.68), "source": "danlu"},
 }
 
-# period_ticks 是首版冻结的整刻数，避免浮点累计误差。
+# period_days 是统一的游戏历工期；内部步进由 days_to_ticks 精确换算。
 const RECIPES := {
-	"lingye": {"name_key": "recipe.lingye.name", "inputs": {"qi": 2}, "outputs": {"lingye": 1}, "period_ticks": 40},
-	"juqi_dan": {"name_key": "recipe.juqi_dan.name", "inputs": {"lingye": 1, "qingya_cao": 1}, "outputs": {"juqi_dan": 1}, "period_ticks": 60},
-	"zhuji_dan": {"name_key": "recipe.zhuji_dan.name", "inputs": {"lingye": 3, "qingya_cao": 2, "chiyang_hua": 1}, "outputs": {"zhuji_dan": 1}, "period_ticks": 120},
-	"lingshi": {"name_key": "recipe.lingshi.name", "inputs": {"lingye": 2}, "outputs": {"lingshi": 1}, "period_ticks": 80},
+	"lingye": {"name_key": "recipe.lingye.name", "inputs": {"qi": 2}, "outputs": {"lingye": 1}, "period_days": 4},
+	"juqi_dan": {"name_key": "recipe.juqi_dan.name", "inputs": {"lingye": 1, "qingya_cao": 1}, "outputs": {"juqi_dan": 1}, "period_days": 6},
+	"zhuji_dan": {"name_key": "recipe.zhuji_dan.name", "inputs": {"lingye": 3, "qingya_cao": 2, "chiyang_hua": 1}, "outputs": {"zhuji_dan": 1}, "period_days": 12},
+	"lingshi": {"name_key": "recipe.lingshi.name", "inputs": {"lingye": 2}, "outputs": {"lingshi": 1}, "period_days": 8},
 	"peiyuan_dan": {
 		"name_key": "recipe.peiyuan_dan.name", "inputs": {"qingya_cao": 1, "chiyang_hua": 1, "lingye": 2},
-		"outputs": {"peiyuan_dan": 1}, "period_ticks": 80,
+		"outputs": {"peiyuan_dan": 1}, "period_days": 8,
 	},
 	"ningjin_dan": {
 		"name_key": "recipe.ningjin_dan.name", "inputs": {"chiyang_hua": 2, "xuanyin_shen": 1, "zixia_zhi": 1, "lingye": 4},
-		"outputs": {"ningjin_dan": 1}, "period_ticks": 160,
+		"outputs": {"ningjin_dan": 1}, "period_days": 16,
 	},
-	"zaoxia": {"name_key": "recipe.zaoxia.name", "inputs": {"lingshi": 2}, "outputs": {CASKET_OUTPUT: 1}, "period_ticks": 240},
+	"zaoxia": {"name_key": "recipe.zaoxia.name", "inputs": {"lingshi": 2}, "outputs": {CASKET_OUTPUT: 1}, "period_days": 24},
 }
 
+# 生产与生长周期统一以 period_days 标定。
 const BUILDING_KINDS := {
 	"lingyan_a": {
 		"name_key": "building.lingyan_a.name", "short_key": "building.lingyan_a.short",
-		"size": Vector2i(2, 2), "category": "source", "output": "qi", "period": 2.0, "buildable": false, "fixed": true,
+		"size": Vector2i(2, 2), "category": "source", "output": "qi", "period_days": LINGYAN_PERIOD_DAYS, "buildable": false, "fixed": true,
 		"fill": Color(0.075, 0.298, 0.29), "edge": Color(0.447, 0.902, 0.839), "desc_key": "building.lingyan_a.desc",
 	},
 	"julingzhen": {
@@ -170,7 +174,7 @@ const BUILDING_KINDS := {
 	},
 	"lingyan_b": {
 		"name_key": "building.lingyan_b.name", "short_key": "building.lingyan_b.short",
-		"size": Vector2i(2, 2), "category": "source", "output": "qi", "period": 2.0, "buildable": false, "fixed": true,
+		"size": Vector2i(2, 2), "category": "source", "output": "qi", "period_days": LINGYAN_PERIOD_DAYS, "buildable": false, "fixed": true,
 		"fill": Color(0.16, 0.30, 0.26), "edge": Color(0.494, 0.788, 0.91), "desc_key": "building.lingyan_b.desc",
 	},
 	"julingshi": {
@@ -191,13 +195,13 @@ const BUILDING_KINDS := {
 	},
 	"qingya_lingpu": {
 		"name_key": "building.qingya_lingpu.name", "short_key": "building.qingya_lingpu.short",
-		"size": Vector2i(2, 2), "category": "garden", "output": "qingya_cao", "period_ticks": 60,
+		"size": Vector2i(2, 2), "category": "garden", "output": "qingya_cao", "period_days": 6,
 		"buildable": true, "unlock": WUXING_UNLOCK,
 		"fill": Color(0.11, 0.28, 0.19), "edge": Color(0.62, 0.91, 0.58), "desc_key": "building.qingya_lingpu.desc",
 	},
 	"chiyang_lingpu": {
 		"name_key": "building.chiyang_lingpu.name", "short_key": "building.chiyang_lingpu.short",
-		"size": Vector2i(2, 2), "category": "garden", "output": "chiyang_hua", "period_ticks": 80,
+		"size": Vector2i(2, 2), "category": "garden", "output": "chiyang_hua", "period_days": 8,
 		"buildable": true, "unlock": WUXING_UNLOCK,
 		"fill": Color(0.33, 0.16, 0.13), "edge": Color(1.0, 0.58, 0.42), "desc_key": "building.chiyang_lingpu.desc",
 	},
@@ -208,23 +212,23 @@ const BUILDING_KINDS := {
 	},
 	"qingya_field": {
 		"name_key": "building.qingya_field.name", "short_key": "building.qingya_field.short",
-		"size": Vector2i(2, 2), "category": "wild", "output": "qingya_cao", "period_ticks": 60, "buildable": false, "fixed": true,
+		"size": Vector2i(2, 2), "category": "wild", "output": "qingya_cao", "period_days": 6, "buildable": false, "fixed": true,
 		"fill": Color(0.10, 0.30, 0.24), "edge": Color(0.50, 0.90, 0.72), "desc_key": "building.qingya_field.desc",
 	},
 	"chiyang_field": {
 		"name_key": "building.chiyang_field.name", "short_key": "building.chiyang_field.short",
-		"size": Vector2i(2, 2), "category": "wild", "output": "chiyang_hua", "period_ticks": 80, "buildable": false, "fixed": true,
+		"size": Vector2i(2, 2), "category": "wild", "output": "chiyang_hua", "period_days": 8, "buildable": false, "fixed": true,
 		"fill": Color(0.34, 0.12, 0.13), "edge": Color(1.0, 0.50, 0.39), "desc_key": "building.chiyang_field.desc",
 	},
 	"xuanyin_field": {
 		"name_key": "building.xuanyin_field.name", "short_key": "building.xuanyin_field.short",
-		"size": Vector2i(2, 2), "category": "wild", "output": "xuanyin_shen", "period_ticks": RARE_FIELD_PERIOD_TICKS,
+		"size": Vector2i(2, 2), "category": "wild", "output": "xuanyin_shen", "period_days": RARE_FIELD_PERIOD_DAYS,
 		"buildable": false, "fixed": true, "unlock": "first_breakthrough",
 		"fill": Color(0.12, 0.20, 0.34), "edge": Color(0.50, 0.64, 1.0), "desc_key": "building.xuanyin_field.desc",
 	},
 	"zixia_field": {
 		"name_key": "building.zixia_field.name", "short_key": "building.zixia_field.short",
-		"size": Vector2i(2, 2), "category": "wild", "output": "zixia_zhi", "period_ticks": RARE_FIELD_PERIOD_TICKS,
+		"size": Vector2i(2, 2), "category": "wild", "output": "zixia_zhi", "period_days": RARE_FIELD_PERIOD_DAYS,
 		"buildable": false, "fixed": true, "unlock": "first_breakthrough",
 		"fill": Color(0.27, 0.13, 0.32), "edge": Color(0.88, 0.52, 0.96), "desc_key": "building.zixia_field.desc",
 	},
@@ -287,8 +291,16 @@ const RECRUIT_NAMES := [
 ]
 
 
-static func ticks(seconds: float) -> int:
-	return int(round(seconds / TICK))
+static func days_to_ticks(days: float) -> int:
+	return int(round(days * float(TICKS_PER_DAY)))
+
+
+static func ticks_to_days(ticks: float) -> float:
+	return ticks / float(TICKS_PER_DAY)
+
+
+static func wendao_period_ticks() -> int:
+	return days_to_ticks(float(WENDAO_PERIOD_DAYS))
 
 
 static func is_cardinal(dir: Vector2i) -> bool:
@@ -299,12 +311,12 @@ static func belt_ticks(_rate: float = 1.0) -> int:
 	return STEPS_PER_TILE
 
 
-static func source_ticks(period: float, boosted: bool = false) -> int:
-	return maxi(1, int(round(period / TICK / (VEIN_GAIN if boosted else 1.0))))
+static func source_ticks(period_days: float, boosted: bool = false) -> int:
+	return maxi(1, days_to_ticks(period_days / (VEIN_GAIN if boosted else 1.0)))
 
 
 static func recipe_period_ticks(recipe: Dictionary) -> int:
-	return int(recipe["period_ticks"])
+	return days_to_ticks(float(recipe["period_days"]))
 
 
 static func cultivation_rule(tier: int) -> Dictionary:

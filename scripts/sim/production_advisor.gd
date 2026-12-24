@@ -53,7 +53,7 @@ static func _diagnose_machine(w, b, def: Dictionary) -> Dictionary:
 		var active: String = str(b.active_recipe_id) if str(b.active_recipe_id) != "" else str(b.recipe_id)
 		if Defs.RECIPES.has(active):
 			var rec: Dictionary = Defs.RECIPES[active]
-			if b.progress_ticks >= int(rec["period_ticks"]):
+			if b.progress_ticks >= Defs.recipe_period_ticks(rec):
 				for item in rec["outputs"].keys():
 					if str(item) == Defs.CASKET_OUTPUT and not w.storage_ring.can_add(str(item), int(rec["outputs"][item])):
 						return {"code": "machine_ring_full", "item": str(item), "have": w.storage_ring.count(str(item)), "cap": Defs.STORAGE_RING_SLOTS}

@@ -284,9 +284,9 @@ func _test_cultivation_and_rewards() -> void:
 	while d.phase != "breaking" and guard < 1500:
 		_tick()
 		guard += 1
-	_check(Defs.SERVE_PERIOD_TICKS == Defs.ticks(10.0), "服丹间隔常量为十秒")
-	_check(d.phase == "breaking" and d.cultivation == 100 and guard == 1001, "每十秒服一丹，十丹后满修为自动冲关: ticks=%d" % guard)
-	_check(int(_w.stats["juqi_dan_consumed"]) == 10 and d.buffer_level <= 1 and int(_w.stats["cultivation_peak"]) == 100, "十秒一丹，不多吃")
+	_check(Defs.days_to_ticks(Defs.SERVE_PERIOD_DAYS) == Defs.days_to_ticks(10.0), "服丹间隔常量为十天")
+	_check(d.phase == "breaking" and d.cultivation == 100 and guard == 1001, "每十天服一丹，十丹后满修为自动冲关: ticks=%d" % guard)
+	_check(int(_w.stats["juqi_dan_consumed"]) == 10 and d.buffer_level <= 1 and int(_w.stats["cultivation_peak"]) == 100, "十天一丹，不多吃")
 	_check(_w.guide_done.has("cultivation"), "G06修为满100入札")
 	_check(_w.zhuji_stock == 0 and int(_w.stats["zhuji_dan_consumed"]) == 1 and int(_w.stats["zhuji_dan"]) == 0, "首位只耗预留库存，不计玩家产丹")
 	_check(not _w.guide_done.has("zhuji_dan"), "消耗初始丹不解锁G08")
@@ -295,9 +295,9 @@ func _test_cultivation_and_rewards() -> void:
 	_tick(14)
 	_check(d.phase == "breaking" and d.breakthrough_stage == "charge" and d.breakthrough_ticks == 14, "破境蓄势阶段")
 	_tick(2)
-	_check(d.phase == "breaking" and d.breakthrough_stage == "burst", "1.5秒后转爆发")
+	_check(d.phase == "breaking" and d.breakthrough_stage == "burst", "1.5天后转爆发")
 	_tick(23)
-	_check(d.phase == "breaking" and d.breakthrough_ticks == 39, "2.5秒爆发未满仍自动持续")
+	_check(d.phase == "breaking" and d.breakthrough_ticks == 39, "2.5天爆发未满仍自动持续")
 	_tick()
 	_check(d.phase == "idle" and d.realm_tier == 1 and d.realm == "zhuji" and d.cultivation == 0, "自动结算筑基，修为清零")
 	_check(d.assigned_room == null and room.occupant == -1 and not room.crafting, "结算后离室腾房")
@@ -307,7 +307,7 @@ func _test_cultivation_and_rewards() -> void:
 	_check(card["type"] == "first_breakthrough" and card["honor_id"] == "shuangbi" and int(card["caskets"]) == 6 and int(card["disciple"]) == 0, "双璧荣誉卡内容")
 	var cid: String = str(card["id"])
 	_check(_w.acknowledge_card(cid) and _w.pending_cards.is_empty() and not _w.acknowledge_card(cid), "确认后只移除对应荣誉卡")
-	_check(_w.vein_wake_ticks <= Defs.VEIN_WAKE_TICKS, "唤醒计时封顶")
+	_check(_w.vein_wake_ticks <= Defs.days_to_ticks(Defs.VEIN_WAKE_DAYS), "唤醒计时封顶")
 
 
 func _test_second_disciple() -> void:
@@ -424,8 +424,8 @@ func _test_full_playthrough() -> void:
 	_check(_w.guide_done.has("sect") and str(_w.current_guide().get("id", "")) == "peiyuan_dan", "G01–G10 自然全部入札，手札接续首位金丹篇")
 	_check(_w.pending_cards.size() == 2 and str(_w.pending_cards[0]["type"]) == "first_breakthrough" and str(_w.pending_cards[1]["type"]) == "second_breakthrough", "两次破境各留一张未确认奖励卡，进度不依赖点卡")
 	_check(_w.casket_count() == 7 and int(_w.stats.get("second_breakthroughs", 0)) == 1, "全流程只发两次礼匣与一项永久荣誉，没有额外产能奖励")
-	_check(completed_tick > 0 and float(completed_tick) * Defs.TICK <= 330.0, "纯模拟自然通关时间在约五分钟目标内: tick=%d (%.1f s)" % [completed_tick, float(completed_tick) * Defs.TICK])
-	print("M2-A E2E: completed at tick %d (%.1f s), first=%d, second=%d, juqi=%d, crafted zhuji=%d, offered lingshi=%d" % [completed_tick, float(completed_tick) * Defs.TICK, first_tick, second_tick, int(_w.stats.get("juqi_dan", 0)), int(_w.stats.get("zhuji_dan_crafted", 0)), int(_w.stats.get("lingshi_offered", 0))])
+	_check(completed_tick > 0 and Defs.ticks_to_days(float(completed_tick)) <= 330.0, "纯模拟自然通关时间在约330天目标内: tick=%d (%.1f 天)" % [completed_tick, Defs.ticks_to_days(float(completed_tick))])
+	print("M2-A E2E: completed at tick %d (%.1f 天), first=%d, second=%d, juqi=%d, crafted zhuji=%d, offered lingshi=%d" % [completed_tick, Defs.ticks_to_days(float(completed_tick)), first_tick, second_tick, int(_w.stats.get("juqi_dan", 0)), int(_w.stats.get("zhuji_dan_crafted", 0)), int(_w.stats.get("lingshi_offered", 0))])
 
 
 func _test_skip_and_remove() -> void:
@@ -492,7 +492,7 @@ func _test_production_advisor() -> void:
 	var ready: Dictionary = Advisor.diagnose(_w, machine)
 	_check(str(ready.get("code", "")) == "machine_ready" and str(ready["recipe"]) == "juqi_dan", "齐料时给出即将开工的丹方")
 	_w.step_tick()
-	_check(machine.crafting and int(machine.input_buf["qingya_cao"]) == 1 and int(machine.input_buf["lingye"]) == 1, "齐料后下一息开工，仅消耗一炉所需原料并各留多余的一份")
+	_check(machine.crafting and int(machine.input_buf["qingya_cao"]) == 1 and int(machine.input_buf["lingye"]) == 1, "齐料后次日开工，仅消耗一炉所需原料并各留多余的一份")
 	_check(Advisor.diagnose(_w, machine).is_empty(), "正在炼制时不误报缺料")
 	for i in range(58):
 		_w.step_tick()
@@ -679,10 +679,10 @@ func _test_m3_alpha() -> void:
 	_check(int(Defs.cultivation_rule(0).get("cap", 0)) == 100 and int(Defs.cultivation_rule(0).get("daily_gain", 0)) == 10, "炼气境规则保持上限100、聚气丹每枚+10")
 	var zhuji_rule: Dictionary = Defs.cultivation_rule(1)
 	_check(int(zhuji_rule.get("cap", 0)) == 300 and str(zhuji_rule.get("daily_item", "")) == Defs.PEIYUAN_DAN, "筑基境用表驱动：修为上限300，日常丹为培元丹")
-	_check(int(zhuji_rule.get("daily_gain", 0)) == 25 and int(zhuji_rule.get("serve_period", 0)) == 80 and str(zhuji_rule.get("breakthrough_item", "")) == Defs.NINGJIN_DAN, "筑基每80息服一枚培元丹+25，破境需凝金丹")
+	_check(int(zhuji_rule.get("daily_gain", 0)) == 25 and int(zhuji_rule.get("serve_period_days", 0)) == 8 and str(zhuji_rule.get("breakthrough_item", "")) == Defs.NINGJIN_DAN, "筑基每8天服一枚培元丹+25，破境需凝金丹")
 	_check(Defs.cultivation_rule(2).is_empty(), "金丹及以后没有临时修炼规则，留给后续alpha")
-	_check(Defs.RECIPES["peiyuan_dan"]["inputs"] == {"qingya_cao": 1, "chiyang_hua": 1, "lingye": 2} and int(Defs.RECIPES["peiyuan_dan"]["period_ticks"]) == 80, "培元丹方三味、炉期80息")
-	_check(Defs.RECIPES["ningjin_dan"]["inputs"] == {"chiyang_hua": 2, "xuanyin_shen": 1, "zixia_zhi": 1, "lingye": 4} and int(Defs.RECIPES["ningjin_dan"]["period_ticks"]) == 160, "凝金丹方四味、炉期160息")
+	_check(Defs.RECIPES["peiyuan_dan"]["inputs"] == {"qingya_cao": 1, "chiyang_hua": 1, "lingye": 2} and int(Defs.RECIPES["peiyuan_dan"]["period_days"]) == 8, "培元丹方三味、炉期8天")
+	_check(Defs.RECIPES["ningjin_dan"]["inputs"] == {"chiyang_hua": 2, "xuanyin_shen": 1, "zixia_zhi": 1, "lingye": 4} and int(Defs.RECIPES["ningjin_dan"]["period_days"]) == 16, "凝金丹方四味、炉期16天")
 	_check(Defs.item_name(Defs.NINGJIN_DAN) == "凝金丹", "新破境丹对玩家显示为凝金丹")
 
 	var furnace = _w.place_building("danlu", Vector2i(25, 20))
