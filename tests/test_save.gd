@@ -61,6 +61,7 @@ func run_all(_tree: SceneTree) -> int:
 	_test_slots_and_metadata()
 	_test_m3_persistence()
 	_test_wendao_persistence()
+	_test_wendao_legacy_refund_migration()
 	_test_rejections()
 	_test_isolated_resolution()
 	_reset_dir()
@@ -398,77 +399,311 @@ func _test_m3_persistence() -> void:
 	_check(_abs_dir().replace("\\", "/").ends_with("_tmp/m2_test_saves"), "M3 存档测试全程只写隔离夹具目录")
 
 
+func _new_wendao_line() -> Dictionary:
+	var w = WorldScript.new()
+	w.sect_first_breakthrough_done = true
+	for i in 2:
+		w.disciples[i].realm_tier = 1
+		w.disciples[i].realm = "zhuji"
+		w.disciples[i].cultivation = 0
+	w.stats["second_breakthroughs"] = 2
+	w.zhuji_stock = 0
+	_set_caskets(w, 6)
+	w._unlock_m3_fields()
+	var terrace = w.place_building("wendaotai", Vector2i(28, 24))
+	var source = w.place_building("julingshi", Vector2i(32, 24))
+	var feed_a: bool = w.place_belt(Vector2i(31, 24), Vector2i.LEFT)
+	var feed_b: bool = w.place_belt(Vector2i(30, 24), Vector2i.LEFT)
+	w.drain_events()
+	return {"world": w, "terrace": terrace, "source": source, "belts": [feed_a, feed_b]}
+
+
+func _legacy_wendao_raw(fill_ring: bool) -> Dictionary:
+	var line: Dictionary = _new_wendao_line()
+	var w = line["world"]
+	if fill_ring:
+		w.storage_ring.clear()
+		var regular: Array = []
+		for id in Defs.ITEMS.keys():
+			if str(id) != "lingshi":
+				regular.append(id)
+		for i in regular.size():
+			w.storage_ring.items[regular[i]] = 300 if i < 4 else 200
+		w.storage_ring.items[Defs.CASKET_OUTPUT] = 100
+		w.pending_caskets = 0
+	var raw: Dictionary = JSON.parse_string(JSON.stringify(w.to_save_dict()))
+	raw["schema"] = 8
+	raw["wendao"]["guaranteed_root"] = "water"
+	raw["wendao"]["stones"] = 2
+	raw["stats"]["wendao_stones_received"] = 2
+	raw.erase("pending_wendao_refund")
+	return raw
+
+
 func _test_wendao_persistence() -> void:
 	_reset_dir()
-	var w = WorldScript.new()
-	w.disciples[1].realm_tier = 1
-	w.disciples[1].realm = "zhuji"
-	w.stats["second_breakthroughs"] = 1
-	_set_caskets(w, 6)
-	w.zhuji_stock = 0
-	var terrace = w.place_building("wendaotai", Vector2i(30, 22))
-	_check(terrace != null and w.casket_count() == 5 and int(w.stats["wendao_built"]) == 1, "问道台存档夹具：落成扣一匣并记录建成")
-	_check(w.wendao_cycle_started and w.wendao_candidate.size() == 4, "落台即测灵一名候补并启动周期")
-	var first_pid: String = str(w.wendao_candidate.get("profile_id", ""))
-	var first_root: String = str(w.wendao_candidate.get("spirit_root", ""))
-	var first_cult: int = int(w.wendao_candidate.get("cultivation", -1))
-	w.wendao_stones = 3
-	w.stats["wendao_stones_received"] = 3
-	_check(w.set_wendao_target("water") and w.wendao_stones == 2 and w.wendao_guaranteed_root == "water", "问道台存档夹具：寄存灵石定向下一轮水灵根")
-	w.step_tick()
-	_check(w.recruit_wendao_candidate(), "问道台存档夹具：候补可真实招收入门")
-	_check(w.disciples.size() == 3 and w.disciples[2].profile_id == first_pid and w.disciples[2].spirit_root == first_root and w.disciples[2].recruited and w.disciples[2].realm_tier == 0 and w.disciples[2].cultivation == first_cult, "新弟子以候补的档案、灵根、炼气境界与入门修为加入名册")
-	_check(int(w.stats["wendao_recruited"]) == 1 and w.wendao_candidate.is_empty(), "招收计次且候补位清空，等待下一轮")
-	var room = w.place_building("xiulian", Vector2i(28, 24))
-	var assigned: bool = room != null and w.assign_disciple(2, room)
-	_check(assigned and w.casket_count() == 4 and w.disciples[2].assigned_room == room, "新弟子可进入修炼室，原营造匣与地标不变")
-	for i in range(306):
+	var line: Dictionary = _new_wendao_line()
+	var w = line["world"]
+	var terrace = line["terrace"]
+	var source = line["source"]
+	_check(terrace != null and source != null and bool(line["belts"][0]) and bool(line["belts"][1]),
+		"问道台存档夹具：真实落成问道台、聚灵石阵与两格相邻灵渠")
+	_check(w.casket_count() == 4 and int(w.stats["wendao_built"]) == 1 and int(w.stats["julingshi_built"]) == 1,
+		"落成两台各扣一枚营造匣并记录建成")
+	_check(w.wendao_cycle_started and w.wendao_candidate.size() == 4 and w.wendao_auto_status() == "needs_stones",
+		"落台即测灵一名在册之外的候补并等候灵石")
+	var initial_candidate: Dictionary = w.wendao_candidate.duplicate(true)
+	var initial_pid: String = str(initial_candidate["profile_id"])
+	_check(not w.wendao_candidate.has("guaranteed_root") and Defs.WENDAO_ROOTS.has(str(initial_candidate["spirit_root"]))
+		and initial_candidate.has("realm_tier") and initial_candidate.has("cultivation"),
+		"候补只包含身份、灵根、入门境界与修为，没有保底字段")
+	w.drain_events()
+	var ticks: int = 0
+	var first_tick: int = -1
+	var second_tick: int = -1
+	var first_spent: int = -1
+	var second_spent: int = -1
+	var first_received: int = -1
+	var second_received: int = -1
+	var first_stored_after: int = -1
+	var second_stored_after: int = -1
+	var first_received_mark: int = -1
+	var second_received_mark: int = -1
+	var first_phase_after: int = -1
+	var second_phase_after: int = -1
+	var first_cleared: bool = false
+	var second_cleared: bool = false
+	var first_event_ok: bool = false
+	var second_event_ok: bool = false
+	while w.disciples.size() < 4 and ticks < 1800:
+		if int(source.total_produced.get("lingshi", 0)) < 8 and not source.crafting and int(source.input_buf.get("lingye", 0)) < 2:
+			source.input_buf["lingye"] = 4
+		ticks += 1
 		w.step_tick()
-	w.drain_events()
-	var mid_pid: String = str(w.wendao_candidate.get("profile_id", ""))
-	var mid_cult: int = int(w.wendao_candidate.get("cultivation", -1))
-	_check(w.wendao_phase_ticks == 7 and not w.wendao_candidate.is_empty() and w.wendao_candidate_root() == "water" and w.wendao_guaranteed_root == "" and mid_pid != first_pid, "满三十天生成下一位不同新弟子，消耗保底得到水灵根")
-	_check(w.set_wendao_target("fire") and w.wendao_stones == 1 and int(w.stats["wendao_targets_set"]) == 2, "可为再下一轮定向火灵根并扣一枚寄存灵石")
-	w.step_tick()
-	w.drain_events()
+		for ev in w.events:
+			if str(ev.get("type", "")) != "wendao_recruited":
+				continue
+			var who = ev.get("disciple")
+			if int(w.stats["wendao_recruited"]) == 1:
+				first_tick = ticks
+				first_spent = int(ev.get("spent", -1))
+				first_received = int(w.stats["wendao_stones_received"])
+				first_stored_after = int(w.wendao_stones)
+				first_phase_after = int(w.wendao_phase_ticks)
+				first_cleared = w.wendao_candidate.is_empty()
+				first_event_ok = who == w.disciples[2] and w.disciples.size() == 3
+				for recv in w.events:
+					if str(recv.get("type", "")) == "wendao_stone_received":
+						first_received_mark = int(recv.get("stored", -1))
+			elif int(w.stats["wendao_recruited"]) == 2:
+				second_tick = ticks
+				second_spent = int(ev.get("spent", -1))
+				second_received = int(w.stats["wendao_stones_received"])
+				second_stored_after = int(w.wendao_stones)
+				second_phase_after = int(w.wendao_phase_ticks)
+				second_cleared = w.wendao_candidate.is_empty()
+				second_event_ok = who == w.disciples[3] and w.disciples.size() == 4
+				for recv in w.events:
+					if str(recv.get("type", "")) == "wendao_stone_received":
+						second_received_mark = int(recv.get("stored", -1))
+		w.drain_events()
+	_check(first_tick > 0 and second_tick > first_tick,
+		"真实产线分两批送达，两名弟子在各自第四枚入库的同一刻依次自动结缘")
+	_check(first_received == 4 and first_received_mark == 4 and first_spent == 4 and first_stored_after == 0
+		and first_phase_after == 0 and first_cleared and first_event_ok,
+		"首批入库至四即花四石招入首位新弟子：台内清算、候补离座、问灵周期从头计")
+	_check(second_received == 8 and second_received_mark == 4 and second_spent == 4 and second_stored_after == 0
+		and second_phase_after == 0 and second_cleared and second_event_ok,
+		"第二批再送四枚即自动招入第二位，仍只花台内四石，不花营造匣也不留候补")
+	_check(w.disciples.size() == 4 and int(w.stats["wendao_recruited"]) == 2 and int(w.stats["wendao_stones_received"]) == 8,
+		"两批共收八枚、自动招入两人，问道统计随真实产线成长")
+	_check(int(source.total_produced.get("lingshi", 0)) == 8 and w.belts[Vector2i(31, 24)].item == ""
+		and w.belts[Vector2i(30, 24)].item == "" and int(w.wendao_stones) == 0 and int(w.storage_ring.count("lingshi")) == 0
+		and int(w.casket_count()) == 4,
+		"八枚灵石全部由聚灵石阵炼成并经相邻灵渠消耗，台外戒内无额外灵石，余匣四枚")
+	var first_pid: String = str(w.disciples[2].profile_id)
+	var second_pid: String = str(w.disciples[3].profile_id)
+	var first_root: String = str(w.disciples[2].spirit_root)
+	var second_root: String = str(w.disciples[3].spirit_root)
+	var first_cultivation: int = int(w.disciples[2].cultivation)
+	var second_cultivation: int = int(w.disciples[3].cultivation)
+	var first_name: String = w.disciple_name_at(2)
+	var second_name: String = w.disciple_name_at(3)
+	_check(first_pid != second_pid and not Defs.recruit_identity(first_pid).is_empty() and not Defs.recruit_identity(second_pid).is_empty()
+		and Defs.WENDAO_ROOTS.has(first_root) and Defs.WENDAO_ROOTS.has(second_root)
+		and w.disciples[2].recruited and w.disciples[3].recruited and w.disciples[2].realm_tier == 0 and w.disciples[3].realm_tier == 0
+		and w.disciples[2].realm == "lianqi" and w.disciples[3].realm == "lianqi",
+		"两名自动结缘者是专属名册中不同且灵根合法的炼气新徒")
+	var room = w.place_building("xiulian", Vector2i(24, 24))
+	var assigned: bool = room != null and w.assign_disciple(2, room)
+	_check(assigned and w.casket_count() == 3 and w.disciples[2].assigned_room == room and room.occupant == 2,
+		"首位新弟子实际进入新建修炼室，落室再扣一枚营造匣并建立双向关联")
+	while (int(w.wendao_stones) < 1 or w.wendao_candidate.is_empty()) and ticks < second_tick + 500:
+		if int(source.total_produced.get("lingshi", 0)) < 9 and not source.crafting and int(source.input_buf.get("lingye", 0)) < 2:
+			source.input_buf["lingye"] = 2
+		ticks += 1
+		w.step_tick()
+		w.drain_events()
+	for i in 8:
+		ticks += 1
+		w.step_tick()
+		w.drain_events()
 	var saved_tick: int = int(w.elapsed_ticks)
 	var saved_phase: int = int(w.wendao_phase_ticks)
-	_check(saved_phase == 8 and int(w.stats["wendao_recruited"]) == 1 and w.guide_done.has("wendao_built") and w.guide_done.has("wendao_recruited"), "存档夹具处于周期中途：候补在座、寄存一枚、保底火、手札完成问道目标")
+	_check(saved_phase == 8 and int(w.stats["wendao_recruited"]) == 2 and int(w.stats["wendao_stones_received"]) == 9
+		and int(w.wendao_stones) == 1 and not w.wendao_candidate.is_empty() and int(source.total_produced.get("lingshi", 0)) == 9,
+		"存档夹具处于新一轮中途：两名新徒在册、动态候补在座、台内寄存一枚且进度已走入八拍")
+	_check(w.guide_done.has("wendao_built") and w.guide_done.has("wendao_recruited"),
+		"手札同时记下问道台建成与首次自动结缘")
+	var mid_candidate: Dictionary = w.wendao_candidate.duplicate(true)
+	var mid_pid: String = str(mid_candidate["profile_id"])
+	_check(mid_pid != "" and mid_pid != first_pid and mid_pid != second_pid and mid_candidate != initial_candidate
+		and not mid_candidate.has("guaranteed_root"),
+		"第二轮问灵重新测出在册之外、与原候补不同的候选，不沿用旧保底")
 	var before: Dictionary = w.to_save_dict()
-	_check(int(before.get("schema", -1)) == WorldScript.SAVE_SCHEMA and before.has("wendao") and int(before["disciples"].size()) == 3, "问道台、扩展名册与仓库状态使用当前 schema")
+	_check(int(before.get("schema", -1)) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 9 and before["disciples"].size() == 4,
+		"问道台、扩展名册与仓库状态使用 schema 9")
+	_check(before.has("wendao") and not before["wendao"].has("guaranteed_root") and not before["stats"].has("wendao_targets_set"),
+		"新档不写已取消的定向保底字段与定向刷新统计")
+	_check(before.has("pending_wendao_refund") and typeof(before["pending_wendao_refund"]) == TYPE_INT
+		and int(before["pending_wendao_refund"]) == 0 and int(before["wendao"]["stones"]) == 1,
+		"新档顶层写整数 pending_wendao_refund：无待退款为 0，寄存的一枚仍在问道台内")
 	var saved: Dictionary = SaveSystem.save_world(TEST_DIR, "manual_2", w, 1797683700)
-	_check(bool(saved.get("ok", false)), "问道台半程状态可写入手动档：" + str(saved.get("error", "")))
+	_check(bool(saved.get("ok", false)), "问道台中途进度可写入现有存档格式")
+	if not bool(saved.get("ok", false)):
+		return
 	var loaded: Dictionary = SaveSystem.load_world(TEST_DIR, "manual_2")
-	_check(bool(loaded.get("ok", false)), "问道台半程状态可完整读回：" + str(loaded.get("error", "")))
+	_check(bool(loaded.get("ok", false)), "含问道台、灵渠、产线与新弟子的中途存档可读回")
 	var r = loaded.get("world")
 	if r == null:
 		return
-	var errs: Array = []
+	var errs: Array[String] = []
 	_same(before, r.to_save_dict(), "world", errs)
-	_check(errs.is_empty(), "问道台周期、候补、名单、随机数状态与原世界逐项往返一致：%s" % str(errs.slice(0, 6)))
-	_check(r.wendao_cycle_started and int(r.wendao_phase_ticks) == saved_phase and int(r.wendao_stones) == 1 and str(r.wendao_guaranteed_root) == "fire", "读档保留周期起点、已走进度、寄存灵石与未兑现保底")
-	_check(r.wendao_candidate_name() == w.wendao_candidate_name() and r.wendao_candidate_root() == "water" and str(r.wendao_candidate.get("profile_id", "")) == mid_pid and int(r.wendao_candidate.get("cultivation", -1)) == mid_cult, "读档后候补仍是同一位水灵根新弟子，修为不变")
-	_check(int(r.wendao_rng_state) == int(w.wendao_rng_state) and int(r.wendao_rng_state) != Defs.WENDAO_RNG_SEED, "随机数发生器已推进的原始状态随档保存")
-	_check(r.disciples.size() == 3 and r.disciples[2].recruited and r.disciples[2].profile_id == first_pid and r.disciples[2].spirit_root == first_root and r.disciples[2].realm == "lianqi" and int(r.disciples[2].cultivation) == int(w.disciples[2].cultivation) and r.disciples[2].phase == w.disciples[2].phase, "招募弟子身份、灵根、修为与阶段保留，不退回固定双人旧模式")
-	_check(r.disciples[0].profile_id == "qinglan" and r.disciples[1].profile_id == "yanzhou" and not r.disciples[0].recruited and not r.disciples[1].recruited and r.disciple_name_at(2) == w.disciple_name_at(2), "原有两位弟子的档案不被改写，新弟子名册显示其专属姓名")
-	_check(r.disciples[2].assigned_room != null and r.disciples[2].assigned_room == r.building_at(Vector2i(28, 24)) and int(r.stats["wendao_recruited"]) == 1 and int(r.stats["wendao_stones_received"]) == 3 and int(r.stats["wendao_targets_set"]) == 2, "新弟子的修炼室双向关联与问道四项统计随档恢复")
-	_check(r.has_building_kind("wendaotai") and r.wendao_building().origin == Vector2i(30, 22) and int(r.casket_count()) == 4, "读档后问道台位置与营造匣余数保持")
-	for i in range(Defs.wendao_period_ticks() - saved_phase):
-		r.step_tick()
+	_check(errs.is_empty(), "问道台、扩展名册、仓库与新弟子状态在 JSON 往返后逐字段一致：%s" % str(errs.slice(0, 6)))
+	_check(r.wendao_cycle_started and int(r.wendao_phase_ticks) == saved_phase and int(r.wendao_stones) == 1
+		and int(r.pending_wendao_refund) == 0 and not r.to_save_dict()["wendao"].has("guaranteed_root"),
+		"读档保留周期起点、进行中的进度与台内一枚寄存石，不借读档退款也不重建保底字段")
+	_check(str(r.wendao_candidate.get("profile_id", "")) == mid_pid and r.wendao_candidate_name() == w.wendao_candidate_name()
+		and r.wendao_candidate_root() == str(mid_candidate["spirit_root"]) and int(r.wendao_candidate.get("realm_tier", -1)) == int(mid_candidate["realm_tier"])
+		and int(r.wendao_candidate.get("cultivation", -1)) == int(mid_candidate["cultivation"]),
+		"在座候补的身份、灵根与入门资质随档完整恢复")
+	_check(int(r.wendao_rng_state) == int(w.wendao_rng_state) and int(r.wendao_rng_state) != Defs.WENDAO_RNG_SEED,
+		"问灵随机流进度随档恢复且不是初始种子")
+	_check(r.disciples.size() == 4 and r.disciples[2].recruited and r.disciples[3].recruited
+		and str(r.disciples[2].profile_id) == first_pid and str(r.disciples[3].profile_id) == second_pid
+		and str(r.disciples[2].spirit_root) == first_root and str(r.disciples[3].spirit_root) == second_root
+		and int(r.disciples[2].cultivation) == first_cultivation and int(r.disciples[3].cultivation) == second_cultivation
+		and r.disciples[2].realm == "lianqi" and r.disciples[3].realm == "lianqi"
+		and int(r.disciples[2].phase) == int(w.disciples[2].phase) and int(r.disciples[3].phase) == int(w.disciples[3].phase)
+		and r.disciple_name_at(2) == first_name and r.disciple_name_at(3) == second_name,
+		"两名自动招入弟子的名号、身份、灵根、修为、境界与轮转相位随档恢复")
+	_check(str(r.disciples[0].profile_id) == "qinglan" and str(r.disciples[1].profile_id) == "yanzhou"
+		and not r.disciples[0].recruited and not r.disciples[1].recruited and r.disciples[0].realm_tier == 1 and r.disciples[1].realm_tier == 1,
+		"原有两名筑基弟子身份与境界不被自动结缘改动")
+	var restored_room = r.building_at(Vector2i(24, 24))
+	_check(r.disciples[2].assigned_room != null and r.disciples[2].assigned_room == restored_room and restored_room != null and restored_room.occupant == 2,
+		"新弟子与修炼室的双向关联随档恢复")
+	_check(int(r.stats["wendao_built"]) == 1 and int(r.stats["wendao_recruited"]) == 2 and int(r.stats["wendao_stones_received"]) == 9
+		and not r.stats.has("wendao_targets_set"), "读档后问道建成、结缘、收石统计保持，不留已取消的定向统计")
+	_check(r.has_building_kind("wendaotai") and r.wendao_building().origin == Vector2i(28, 24) and r.has_building_kind("julingshi")
+		and r.building_at(Vector2i(32, 24)) != null and int(r.casket_count()) == 3 and r.guide_done.has("wendao_recruited"),
+		"读档后问道台、聚灵石阵的位置、余下三枚营造匣与结缘手札均保持")
 	r.drain_events()
-	_check(int(r.elapsed_ticks) == Defs.wendao_period_ticks() * 2 and int(r.wendao_phase_ticks) == 0 and str(r.wendao_guaranteed_root) == "", "读档续跑到下一轮准点更新并兑现保底")
-	_check(not r.wendao_candidate.is_empty() and r.wendao_candidate_root() == "fire" and str(r.wendao_candidate.get("profile_id", "")) != mid_pid and str(r.wendao_candidate.get("profile_id", "")) != first_pid and int(r.wendao_stones) == 1, "新一轮得到火灵根的不同新弟子，寄存灵石不被续跑误扣")
-	var next_pid: String = str(r.wendao_candidate.get("profile_id", ""))
-	_check(int(w.elapsed_ticks) == saved_tick and int(w.wendao_phase_ticks) == saved_phase and str(w.wendao_guaranteed_root) == "fire" and str(w.wendao_candidate.get("profile_id", "")) == mid_pid, "读档与续跑不改动保存前的原世界")
-	_check(next_pid != "" and next_pid != "qinglan" and next_pid != "yanzhou", "后续新弟子仍出自专属候补名册")
+	var wait_ticks: int = Defs.wendao_period_ticks() - saved_phase
+	for i in wait_ticks:
+		r.step_tick()
+	_check(int(r.elapsed_ticks) == saved_tick + wait_ticks and int(r.wendao_phase_ticks) == 0 and not r.wendao_candidate.is_empty(),
+		"读档续跑恰好走到下一轮换签时刻，不因重读多走或少走")
+	var next_candidate: Dictionary = r.wendao_candidate.duplicate(true)
+	var next_pid: String = str(next_candidate["profile_id"])
+	_check(next_pid != mid_pid and next_pid != "" and not Defs.recruit_identity(next_pid).is_empty() and Defs.WENDAO_ROOTS.has(str(next_candidate["spirit_root"])),
+		"下一轮从专属名册动态测出新候补并替换原候补")
+	var premature: int = 0
+	for ev in r.events:
+		if str(ev.get("type", "")) == "wendao_recruited":
+			premature += 1
+	_check(int(r.wendao_stones) == 1 and int(r.stats["wendao_recruited"]) == 2 and r.disciples.size() == 4 and premature == 0,
+		"新候补出现但四石未齐：原寄存一枚不动，不提前招收、不发结缘事件")
+	_check(int(w.elapsed_ticks) == saved_tick and int(w.wendao_phase_ticks) == saved_phase and int(w.wendao_stones) == 1
+		and str(w.wendao_candidate.get("profile_id", "")) == mid_pid and not w.wendao_candidate.is_empty(),
+		"读档后续跑不反向改变原内存世界")
+	r.drain_events()
+	var r_source = r.building_at(Vector2i(32, 24))
+	var third_spent: int = -1
+	var third_received: int = -1
+	var third_stones: int = -1
+	var third_phase: int = -1
+	var third_cleared: bool = false
+	var third_event_ok: bool = false
+	var gap: int = 0
+	while r.disciples.size() < 5 and gap < 900 and r_source != null:
+		if int(r_source.total_produced.get("lingshi", 0)) < 12 and not r_source.crafting and int(r_source.input_buf.get("lingye", 0)) < 2:
+			r_source.input_buf["lingye"] = 2
+		r.step_tick()
+		gap += 1
+		for ev in r.events:
+			if str(ev.get("type", "")) == "wendao_recruited":
+				third_spent = int(ev.get("spent", -1))
+				third_received = int(r.stats["wendao_stones_received"])
+				third_stones = int(r.wendao_stones)
+				third_phase = int(r.wendao_phase_ticks)
+				third_cleared = r.wendao_candidate.is_empty()
+				third_event_ok = ev.get("disciple") == r.disciples[4] and r.disciples.size() == 5
+		r.drain_events()
+	_check(third_event_ok and third_spent == 4 and third_received == 12 and third_stones == 0 and third_phase == 0 and third_cleared,
+		"读档后继续运来三枚补足原寄存的一枚，第四枚入库即自动招入本轮候补并清空台内灵石")
+	_check(r.disciples.size() == 5 and str(r.disciples[4].profile_id) == next_pid and str(r.disciples[4].spirit_root) == str(next_candidate["spirit_root"])
+		and int(r.disciples[4].cultivation) == int(next_candidate["cultivation"]) and int(r.disciples[4].realm_tier) == int(next_candidate["realm_tier"])
+		and r.disciples[4].recruited and r.disciples[0].realm_tier == 1 and r.disciples[1].realm_tier == 1,
+		"新招入的第三名新弟子正是读档后换签所得的候补，资质与立绘身份均由该候选兑现")
+	var fourth_spent: int = -1
+	var fourth_received: int = -1
+	var fourth_stones: int = -1
+	var fourth_phase: int = -1
+	var fourth_cleared: bool = false
+	var fourth_event_ok: bool = false
+	gap = 0
+	while r.disciples.size() < 6 and gap < 1000 and r_source != null:
+		if int(r_source.total_produced.get("lingshi", 0)) < 16 and not r_source.crafting and int(r_source.input_buf.get("lingye", 0)) < 2:
+			r_source.input_buf["lingye"] = 2
+		r.step_tick()
+		gap += 1
+		for ev in r.events:
+			if str(ev.get("type", "")) == "wendao_recruited":
+				fourth_spent = int(ev.get("spent", -1))
+				fourth_received = int(r.stats["wendao_stones_received"])
+				fourth_stones = int(r.wendao_stones)
+				fourth_phase = int(r.wendao_phase_ticks)
+				fourth_cleared = r.wendao_candidate.is_empty()
+				fourth_event_ok = ev.get("disciple") == r.disciples[5] and r.disciples.size() == 6
+		r.drain_events()
+	_check(fourth_event_ok and fourth_spent == 4 and fourth_received == 16 and fourth_stones == 0 and fourth_phase == 0 and fourth_cleared,
+		"再沿真实产线送满四枚，自动招入第二位本轮新弟子，两组共四名新徒各耗四石")
+	var roster_ok: bool = r.disciples.size() == 6 and int(r.stats["wendao_recruited"]) == 4 and int(r.stats["wendao_stones_received"]) == 16
+	var seen_pids: Dictionary = {}
+	for i in range(2, 6):
+		seen_pids[str(r.disciples[i].profile_id)] = true
+		roster_ok = roster_ok and r.disciples[i].recruited and not Defs.recruit_identity(str(r.disciples[i].profile_id)).is_empty() and Defs.WENDAO_ROOTS.has(str(r.disciples[i].spirit_root)) and int(r.disciples[i].realm_tier) == 0 and r.disciples[i].realm == "lianqi"
+	_check(roster_ok and seen_pids.size() == 4 and int(r.casket_count()) == 3 and int(r_source.total_produced.get("lingshi", 0)) == 16,
+		"续跑后的名册含原两人与四名互不重复的自动结缘新徒，十六枚灵石全由同一聚灵石阵炼成，营造匣仍为三")
+	_check(r.disciples[2].assigned_room != null and r.disciples[2].assigned_room.origin == Vector2i(24, 24) and r.disciples[2].assigned_room.occupant == 2,
+		"后续自动招收与轮转不改动已建立的修炼室关联")
+	var final_copy = WorldScript.new()
+	var final_raw = JSON.parse_string(JSON.stringify(r.to_save_dict()))
+	var final_ok: bool = final_copy.restore_from_save_dict(final_raw)
+	_check(final_ok and final_copy.disciples.size() == 6 and int(final_copy.stats["wendao_recruited"]) == 4
+		and int(final_copy.stats["wendao_stones_received"]) == 16 and int(final_copy.casket_count()) == 3
+		and final_copy.building_at(Vector2i(24, 24)) != null and final_copy.building_at(Vector2i(24, 24)).occupant == 2
+		and not final_copy.to_save_dict()["wendao"].has("guaranteed_root") and int(final_copy.pending_wendao_refund) == 0,
+		"两组自动结缘后的六人名册、统计与关联可再次存入新档并完整读回")
+
 
 	# 中途刚招走候补、下一轮尚未到来也是合法周期状态，不应被误判为损坏。
-	var waiting: Dictionary = before.duplicate(true)
-	waiting["wendao"]["candidate"] = {}
-	_write_raw("manual_1", JSON.stringify(_wrap_fixture(waiting, "manual_1")))
+	var waiting_mid: Dictionary = before.duplicate(true)
+	waiting_mid["wendao"]["candidate"] = {}
+	_write_raw("manual_1", JSON.stringify(_wrap_fixture(waiting_mid, "manual_1")))
 	var waiting_read: Dictionary = SaveSystem.read_slot(TEST_DIR, "manual_1")
-	_check(bool(waiting_read.get("ok", false)), "问道台已启动但候补位暂空的有效状态可读回：" + str(waiting_read.get("error", "")))
-
+	_check(bool(waiting_read.get("ok", false)), "问道台已启动但候补位暂空的合法周期状态可读回：" + str(waiting_read.get("error", "")))
 	# r12/schema 3 旧档无问道字段、只有两名旧弟子：读入后默认台未建、周期未启、灵石为零。
 	var legacy = WorldScript.new()
 	legacy.stats["second_breakthroughs"] = 1
@@ -480,7 +715,8 @@ func _test_wendao_persistence() -> void:
 	ld["schema"] = 3
 	ld["creation_caskets"] = 12
 	ld.erase("wendao")
-	for key in ["wendao_built", "wendao_recruited", "wendao_targets_set", "wendao_stones_received"]:
+	ld.erase("pending_wendao_refund")
+	for key in ["wendao_built", "wendao_recruited", "wendao_stones_received"]:
 		ld["stats"].erase(key)
 	for entry in ld["disciples"]:
 		for key in ["profile_id", "spirit_root", "recruited"]:
@@ -490,29 +726,36 @@ func _test_wendao_persistence() -> void:
 	var ow = old_loaded.get("world")
 	_check(bool(old_loaded.get("ok", false)) and ow != null, "r12 的 schema 3 旧档仍可读取，不强制已有问道台：" + str(old_loaded.get("error", "")))
 	if ow != null:
-		_check(ow.disciples.size() == 2 and ow.disciples[0].profile_id == "qinglan" and ow.disciples[1].profile_id == "yanzhou" and ow.disciples[1].realm_tier == 1 and int(ow.stats["second_breakthroughs"]) == 1 and int(ow.casket_count()) == 12, "旧档原有境界、名册身份、营造匣与筑基计次不变")
-		_check(not ow.wendao_cycle_started and int(ow.wendao_phase_ticks) == 0 and ow.wendao_candidate.is_empty() and str(ow.wendao_guaranteed_root) == "" and int(ow.wendao_stones) == 0 and int(ow.wendao_rng_state) == Defs.WENDAO_RNG_SEED and ow.wendao_building() == null, "旧档问道进度从干净初始态开始，不凭空送候补、灵石或保底")
-		_check(int(ow.stats["wendao_built"]) == 0 and int(ow.stats["wendao_recruited"]) == 0 and not ow.guide_done.has("wendao_built") and not ow.guide_done.has("wendao_recruited"), "旧档不误发新问道统计或手札完成")
-		_check(int(ow.to_save_dict()["schema"]) == WorldScript.SAVE_SCHEMA and ow.to_save_dict().has("wendao") and ow.to_save_dict()["stats"].has("gardens_built") and ow.to_save_dict()["disciples"][0].has("stationed_at_origin"), "旧档再次保存升级为含问道、五行与仓库状态的当前 schema")
-		_check(ow.place_building("wendaotai", Vector2i(30, 22)) != null and ow.can_recruit_wendao_candidate(), "已二破的旧宗门升级后可正常建台并迎来首位候补")
+		_check(ow.disciples.size() == 2 and ow.disciples[0].profile_id == "qinglan" and ow.disciples[1].profile_id == "yanzhou" and ow.disciples[1].realm_tier == 1 and int(ow.stats["second_breakthroughs"]) == 1 and int(ow.casket_count()) == 12,
+			"旧档原有境界、名册身份、营造匣与筑基计次不变")
+		_check(not ow.wendao_cycle_started and int(ow.wendao_phase_ticks) == 0 and ow.wendao_candidate.is_empty() and int(ow.wendao_stones) == 0 and int(ow.wendao_rng_state) == Defs.WENDAO_RNG_SEED and ow.wendao_building() == null and int(ow.pending_wendao_refund) == 0,
+			"旧档问道进度从干净初始态开始，不凭空送候补、寄存灵石或待退款")
+		_check(int(ow.stats["wendao_built"]) == 0 and int(ow.stats["wendao_recruited"]) == 0 and not ow.stats.has("wendao_targets_set") and not ow.guide_done.has("wendao_built") and not ow.guide_done.has("wendao_recruited"),
+			"旧档不误发新问道统计、定向统计或手札完成")
+		var upgraded: Dictionary = ow.to_save_dict()
+		_check(int(upgraded["schema"]) == WorldScript.SAVE_SCHEMA and upgraded.has("wendao") and upgraded["stats"].has("gardens_built") and upgraded["disciples"][0].has("stationed_at_origin") and upgraded.has("pending_wendao_refund") and not upgraded["wendao"].has("guaranteed_root"),
+			"旧档再次保存升级为含问道、五行与仓库状态的当前 schema，且不补写保底字段")
+		_check(ow.place_building("wendaotai", Vector2i(28, 24)) != null and ow.wendao_cycle_started and not ow.wendao_candidate.is_empty() and ow.wendao_auto_status() == "needs_stones",
+			"已二破的旧宗门升级后可正常建台并迎来首位候补，等候真实灵石而非旧手动接口")
 	_check(_abs_dir().replace("\\", "/").ends_with("_tmp/m2_test_saves"), "问道台存档测试全程只写隔离夹具目录")
-
-	# schema 4 的问道状态是完整性验证的一部分：非法或自相矛盾的数据必须拒绝。
+	# schema 9 的问道状态仍是完整性验证的一部分：非法字段或自相矛盾的数据必须拒绝，合法的空座不误杀。
 	var bad: Dictionary = before.duplicate(true)
 	bad.erase("wendao")
 	_write_raw("manual_1", JSON.stringify(_wrap_fixture(bad, "manual_1")))
-	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) == "save:corrupt", "schema 4 缺少问道状态判损坏")
+	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) == "save:corrupt", "schema 9 缺少问道状态判损坏")
 	var corrupt_cases: Array = []
-	for field in ["cycle_started", "phase_ticks", "candidate", "guaranteed_root", "stones", "rng_state"]:
+	for field in ["cycle_started", "phase_ticks", "candidate", "stones", "rng_state"]:
 		var missing: Dictionary = before.duplicate(true)
 		missing["wendao"].erase(field)
 		corrupt_cases.append(["undefined:" + field, missing])
-	for spec in [["phase_ticks", 300], ["phase_ticks", -1], ["stones", 5], ["stones", -1], ["rng_state", 0], ["rng_state", 4294967296], ["guaranteed_root", "plasma"], ["cycle_started", "yes"], ["cycle_started", false]]:
+	for spec in [["phase_ticks", 300], ["phase_ticks", -1], ["stones", 5], ["stones", -1], ["rng_state", 0], ["rng_state", 4294967296], ["cycle_started", "yes"]]:
 		var altered: Dictionary = before.duplicate(true)
 		altered["wendao"][str(spec[0])] = spec[1]
-		if str(spec[0]) == "cycle_started":
-			altered["wendao"]["candidate"] = {}
 		corrupt_cases.append(["bad:" + str(spec[0]) + "=" + str(spec[1]), altered])
+	for retired in ["", "water", "plasma"]:
+		var with_guarantee: Dictionary = before.duplicate(true)
+		with_guarantee["wendao"]["guaranteed_root"] = retired
+		corrupt_cases.append(["retired:guaranteed_root=" + retired, with_guarantee])
 	for spec in [["profile_id", "unknown_guest"], ["profile_id", first_pid], ["spirit_root", "lightning"], ["realm_tier", 1], ["cultivation", 31], ["cultivation", -1], ["cultivation", "ten"]]:
 		var altered_candidate: Dictionary = before.duplicate(true)
 		altered_candidate["wendao"]["candidate"][str(spec[0])] = spec[1]
@@ -539,7 +782,81 @@ func _test_wendao_persistence() -> void:
 		if str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) != "save:corrupt":
 			all_rejected = false
 			accepted.append(str(case[0]))
-	_check(all_rejected, "非法/缺失问道字段、假候补、重复名册身份及旧档夹带问道台全部拒绝：%s" % str(accepted))
+	_check(all_rejected, "非法/缺失问道字段、退役保底字段、假候补、重复名册身份及旧档夹带问道台全部拒绝：%s" % str(accepted))
+
+
+func _test_wendao_legacy_refund_migration() -> void:
+	var old_raw: Dictionary = _legacy_wendao_raw(false)
+	var repaired = WorldScript.new()
+	var ok: bool = repaired.restore_from_save_dict(old_raw.duplicate(true))
+	var deposits: Array = []
+	for ev in repaired.events:
+		if str(ev.get("type", "")) == "wendao_refund_deposited":
+			deposits.append(ev)
+	_check(ok and int(repaired.pending_wendao_refund) == 0 and int(repaired.storage_ring.count("lingshi")) == 1 and deposits.size() == 1
+		and int(deposits[0].get("amount", -1)) == 1 and int(deposits[0].get("remaining", -1)) == 0,
+		"旧 schema 8 档里未兑现的定向保底在读完时折成待退款一枚，戒指有格则当刻入账并留下退款事件")
+	_check(int(repaired.wendao_stones) == 2 and int(repaired.stats["wendao_stones_received"]) == 2 and int(repaired.casket_count()) == 4
+		and str(repaired.wendao_candidate.get("profile_id", "")) == str((old_raw["wendao"]["candidate"] as Dictionary).get("profile_id", "")),
+		"旧档退款不动问道台内原寄存的两枚、不改收石统计，也不清掉在座候补")
+	var repaired_save: Dictionary = repaired.to_save_dict()
+	_check(int(repaired_save.get("schema", -1)) == WorldScript.SAVE_SCHEMA and not repaired_save["wendao"].has("guaranteed_root")
+		and typeof(repaired_save["pending_wendao_refund"]) == TYPE_INT and int(repaired_save["pending_wendao_refund"]) == 0
+		and int(repaired_save["storage_ring"].get("lingshi", 0)) == 1,
+		"迁移后的新档升级为 schema 9、移除 guaranteed_root、已退尽写整数 pending_wendao_refund=0，退款留在戒指里")
+	var full_raw: Dictionary = _legacy_wendao_raw(true)
+	var waiting = WorldScript.new()
+	var full_ok: bool = waiting.restore_from_save_dict(full_raw.duplicate(true))
+	_check(full_ok and int(waiting.pending_wendao_refund) == 1 and waiting.storage_ring.used_slots() == 25 and int(waiting.storage_ring.count("lingshi")) == 0
+		and int(waiting.wendao_stones) == 2 and waiting.events.is_empty(),
+		"旧档戒指二十五格全满且无灵石：一枚待退款寄存为 pending=1，不吞石也不误发入账事件")
+	var waiting_save: Dictionary = waiting.to_save_dict()
+	_check(int(waiting_save.get("schema", -1)) == WorldScript.SAVE_SCHEMA and not waiting_save["wendao"].has("guaranteed_root")
+		and waiting_save.has("pending_wendao_refund") and typeof(waiting_save["pending_wendao_refund"]) == TYPE_INT
+		and int(waiting_save["pending_wendao_refund"]) == 1 and int(waiting_save["wendao"]["stones"]) == 2 and int(waiting_save["storage_ring"].get("lingshi", 0)) == 0,
+		"满戒迁移结果写新档时仅顶层待退款为整数 1，原保底字段消失、台内寄存仍为两枚")
+	var saved: Dictionary = SaveSystem.save_world(TEST_DIR, "manual_3", waiting, 1797683700)
+	var loaded: Dictionary = SaveSystem.load_world(TEST_DIR, "manual_3")
+	var ww = loaded.get("world")
+	_check(bool(saved.get("ok", false)) and bool(loaded.get("ok", false)) and ww != null,
+		"满戒且有待退款的新档可以正常落盘并读回")
+	if ww == null:
+		return
+	var errs: Array[String] = []
+	_same(waiting_save, ww.to_save_dict(), "world", errs)
+	_check(errs.is_empty(), "待退款的原样往返逐字段保持，不在读档时改写成已退或旧保底：%s" % str(errs.slice(0, 6)))
+	_check(int(ww.pending_wendao_refund) == 1 and ww.storage_ring.used_slots() == 25 and int(ww.storage_ring.count("lingshi")) == 0
+		and ww.events.is_empty() and int(ww.wendao_stones) == 2,
+		"新格式满戒读回后仍耐心等待：pending=1、无灵石入戒、无退款事件、台内两枚原封不动")
+	var freed_key: String = ""
+	var regular: Array = Defs.ITEMS.keys()
+	for i in range(2, regular.size()):
+		var id: String = str(regular[i])
+		if id != "lingshi" and int(ww.storage_ring.items.get(id, 0)) >= 200:
+			ww.storage_ring.items[id] = int(ww.storage_ring.items[id]) - 100
+			freed_key = id
+			break
+	_check(freed_key != "" and ww.storage_ring.used_slots() == 24 and ww.storage_ring.max_addable("lingshi") > 0,
+		"清掉一类普通材料的一整叠腾出一格，戒指现可接收灵石")
+	ww.step_tick()
+	var paid: Array = []
+	for ev in ww.events:
+		if str(ev.get("type", "")) == "wendao_refund_deposited":
+			paid.append(ev)
+	_check(int(ww.pending_wendao_refund) == 0 and int(ww.storage_ring.count("lingshi")) == 1 and paid.size() == 1
+		and int(paid[0].get("amount", -1)) == 1 and int(paid[0].get("remaining", -1)) == 0 and ww.storage_ring.used_slots() == 25,
+		"腾格后下一刻只把待退款的一枚灵石实退入戒，补满最后一个格并只发一次退款事件")
+	_check(int(ww.wendao_stones) == 2 and int(ww.stats["wendao_stones_received"]) == 2 and int(ww.casket_count()) == 100,
+		"延迟退款不碰问道台内寄存两枚、不改收石统计，也不动满戒原有的营造匣")
+	var again = WorldScript.new()
+	var again_ok: bool = again.restore_from_save_dict(JSON.parse_string(JSON.stringify(ww.to_save_dict())))
+	var repaid: int = 0
+	for ev in again.events:
+		if str(ev.get("type", "")) == "wendao_refund_deposited":
+			repaid += 1
+	_check(again_ok and int(again.pending_wendao_refund) == 0 and int(again.storage_ring.count("lingshi")) == 1 and repaid == 0,
+		"退款已兑付后再保存并读回，不重复退第二枚也不重发退款事件")
+
 
 func _set_caskets(w, amount: int) -> void:
 	if amount > 0:

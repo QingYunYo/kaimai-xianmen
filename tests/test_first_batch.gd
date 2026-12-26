@@ -96,23 +96,64 @@ func _test_capacity_and_recruitment() -> void:
 
 	var r = SimWorld.new()
 	r.stats.second_breakthroughs = 1
+	var feed := Vector2i(28, 26)
 	var casks: int = r.casket_count()
-	_check(r.place_building(Defs.WENDAO_KIND, Vector2i(42, 20)) != null and r.casket_count() == casks - 1, "招募测试先真实落成问道台")
-	r.wendao_candidate = {"profile_id": "jingxing", "spirit_root": "water", "cultivation": 17}
-	_check(not r.can_recruit_wendao_candidate(), "炼气二人在册已满，即使候补就绪也禁止入册")
-	var recruited_before: int = int(r.stats.wendao_recruited)
-	_check(not r.recruit_wendao_candidate() and r.disciples.size() == 2 and int(r.stats.wendao_recruited) == recruited_before and str(r.wendao_candidate.get("profile_id", "")) == "jingxing", "满额时域层拒绝招募，名册、统计与候补均不变")
+	var terrace = r.place_building(Defs.WENDAO_KIND, Vector2i(28, 24))
+	var belt_ready: bool = terrace != null and r.place_belt(feed, Vector2i.UP)
+	var captured: Dictionary = r.wendao_candidate.duplicate(true)
+	r.drain_events()
+	_check(terrace != null and belt_ready and r.casket_count() == casks - 1 and captured.size() == 4 and not Defs.recruit_identity(str(captured.get("profile_id", ""))).is_empty(),
+		"招募测试真实落成问道台，接好一格相邻灵渠，台上已有专属名册候补")
+	_check(r.disciple_count_at_tier(0) == 2 and r.disciple_capacity_for_tier(0) == 2 and r.wendao_auto_status() == "needs_stones",
+		"初始二人皆炼气已占满炼气名额，问道台已启动但仍等候灵石")
+	for i in range(1, 5):
+		r.belts[feed].item = "lingshi"
+		r.step_tick()
+		_check(int(r.wendao_stones) == i and int(r.stats.wendao_stones_received) == i and r.disciples.size() == 2 and int(r.stats.wendao_recruited) == 0
+			and r.wendao_candidate == captured and r.belts[feed].item == "",
+			"满额时第%d枚灵石由真实灵渠送入并暂存，不招收、不扣石、候补原封不动" % i)
+	_check(r.wendao_auto_status() == "quota_full" and int(r.wendao_stones) == 4 and _event_count(r, "wendao_stone_received") == 4 and _event_count(r, "wendao_recruited") == 0,
+		"四枚齐备时状态明示名额已满：四枚全在台上寄存，逐枚入库有记录而零结缘事件")
 	r.disciples[0].realm_tier = 1
 	r.disciples[0].realm = "zhuji"
-	_check(r.disciple_capacity_for_tier(0) == 4 and r.can_recruit_wendao_candidate(), "有弟子真正晋入筑基后名额随之扩大，候补可入册")
-	casks = r.casket_count()
-	_check(r.recruit_wendao_candidate(), "未满额时可由问道台正式招募")
+	_check(r.disciple_count_at_tier(0) == 1 and r.disciple_capacity_for_tier(0) == 4 and r.wendao_candidate == captured and r.wendao_auto_status() == "ready",
+		"有弟子真正晋入筑基后腾出炼气名额，已备齐四石的台上候补即就绪")
+	r.events.clear()
+	r.step_tick()
 	var newbie = r.disciples[2]
-	_check(r.disciples.size() == 3 and newbie.index == 2 and newbie.profile_id == "jingxing" and newbie.spirit_root == "water" and newbie.recruited and newbie.realm_tier == 0 and newbie.realm == "lianqi" and newbie.cultivation == 17, "新徒入册保真：静星、水灵根、炼气、测灵修为十七、已入册")
-	_check(int(r.stats.wendao_recruited) == recruited_before + 1 and r.wendao_candidate.is_empty() and r.casket_count() == casks, "入册只记招募一次、清候补且不额外扣匣")
-	_check(_append(r, "zhiwei", "fire", 0, 5) != null and _append(r, "yunxiu", "earth", 0, 9) != null, "测试夹具补至四人")
-	r.wendao_candidate = {"profile_id": "huaijin", "spirit_root": "metal", "cultivation": 20}
-	_check(not r.can_recruit_wendao_candidate() and not r.recruit_wendao_candidate() and r.disciples.size() == 5 and not r.wendao_candidate.is_empty(), "四个炼气名额全部占满后再次拒绝，不能只限制候补显示")
+	var recruited_events: Array = []
+	for ev in r.events:
+		if str(ev.get("type", "")) == "wendao_recruited":
+			recruited_events.append(ev)
+	_check(r.disciples.size() == 3 and newbie.index == 2 and newbie.profile_id == str(captured["profile_id"]) and newbie.spirit_root == str(captured["spirit_root"])
+		and newbie.recruited and int(newbie.realm_tier) == 0 and newbie.realm == "lianqi" and int(newbie.cultivation) == int(captured["cultivation"]),
+		"下一 tick 自动招入台上那名候补：专属身份、灵根、炼气境界与测灵修为如实兑现")
+	_check(int(r.stats.wendao_recruited) == 1 and int(r.stats.wendao_stones_received) == 4 and int(r.wendao_stones) == 0 and r.wendao_candidate.is_empty()
+		and int(r.wendao_phase_ticks) == 0 and r.wendao_auto_status() == "needs_stones" and r.belts[feed].item == "",
+		"自动入册只记结缘一次并耗台上四石，台内清零、候补离座、问灵周期重新计")
+	_check(recruited_events.size() == 1 and recruited_events[0].get("disciple") == newbie and int(recruited_events[0].get("spent", -1)) == 4
+		and _event_count(r, "wendao_stone_received") == 0 and r.casket_count() == casks - 1,
+		"自动结缘事件精确指向新徒、只发生一次并标明耗石四枚，不额外扣营造匣")
+	_check(_append(r, "zhiwei", "fire", 0, 5) != null and _append(r, "yunxiu", "earth", 0, 9) != null and r.disciple_count_at_tier(0) == 4,
+		"测试夹具补入两名弟子，与原有炼气弟子及新徒共四人")
+	r.events.clear()
+	for i in range(1, 5):
+		r.belts[feed].item = "lingshi"
+		r.step_tick()
+		_check(int(r.wendao_stones) == i and int(r.stats.wendao_stones_received) == 4 + i and r.disciples.size() == 5
+			and int(r.stats.wendao_recruited) == 1 and _event_count(r, "wendao_recruited") == 0,
+			"再次满额时新送的第%d枚仍只暂存，不凭旧候补或新到灵石招收第二人" % i)
+	_check(r.wendao_auto_status() == "quota_full" and int(r.wendao_stones) == 4 and int(r.stats.wendao_stones_received) == 8 and r.wendao_candidate.is_empty(),
+		"后续四枚再填满寄存后回到名额已满状态，候补为空、无人被扣石或入册")
+	var guard: int = 0
+	while r.wendao_candidate.is_empty() and guard < Defs.wendao_period_ticks() + 10:
+		r.step_tick()
+		guard += 1
+	_check(guard == Defs.wendao_period_ticks() - 4 and int(r.wendao_phase_ticks) == 0 and not r.wendao_candidate.is_empty()
+		and not Defs.recruit_identity(str(r.wendao_candidate.get("profile_id", ""))).is_empty() and int(r.stats.wendao_recruited) == 1
+		and r.disciples.size() == 5 and int(r.wendao_stones) == 4 and int(r.stats.wendao_stones_received) == 8
+		and _event_count(r, "wendao_recruited") == 0 and r.wendao_auto_status() == "quota_full" and r.casket_count() == casks - 1,
+		"满额不妨碍问灵准点换签：下一轮新候补在座仍不自动招收，四枚寄存石、五人名册、结缘统计与营造匣余数均不变")
 
 
 func _test_breakthrough_reservation_and_capacity() -> void:
@@ -199,7 +240,7 @@ func _test_honor_once_across_reload() -> void:
 	_check(settled.get("became_second", true) == false and settled.get("first", true) == false and settled.get("realm_tier", 0) == 2, "结丹结算同样不误标二破解锁")
 	var d2 = _append(w, "jingxing", "water", 0, 0)
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 8 and saved.has("storage_ring") and int(saved["storage_ring"].get(Defs.CASKET_OUTPUT, 0)) == w.casket_count() and w.casket_count() > 0, "存档使用当前schema8，营造匣与其他物品同存于储物戒")
+	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 9 and saved.has("storage_ring") and int(saved["storage_ring"].get(Defs.CASKET_OUTPUT, 0)) == w.casket_count() and w.casket_count() > 0, "存档使用当前schema9，营造匣与其他物品同存于储物戒")
 	var w2 = SimWorld.new()
 	_check(w2.restore_from_save_dict(saved), "仅加载内存保存字典，不读写真实档")
 	_check(int(w2.stats["second_breakthroughs"]) == 1 and w2.wendao_unlocked() and w2.pending_cards.is_empty(), "读档恢复二破历史与已领卡状态，不重塞旧荣誉卡或重置解锁")

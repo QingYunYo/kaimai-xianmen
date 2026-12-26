@@ -231,8 +231,8 @@ card.first.line.landmark,地标苏醒：灵眼·乙重现青玉灵光
 card.first.line.casket,首位筑基礼匣：凡阶营造匣 ×6
 card.second.title,双璧同辉，问道台开启
 card.second.line.honor,宗门雅号：双璧。一门双璧，道脉相承。
-card.second.line.wendao,建筑解锁：问道台。落成即测灵一位候补，此后每 30 天更新；新徒自炼气起步，须待炼气名额有空缺方可招收入门。
-card.second.line.guide,问道台耗凡阶营造匣×1。落成后可择一候补结缘，也可寄存灵石引荐下一轮的灵根；整座拆除返还营造匣×1。
+card.second.line.wendao,建筑解锁：问道台。落成即测灵一位候补，此后每 30 天更新；新徒自炼气起步。若要结缘，须由相邻灵渠实际送入 4 枚灵石，且炼气名额有空缺。
+card.second.line.guide,问道台耗凡阶营造匣×1，落成后自动测灵。邻接灵渠送入 4 枚灵石、且炼气名额有空缺时自动结缘，无须手动选择或定向。整座拆除返还营造匣×1与未花灵石。
 card.second.lore,双璧之誉归于宗门；问道台则在此后承接新的缘分。
 card.dismiss,收入宗门志
 card.auto_hint,稍后自动收入宗门志
@@ -425,7 +425,7 @@ hud.belt_guide.tap,单击空地铺一段，默认朝右；右键取消。
 hud.belt_guide.flow,灵眼经渠送灵；设施从旁边灵渠收原料，成品也要另接出渠。
 building.wendaotai.name,问道台
 building.wendaotai.short,问道台
-building.wendaotai.desc,第二位弟子筑基后解锁。耗凡阶营造匣×1落成；每 30 天测灵一位候补，新徒自炼气起步，须待炼气名额有空缺方可招收入门。整座拆除返还凡阶营造匣×1。
+building.wendaotai.desc,第二位弟子筑基后解锁。耗凡阶营造匣×1落成；每 30 天问灵一位候补，候补保留至结缘或期满。相邻灵渠送入的灵石在台内寄存至多 4 枚；已有候补、寄存满 4 枚且炼气名额有空缺时，自动扣 4 枚灵石结缘并重新计时。拆除返还营造匣×1与未花灵石。
 wendao.root.metal,金灵根
 wendao.root.wood,木灵根
 wendao.root.water,水灵根
@@ -448,46 +448,30 @@ wendao.name.shuying,疏影
 wendao.name.guihong,归鸿
 wendao.name.zhixia,知夏
 wendao.name.yanqing,晏清
-hud.wendao.recruit,招收入门
-hud.wendao.full_mark,（名额已满）
 hud.wendao.candidate_name,测灵候选：%s
 hud.wendao.candidate_detail,灵根：%s　入门修为：%d / %d
-hud.wendao.candidate_none,候补：虚位以待
-hud.wendao.candidate_none_detail,下一轮测灵将有新的候补到来。
-hud.wendao.stones,寄存灵石：%d / %d
-hud.wendao.target_locked,已定向：%s（下一轮必得）
-hud.wendao.target_ready,尚未定向：择一种灵根，耗灵石 ×1
-hud.wendao.target_empty,尚未定向：先寄存灵石 ×1 再引荐
-hud.wendao.tip.full,炼气入门名额已满，需先腾出名额再招收入门。
-hud.wendao.tip.no_candidate,当前没有可招收的候补。
-hud.wendao.tip.target_current,已定向：下一轮测灵必得此灵根。
-hud.wendao.tip.target_locked,已定向其他灵根，本轮不可更改。
-hud.wendao.tip.no_stones,寄存灵石不足，尚不能引荐灵根。
-hud.wendao.tip.target_set,耗寄存灵石 ×1，令下一轮测灵必得%s；不可取消或更改。
-hud.wendao.note,每枚灵石可令下一轮测灵必得所选灵根；定向一经寄出，不可取消或更改。
-hud.advice.wendao_full,炼气入门名额已满（%d / %d）。请先让一位炼气弟子筑基腾出名额，再招收入门。
-hud.advice.wendao_candidate,%s（%s）正在候召，炼气名额 %d / %d，可点上方按钮招收入门。
-hud.advice.wendao_target_active,灵石已寄出：下一轮测灵必得%s。当前候补仍保留至期满或招收入门。
-hud.advice.wendao_needs_stones,尚无寄存灵石可供定向。请让聚灵石阵炼出灵石，经相邻灵渠送入问道台旁。
-hud.advice.wendao_target_ready,已寄存灵石 %d 枚，可择一种灵根引荐下一轮，耗灵石 ×%d；余下保留。
-hud.desc.wendao_waiting,状态：暂候测灵
-hud.desc.wendao_candidate,状态：候补待招
-hud.desc.wendao_full,状态：候补待招（名额已满）
-hud.desc.wendao_next,下一轮测灵：约 %d 天后
+hud.wendao.candidate_none,本轮候补：尚未测灵
+hud.wendao.candidate_none_detail,下一轮问灵将有新的实名候补。
+hud.wendao.stones,寄存灵石：%d / %d（满 4 枚自动结缘）
+hud.wendao.note,供奉仅收相邻灵渠灵石；不设定向或保底。
+hud.advice.wendao_full,%s（%s）正在候缘，但炼气名额已满（%d / %d）。灵石与候补会保留；让一位炼气弟子筑基腾出名额后会自动结缘。
+hud.advice.wendao_needs_stones,%d / %d 枚供奉尚不足。请让聚灵石阵炼出灵石，经相邻灵渠送入问道台；候补与轮换照常。
+hud.desc.wendao_waiting,状态：等候问灵与供奉
+hud.desc.wendao_full,状态：名额已满，候补与供奉暂存
+hud.desc.wendao_next,下一轮问灵：约 %d 天后
 hud.desc.wendao_capacity,炼气弟子名额：%d / %d
-hud.desc.wendao_rule,每 %d 天测灵一位候补；候补会保留至期满或招收入门。
+hud.desc.wendao_rule,每 %d 天更新候补；集齐供奉且名额有空缺时，自动扣 %d 枚灵石结缘，并重新计时。
 guide.wendao_built.title,落成问道台
 guide.wendao_built.desc,第二位弟子筑基后，按 6 择一块 2×2 空地落成问道台，耗凡阶营造匣×1。落成时便有第一位候补接受测灵。
 guide.wendao_recruited.title,结缘首位新弟子
-guide.wendao_recruited.desc,选中问道台，在右侧查看候补的灵根与修为；名额尚有空缺时点「招收入门」，新弟子自炼气起步。也可让聚灵石阵炼出灵石，经相邻灵渠送入寄存，定向下一轮灵根。
-hint.wendao_candidate,问道台候补%s（%s，入门修为 %d/%d）正待结缘。选中问道台点「招收入门」，便可迎入宗门。
-hint.wendao_capacity,问道台候补%s（%s）已候召，但炼气入门名额已满。可先助一位炼气弟子筑基腾出名额，再招收入门。
-hint.wendao_no_candidate,问道台正在等候下一轮测灵，约 %d 天后会迎来新候补。可先让聚灵石阵炼出灵石，接通灵渠送来寄存。
-hint.wendao_rebuild,问道台已拆除，本步需重建后才能继续招募。按 6 择空地重新落台即可。
+guide.wendao_recruited.desc,选中问道台可查看本轮候补的灵根与修为。聚灵石阵炼出的灵石须经相邻灵渠实际送入台内，寄存满 4 枚且炼气名额有空缺时，会自动结缘当前候补；新弟子自炼气起步，无须手动招收或定向。
+hint.wendao_candidate,问道台候补%s（%s，入门修为 %d / %d）正候结缘。台内已有灵石 %d / %d 枚，经相邻灵渠送满后会自动结缘，无须点击。
+hint.wendao_capacity,问道台候补%s（%s）正候缘，但炼气名额已满（%d / %d）。台内寄存灵石 %d / %d 枚会保留；让一位炼气弟子筑基腾出名额后自动结缘。
+hint.wendao_no_candidate,问道台正在等候下一轮问灵，约 %d 天后到来；已有候补时会保留至结缘或期满。可先让聚灵石阵炼出灵石，经相邻灵渠送入台内，集齐 %d 枚即具备结缘供奉。
+hint.wendao_rebuild,问道台已拆除，本步需重建后才能继续结缘。按 6 择空地重新落台即可，已测得的候补、轮换进度与下次问灵时间都会沿用。
 toast.wendao_built,问道台落成，耗凡阶营造匣×1；第一位候补的测灵结果已经显现。
-toast.wendao_recruited,%s 已拜入宗门，灵根：%s，自炼气起步。可选中修炼室为其安排修行。
-toast.wendao_target_set,已寄存灵石定向：下一轮测灵必得%s。
-toast.wendao_demolished,问道台已拆除，返还凡阶营造匣×1。
+toast.wendao_recruited,%s（%s）已拜入宗门，问道台自动扣 %d 枚灵石并重新计时。
+toast.wendao_demolished,问道台已拆除，返还凡阶营造匣×1与台内未花的寄存灵石。
 building.tiangong_ge.name,天工阁
 building.tiangong_ge.short,天工阁
 building.tiangong_ge.desc,问道台落成后开放。耗凡阶营造匣×1建 2×2 设施；以灵石×2 经 24 天造凡阶营造匣×1，炼成后收入储物戒；满格时暂存等待空位。金、火灵根取较高气运；可驻派弟子提高效率。
@@ -620,3 +604,22 @@ toast.casket_reward_stored_partial,%d 枚礼匣已入储物戒，现有 %d 枚�
 toast.demolish_returned,已拆除%s，返还的营造匣与库存已收入储物戒。
 toast.demolish_box_returned,已拆除 %d 座建筑，返还的营造匣与库存已收入储物戒。
 toast.demolish_ring_full,储物戒已满，无法收下拆除返还的营造匣与库存。请先送回原料腾格。
+hud.advice.wendao_full_waiting,炼气名额已满（%d / %d）。问道台仍会在约 %d 天后更新候补；寄存灵石与候补保留，待名额空缺后自动结缘。
+hud.advice.wendao_ready,候补%s（%s）已就位，台内已备齐 %d 枚灵石，正自动办理结缘。
+hud.advice.wendao_awaiting_candidate,供奉已齐，下一轮问灵有候补到来后便会自动结缘。
+hud.advice.wendao_awaiting,正在等候下一轮问灵；可先让灵渠送灵石入台，备齐 4 枚后候补到来即自动结缘。
+hud.desc.wendao_needs_stones,状态：供奉尚缺，暂不能结缘
+hud.desc.wendao_ready,状态：条件齐备，正自动办理结缘
+hud.desc.wendao_awaiting_candidate,状态：供奉已齐，等候新候补
+hint.wendao_funded_waiting,问道台正在等候下一轮问灵，约 %d 天后新候补到来；届时以已备齐的 %d 枚灵石自动结缘。
+toast.wendao_refund_deposited,旧档问道保底已退回：%d 枚灵石已存入储物戒。
+hud.wendao.candidates_exhausted,十二份实名档案，皆已结缘
+hud.wendao.candidate_exhausted_detail,已无新的候补；在册弟子与台内灵石仍会保留。
+hud.advice.wendao_exhausted,十二份实名档案均已结缘，问道台不会再测出候补，也不会再扣灵石。台内余下的灵石仍会保留，拆除时随返还物退回储物戒。
+hud.desc.wendao_exhausted,状态：档案已尽，无缘再候
+hint.wendao_exhausted,问道台十二份实名档案均已结缘，不会再有候补或自动扣石。台内余下的寄存灵石仍会保留，拆除问道台时返还。
+hud.advice.wendao_full_unpaid,炼气名额已满（%d / %d）；台内仅 %d / %d 枚灵石。候补与寄存会保留，腾位后集齐供奉即自动结缘。
+hint.wendao_capacity_unpaid,问道台候补%s（%s）正候缘，但炼气名额已满（%d / %d）。台内灵石 %d / %d 枚会保留；腾位后集齐供奉即自动结缘。
+hud.ring.pending_refund,另有 %d 枚问道旧档退款灵石待入；腾出一格后会自动收入储物戒。
+toast.wendao_refund_waiting,旧档问道保底已退回 %d 枚灵石；储物戒已满，待腾出空位后自动入戒。
+hud.ring.used_pending_refund,已用 %d/%d 格，待入 %d 灵石

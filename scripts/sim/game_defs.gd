@@ -43,14 +43,14 @@ const VEIN_GAIN := 1.25
 const VEIN_WAKE_DAYS := 2.5
 const PILL_CAP := 1
 
-# ---- 问道台：第二位弟子筑基后开放；每 30 天测灵一次 ----
+# ---- 问道台：第二位弟子筑基后开放；每 30 天问灵一次，台内集齐 4 灵石即自动结缘 ----
 const WENDAO_KIND := "wendaotai"
 const WENDAO_UNLOCK := "second_breakthrough"
 const WENDAO_PERIOD_DAYS := 30
 const WENDAO_CULTIVATION_MIN := 0
 const WENDAO_CULTIVATION_MAX := 30
 const WENDAO_STONE_CAP := 4
-const WENDAO_TARGET_COST := 1
+const WENDAO_RECRUIT_COST := 4
 const WENDAO_RNG_SEED := 0x5EED1221
 const WENDAO_ROOTS := ["metal", "wood", "water", "fire", "earth"]
 

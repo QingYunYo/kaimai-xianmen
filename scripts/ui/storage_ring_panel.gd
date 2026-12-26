@@ -177,8 +177,12 @@ func refresh(w, selected = null) -> void:
 	var ring = w.storage_ring if w != null else null
 	var used: int = ring.used_slots() if ring != null else 0
 	var capacity: int = ring.capacity_slots() if ring != null else Defs.STORAGE_RING_SLOTS
+	var pending_refund: int = int(w.pending_wendao_refund) if w != null else 0
+	_used_label.tooltip_text = Loc.tf("hud.ring.pending_refund", [pending_refund]) if pending_refund > 0 else ""
 	if w != null and int(w.pending_caskets) > 0:
 		_used_label.text = Loc.tf("hud.ring.used_pending", [used, capacity, int(w.pending_caskets)])
+	elif pending_refund > 0:
+		_used_label.text = Loc.tf("hud.ring.used_pending_refund", [used, capacity, pending_refund])
 	else:
 		_used_label.text = Loc.tf("hud.ring.used", [used, capacity])
 	_rule_label.text = Loc.t("hud.ring.rule")

@@ -145,8 +145,6 @@ func _ready() -> void:
 	hud.assign_requested.connect(_on_hud_assign)
 	hud.unassign_requested.connect(_on_hud_unassign)
 	hud.recipe_requested.connect(_on_hud_recipe)
-	hud.recruit_requested.connect(_on_hud_recruit)
-	hud.wendao_target_requested.connect(_on_hud_wendao_target)
 	hud.station_requested.connect(_on_hud_station)
 	hud.rotation_requested.connect(_on_hud_rotation)
 	hud.ring_return_requested.connect(_on_hud_ring_return)
@@ -514,12 +512,14 @@ func _apply_loaded_world(res: Dictionary) -> void:
 	_unlocked_site = world.sect_first_breakthrough_done
 	view.refresh_art()
 	view.reset_camera_state()
-	world.drain_events()
+	_drain_events()
 	_autosave_elapsed = 0.0
 	_close_quit_warned = false
 	_clear_save_error()
 	flow = Flow.PLAYING
 	_refresh_hud()
+	if int(world.pending_wendao_refund) > 0:
+		hud.show_toast(Loc.tf("toast.wendao_refund_waiting", [int(world.pending_wendao_refund)]))
 
 
 func _continue_from_auto() -> void:
@@ -1023,9 +1023,9 @@ func _drain_events() -> void:
 		elif t == "wendao_recruited":
 			var recruit = ev.get("disciple")
 			if recruit != null:
-				hud.show_toast(Loc.tf("toast.wendao_recruited", [world.disciple_name_at(int(recruit.index)), world.disciple_root_at(int(recruit.index))]))
-		elif t == "wendao_target_set":
-			hud.show_toast(Loc.tf("toast.wendao_target_set", [Defs.root_name(str(ev.get("spirit_root", world.wendao_guaranteed_root)))]))
+				hud.show_toast(Loc.tf("toast.wendao_recruited", [world.disciple_name_at(int(recruit.index)), world.disciple_root_at(int(recruit.index)), int(ev.get("spent", Defs.WENDAO_RECRUIT_COST))]))
+		elif t == "wendao_refund_deposited":
+			hud.show_toast(Loc.tf("toast.wendao_refund_deposited", [int(ev.get("amount", 0))]))
 		elif t == "disciple_stationed":
 			var station_index: int = int(ev.get("disciple", -1))
 			if station_index >= 0 and station_index < world.disciples.size():
@@ -1167,13 +1167,22 @@ func _compute_hint() -> String:
 		"wendao_recruited":
 			if world.wendao_building() == null:
 				return Loc.t("hint.wendao_rebuild")
+			var days_left: int = int(ceil(world.wendao_days_left()))
+			if str(world.wendao_auto_status()) == "roster_exhausted":
+				return Loc.t("hint.wendao_exhausted")
 			if world.wendao_candidate.is_empty():
-				return Loc.tf("hint.wendao_no_candidate", [int(ceil(world.wendao_days_left()))])
+				if str(world.wendao_auto_status()) == "awaiting_candidate":
+					return Loc.tf("hint.wendao_funded_waiting", [days_left, Defs.WENDAO_RECRUIT_COST])
+				return Loc.tf("hint.wendao_no_candidate", [days_left, Defs.WENDAO_RECRUIT_COST])
 			var candidate_name: String = world.wendao_candidate_name()
 			var candidate_root: String = Defs.root_name(world.wendao_candidate_root())
-			if not world.can_recruit_wendao_candidate():
-				return Loc.tf("hint.wendao_capacity", [candidate_name, candidate_root])
-			return Loc.tf("hint.wendao_candidate", [candidate_name, candidate_root, int(world.wendao_candidate.get("cultivation", 0)), Defs.WENDAO_CULTIVATION_MAX])
+			var count: int = world.disciple_count_at_tier(0)
+			var cap: int = world.disciple_capacity_for_tier(0)
+			if count >= cap:
+				if int(world.wendao_stones) >= Defs.WENDAO_RECRUIT_COST:
+					return Loc.tf("hint.wendao_capacity", [candidate_name, candidate_root, count, cap, int(world.wendao_stones), Defs.WENDAO_RECRUIT_COST])
+				return Loc.tf("hint.wendao_capacity_unpaid", [candidate_name, candidate_root, count, cap, int(world.wendao_stones), Defs.WENDAO_RECRUIT_COST])
+			return Loc.tf("hint.wendao_candidate", [candidate_name, candidate_root, int(world.wendao_candidate.get("cultivation", 0)), Defs.WENDAO_CULTIVATION_MAX, int(world.wendao_stones), Defs.WENDAO_RECRUIT_COST])
 	return Loc.t("guide.%s.desc" % gid)
 
 
@@ -1938,22 +1947,6 @@ func _on_hud_rotation(enabled: bool, tier: int) -> void:
 	if selected.kind != "xiulian":
 		return
 	if world.set_room_rotation(selected, enabled, tier):
-		_drain_events()
-		_refresh_hud()
-
-
-func _on_hud_recruit() -> void:
-	if not is_world_interactive() or selected == null or not world.buildings.has(selected) or selected.kind != Defs.WENDAO_KIND:
-		return
-	if world.recruit_wendao_candidate():
-		_drain_events()
-		_refresh_hud()
-
-
-func _on_hud_wendao_target(root_id: String) -> void:
-	if not is_world_interactive() or selected == null or not world.buildings.has(selected) or selected.kind != Defs.WENDAO_KIND:
-		return
-	if world.set_wendao_target(root_id):
 		_drain_events()
 		_refresh_hud()
 

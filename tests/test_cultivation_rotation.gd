@@ -272,7 +272,7 @@ func _test_rotation_save_roundtrip() -> void:
 	first.phase = "serving"
 	_check(w.set_room_rotation(room, true, 1), "在室修炼且开启筑基轮值的状态用于存读验证")
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 8, "启用轮值后的新档写当前schema8")
+	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 9, "启用轮值后的新档写当前schema9")
 	var raw_room: Dictionary = {}
 	for raw in saved["buildings"]:
 		if str(raw["kind"]) == "xiulian":
@@ -284,7 +284,7 @@ func _test_rotation_save_roundtrip() -> void:
 				_check(false, "非修炼室存档字段应固定关闭且无目标: " + str(raw["kind"]))
 	var clone: Dictionary = JSON.parse_string(JSON.stringify(saved))
 	var w2 = SimWorld.new()
-	_check(w2.restore_from_save_dict(clone), "经过 JSON 往返后恢复合法 schema7 轮值状态")
+	_check(w2.restore_from_save_dict(clone), "经过 JSON 往返后恢复合法当前 schema 轮值状态")
 	var room2 = null
 	for b in w2.buildings:
 		if b.kind == "xiulian":
@@ -343,6 +343,7 @@ func _test_legacy_and_invalid_rotation_data() -> void:
 		old["schema"] = legacy
 		old["creation_caskets"] = int(old["storage_ring"].get(Defs.CASKET_OUTPUT, 0))
 		old["storage_ring"].erase(Defs.CASKET_OUTPUT)
+		old["wendao"]["guaranteed_root"] = ""
 		var w_old = SimWorld.new()
 		_check(w_old.restore_from_save_dict(old), "带额外轮值键的 schema%d 仍按旧版规则加载" % legacy)
 		var old_room = null
@@ -351,7 +352,7 @@ func _test_legacy_and_invalid_rotation_data() -> void:
 				old_room = b
 		_check(old_room != null and old_room.occupant == first.index and not old_room.rotation_enabled and old_room.rotation_tier == -1, "schema%d 忽略新轮值字段，旧在室弟子继续正常修炼" % legacy)
 		var old_saved: Dictionary = w_old.to_save_dict()
-		_check(int(old_saved["schema"]) == SimWorld.SAVE_SCHEMA and int(old_saved["schema"]) == 8 and not bool(old_saved["buildings"][0].get("rotation_enabled", true)) and int(old_saved["buildings"][0].get("rotation_tier", 0)) == -1, "旧档再存升级 schema8，不凭空启用自动轮值")
+		_check(int(old_saved["schema"]) == SimWorld.SAVE_SCHEMA and int(old_saved["schema"]) == 9 and not bool(old_saved["buildings"][0].get("rotation_enabled", true)) and int(old_saved["buildings"][0].get("rotation_tier", 0)) == -1, "旧档再存升级 schema9，不凭空启用自动轮值")
 		w_old.unassign_disciple(first.index)
 		for i in range(3):
 			w_old.step_tick()

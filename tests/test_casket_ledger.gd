@@ -77,9 +77,9 @@ func _test_ring_rules() -> void:
 
 func _test_new_game_and_placement() -> void:
 	var w = SimWorld.new()
-	_check(SimWorld.SAVE_SCHEMA == 8 and SimWorld.ROTATION_SCHEMA == 7 and w.casket_count() == 6 and w.pending_caskets == 0 and w.storage_ring.used_slots() == 1, "新局把六枚初赠营造匣放入真实库存并只占一格")
+	_check(SimWorld.SAVE_SCHEMA == 9 and SimWorld.ROTATION_SCHEMA == 7 and w.casket_count() == 6 and w.pending_caskets == 0 and w.storage_ring.used_slots() == 1, "新局把六枚初赠营造匣放入真实库存并只占一格")
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved["schema"]) == 8 and not saved.has("creation_caskets") and saved.has("pending_caskets") and int(saved["storage_ring"][Defs.CASKET_OUTPUT]) == 6, "新档只保存储物戒与待入账数，没有并行的旧匣库字段")
+	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 9 and not saved.has("creation_caskets") and saved.has("pending_caskets") and int(saved["storage_ring"][Defs.CASKET_OUTPUT]) == 6, "新档只保存储物戒与待入账数，没有并行的旧匣库字段")
 	var furnace = w.place_building("danlu", A)
 	_check(furnace != null and w.casket_count() == 5 and w.storage_ring.used_slots() == 1, "落成扣的是戒中一枚入账营造匣")
 	_check(w.place_building("danlu", A) == null and w.casket_count() == 5, "占用格落位失败不扣匣")
@@ -258,10 +258,11 @@ func _test_save_and_migration(stalled: Array) -> void:
 	old_raw["creation_caskets"] = 12
 	old_raw.erase("pending_caskets")
 	old_raw["storage_ring"].erase(Defs.CASKET_OUTPUT)
+	old_raw["wendao"]["guaranteed_root"] = ""
 	var migrated = SimWorld.new()
 	_check(migrated.restore_from_save_dict(old_raw) and migrated.casket_count() == 12 and migrated.pending_caskets == 0 and migrated.storage_ring.count("qi") == 101 and migrated.storage_ring.used_slots() == 3, "旧七版存档的独立营造匣余额迁入戒指原物，原库存两堆保留且不双计")
 	var migrated_save: Dictionary = migrated.to_save_dict()
-	_check(int(migrated_save["schema"]) == 8 and not migrated_save.has("creation_caskets") and int(migrated_save["storage_ring"][Defs.CASKET_OUTPUT]) == 12, "迁移后再存为新版单一账本")
+	_check(int(migrated_save["schema"]) == SimWorld.SAVE_SCHEMA and int(migrated_save["schema"]) == 9 and not migrated_save.has("creation_caskets") and int(migrated_save["storage_ring"][Defs.CASKET_OUTPUT]) == 12, "迁移后再存为新版单一账本")
 	var reloaded = SimWorld.new()
 	_check(reloaded.restore_from_save_dict(JSON.parse_string(JSON.stringify(migrated_save))) and reloaded.casket_count() == 12 and reloaded.pending_caskets == 0, "迁移结果再次往返仍为十二枚，无重复迁移")
 
@@ -274,6 +275,7 @@ func _test_save_and_migration(stalled: Array) -> void:
 	over_raw["schema"] = 7
 	over_raw["creation_caskets"] = 12
 	over_raw.erase("pending_caskets")
+	over_raw["wendao"]["guaranteed_root"] = ""
 	var over = SimWorld.new()
 	_check(over.restore_from_save_dict(over_raw) and over.casket_count() == 12 and over.storage_ring.used_slots() == 26 and over.storage_ring.free_slots() == 0, "旧七版满戒仍有十二枚匣时迁移允许暂时26/25，不吞任一方资产")
 	_check(over.can_afford_building("danlu") and over.place_building("danlu", A) != null and over.casket_count() == 11 and over.storage_ring.count(Defs.ITEMS.keys()[0]) == 300, "超格过渡期仍可花用旧匣建造，其他旧物品完整保留")
@@ -326,6 +328,7 @@ func _test_save_and_migration(stalled: Array) -> void:
 	bad_modern_in_old["schema"] = 7
 	bad_modern_in_old["creation_caskets"] = 0
 	bad_modern_in_old.erase("pending_caskets")
+	bad_modern_in_old["wendao"]["guaranteed_root"] = ""
 	_check(not SimWorld.new().restore_from_save_dict(bad_modern_in_old), "七版戒指若夹带新版营造匣键则拒绝，保持旧档严格校验")
 	old_raw["creation_caskets"] = -1
 	_check(not SimWorld.new().restore_from_save_dict(old_raw), "旧档负营造匣余额被拒绝")

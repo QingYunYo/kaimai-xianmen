@@ -8,8 +8,6 @@ signal skip_requested()
 signal assign_requested(disciple_index: int)
 signal unassign_requested()
 signal recipe_requested(recipe_id: String)
-signal recruit_requested()
-signal wendao_target_requested(root_id: String)
 signal station_requested(disciple_index: int)
 signal rotation_requested(enabled: bool, tier: int)
 signal card_acknowledged(card_id: String)
@@ -80,10 +78,7 @@ var _building_actions: VBoxContainer
 var _actions_note: Label
 var _wendao_box: VBoxContainer
 var _wendao_candidate_label: Label
-var _recruit_button: Button
 var _wendao_stones_label: Label
-var _wendao_target_label: Label
-var _wendao_target_buttons: Dictionary = {}
 var _wendao_note: Label
 var _rotation_box: VBoxContainer
 var _rotation_title: Label
@@ -113,6 +108,9 @@ const SEL_DOCK_LEFT := -232.0
 const SEL_DOCK_RIGHT := -8.0
 const SEL_DOCK_TOP := 42.0
 const SEL_DOCK_BOTTOM_MARGIN := 92.0
+const TOAST_MAX_WIDTH := 640.0
+const TOAST_BOTTOM_OFFSET := -80.0
+const TOAST_EDGE_MARGIN := 16.0
 var _mode_panel: PanelContainer
 var _mode_label: Label
 var _casket_label: Label
@@ -190,6 +188,7 @@ func _apply_ui_scale() -> void:
 	_layout_toolbar()
 	_layout_codex_page()
 	_layout_ring_panel()
+	_layout_toast()
 	_sel_fit_queued = false
 	_queue_sel_scroll_fit()
 	_queue_guide_scroll_fit()
@@ -705,47 +704,14 @@ func _build_selection_panel() -> void:
 	_wendao_candidate_label.add_theme_font_size_override("font_size", 12)
 	_wendao_candidate_label.add_theme_color_override("font_color", Defs.COL_GOLD)
 	_wendao_box.add_child(_wendao_candidate_label)
-	_recruit_button = Button.new()
-	_recruit_button.name = "RecruitButton"
-	_recruit_button.focus_mode = Control.FOCUS_NONE
-	_recruit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_recruit_button.custom_minimum_size = Vector2(0.0, 26.0)
-	_recruit_button.add_theme_font_size_override("font_size", 11)
-	_recruit_button.pressed.connect(_on_recruit_pressed)
-	_wendao_box.add_child(_recruit_button)
 	_wendao_box.add_child(HSeparator.new())
 	_wendao_stones_label = Label.new()
 	_wendao_stones_label.name = "StonesInfo"
 	_wendao_stones_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wendao_stones_label.custom_minimum_size = Vector2(190.0, 0.0)
 	_wendao_stones_label.add_theme_font_size_override("font_size", 11)
-	_wendao_stones_label.add_theme_color_override("font_color", Defs.COL_TEXT)
+	_wendao_stones_label.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	_wendao_box.add_child(_wendao_stones_label)
-	_wendao_target_label = Label.new()
-	_wendao_target_label.name = "TargetInfo"
-	_wendao_target_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_wendao_target_label.custom_minimum_size = Vector2(190.0, 0.0)
-	_wendao_target_label.add_theme_font_size_override("font_size", 10)
-	_wendao_target_label.add_theme_color_override("font_color", Defs.COL_TEXT_DIM)
-	_wendao_box.add_child(_wendao_target_label)
-	var roots_grid := GridContainer.new()
-	roots_grid.name = "WendaoRoots"
-	roots_grid.columns = 3
-	roots_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	roots_grid.add_theme_constant_override("h_separation", 4)
-	roots_grid.add_theme_constant_override("v_separation", 4)
-	_wendao_box.add_child(roots_grid)
-	for root_id in Defs.WENDAO_ROOTS:
-		var rbtn := Button.new()
-		rbtn.name = "Target_" + str(root_id)
-		rbtn.focus_mode = Control.FOCUS_NONE
-		rbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rbtn.custom_minimum_size = Vector2(0.0, 24.0)
-		rbtn.add_theme_font_size_override("font_size", 11)
-		rbtn.text = Loc.t("wendao.root." + str(root_id))
-		rbtn.pressed.connect(_on_wendao_target_pressed.bind(str(root_id)))
-		roots_grid.add_child(rbtn)
-		_wendao_target_buttons[str(root_id)] = rbtn
 	_wendao_note = Label.new()
 	_wendao_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wendao_note.custom_minimum_size = Vector2(190.0, 0.0)
@@ -813,10 +779,7 @@ func _build_banner() -> void:
 	_toast = Label.new()
 	_root.add_child(_toast)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.offset_left = -236.0
-	_toast.offset_right = 236.0
-	_toast.offset_top = -112.0
-	_toast.offset_bottom = -80.0
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_toast.add_theme_font_size_override("font_size", 18)
@@ -1141,16 +1104,13 @@ func _apply_static_texts() -> void:
 		(sb as Button).text = Loc.t("hud.wuxing.station_button_unbound")
 	if _leave_button != null:
 		_leave_button.text = Loc.t("hud.leave_button")
-	if _recruit_button != null:
-		_recruit_button.text = Loc.t("hud.wendao.recruit")
+	if _wendao_note != null:
 		_wendao_note.text = Loc.t("hud.wendao.note")
 	if _rotation_title != null:
 		_rotation_title.text = Loc.t("hud.rotation.title")
 		_rotation_note.text = Loc.t("hud.rotation.note")
 	for tier in _rotation_target_buttons:
 		_rotation_target_buttons[tier].text = Loc.t("hud.rotation.target.%d" % int(tier))
-	for root_id in _wendao_target_buttons:
-		_wendao_target_buttons[root_id].text = Loc.t("wendao.root." + str(root_id))
 	if _recipe_label != null:
 		_recipe_label.text = Loc.t("hud.desc.recipe")
 	if _advice_title != null:
@@ -1182,6 +1142,8 @@ func _apply_static_texts() -> void:
 		_casket_label.text = Loc.tf("hud.caskets", [world.casket_count() if world != null else 0])
 		if world != null and int(world.pending_caskets) > 0:
 			_casket_label.tooltip_text = Loc.tf("hud.caskets_hint_pending", [Loc.t("hud.caskets_hint"), int(world.pending_caskets)])
+		if world != null and int(world.pending_wendao_refund) > 0:
+			_casket_label.tooltip_text += "\n" + Loc.tf("hud.ring.pending_refund", [int(world.pending_wendao_refund)])
 	if _ring_button != null:
 		var ring_used: int = world.storage_ring.used_slots() if world != null else 0
 		var ring_cap: int = world.storage_ring.capacity_slots() if world != null else Defs.STORAGE_RING_SLOTS
@@ -1209,8 +1171,23 @@ func _apply_static_texts() -> void:
 # ---------------------------------------------------------------------
 # 对外接口
 # ---------------------------------------------------------------------
+func _layout_toast() -> void:
+	if _toast == null or _root == null:
+		return
+	var width: float = minf(TOAST_MAX_WIDTH, maxf(120.0, _root.size.x - TOAST_EDGE_MARGIN * 2.0))
+	_toast.offset_left = -width * 0.5
+	_toast.offset_right = width * 0.5
+	_toast.offset_bottom = TOAST_BOTTOM_OFFSET
+	var font: Font = _toast.get_theme_font("font")
+	var font_size: int = _toast.get_theme_font_size("font_size")
+	var measured: Vector2 = font.get_multiline_string_size(_toast.text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size)
+	var height: float = maxf(32.0, ceilf(measured.y) + 8.0)
+	_toast.offset_top = TOAST_BOTTOM_OFFSET - height
+
+
 func show_toast(text: String) -> void:
 	_toast.text = text
+	_layout_toast()
 	_toast.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	_toast.visible = true
 	_toast.move_to_front()
@@ -1350,6 +1327,8 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 	_casket_label.tooltip_text = Loc.t("hud.caskets_hint")
 	if int(w.pending_caskets) > 0:
 		_casket_label.tooltip_text = Loc.tf("hud.caskets_hint_pending", [Loc.t("hud.caskets_hint"), int(w.pending_caskets)])
+	if int(w.pending_wendao_refund) > 0:
+		_casket_label.tooltip_text += "\n" + Loc.tf("hud.ring.pending_refund", [int(w.pending_wendao_refund)])
 	_ring_button.text = Loc.tf("hud.ring.button", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()])
 	_ring_selected = sel if sel != null and w.buildings.has(sel) else null
 	if _ring_panel.visible:
@@ -1610,41 +1589,18 @@ func _refresh_rotation_panel(w, sel) -> void:
 	_rotation_toggle.modulate = Color(1.0, 0.86, 0.55) if enabled else Color(1.0, 1.0, 1.0)
 
 
-func _refresh_wendao_panel(w, sel) -> void:
-	var has_candidate: bool = not w.wendao_candidate.is_empty()
-	var cap: int = w.disciple_capacity_for_tier(0)
-	var full: bool = has_candidate and w.disciple_count_at_tier(0) >= cap
-	if has_candidate:
+func _refresh_wendao_panel(w, _sel) -> void:
+	if not w.wendao_candidate.is_empty():
 		_wendao_candidate_label.text = Loc.tf("hud.wendao.candidate_name", [w.wendao_candidate_name()]) + "\n" + Loc.tf("hud.wendao.candidate_detail", [Defs.root_name(w.wendao_candidate_root()), int(w.wendao_candidate.get("cultivation", 0)), Defs.WENDAO_CULTIVATION_MAX])
+	elif str(w.wendao_auto_status()) == "roster_exhausted":
+		_wendao_candidate_label.text = Loc.t("hud.wendao.candidates_exhausted") + "\n" + Loc.t("hud.wendao.candidate_exhausted_detail")
 	else:
 		_wendao_candidate_label.text = Loc.t("hud.wendao.candidate_none") + "\n" + Loc.t("hud.wendao.candidate_none_detail")
-	var can_recruit: bool = w.can_recruit_wendao_candidate()
-	_recruit_button.disabled = not can_recruit
-	_recruit_button.text = Loc.t("hud.wendao.recruit") + (Loc.t("hud.wendao.full_mark") if full else "")
-	_recruit_button.tooltip_text = ""
-	if not can_recruit:
-		_recruit_button.tooltip_text = Loc.t("hud.wendao.tip.full") if full else Loc.t("hud.wendao.tip.no_candidate")
-	_wendao_stones_label.text = Loc.tf("hud.wendao.stones", [int(w.wendao_stones), Defs.WENDAO_STONE_CAP])
-	var pending: String = str(w.wendao_guaranteed_root)
-	var can_target: bool = pending == "" and int(w.wendao_stones) >= Defs.WENDAO_TARGET_COST and w.wendao_building() == sel
-	if pending != "":
-		_wendao_target_label.text = Loc.tf("hud.wendao.target_locked", [Defs.root_name(pending)])
-		_wendao_target_label.add_theme_color_override("font_color", Defs.COL_GOLD)
-	else:
-		_wendao_target_label.text = Loc.t("hud.wendao.target_ready") if can_target else Loc.t("hud.wendao.target_empty")
-		_wendao_target_label.add_theme_color_override("font_color", UITheme.COL_TEXT)
-	for root_id in _wendao_target_buttons:
-		var rbtn: Button = _wendao_target_buttons[root_id]
-		rbtn.disabled = not can_target
-		rbtn.modulate = Color(1.0, 0.86, 0.55) if pending == str(root_id) else Color(1.0, 1.0, 1.0)
-		if pending == str(root_id):
-			rbtn.tooltip_text = Loc.t("hud.wendao.tip.target_current")
-		elif pending != "":
-			rbtn.tooltip_text = Loc.t("hud.wendao.tip.target_locked")
-		elif not can_target:
-			rbtn.tooltip_text = Loc.t("hud.wendao.tip.no_stones")
-		else:
-			rbtn.tooltip_text = Loc.tf("hud.wendao.tip.target_set", [Defs.root_name(str(root_id))])
+	var stones: int = int(w.wendao_stones)
+	_wendao_stones_label.text = Loc.tf("hud.wendao.stones", [stones, Defs.WENDAO_STONE_CAP])
+	var supplied: bool = stones >= Defs.WENDAO_RECRUIT_COST
+	_wendao_stones_label.add_theme_color_override("font_color", Defs.COL_OK if supplied else UITheme.COL_TEXT)
+	_wendao_note.add_theme_color_override("font_color", Defs.COL_GOLD if str(w.wendao_auto_status()) == "quota_full" else Defs.COL_TEXT_DIM)
 
 
 func _refresh_card(w) -> void:
@@ -1933,17 +1889,25 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------------
 func _format_advice(w, b) -> String:
 	if str(b.kind) == Defs.WENDAO_KIND:
-		if not w.wendao_candidate.is_empty():
-			var count: int = w.disciple_count_at_tier(0)
-			var cap: int = w.disciple_capacity_for_tier(0)
-			if count >= cap:
-				return Loc.tf("hud.advice.wendao_full", [count, cap])
-			return Loc.tf("hud.advice.wendao_candidate", [w.wendao_candidate_name(), Defs.root_name(w.wendao_candidate_root()), count, cap])
-		if str(w.wendao_guaranteed_root) != "":
-			return Loc.tf("hud.advice.wendao_target_active", [Defs.root_name(str(w.wendao_guaranteed_root))])
-		if int(w.wendao_stones) < Defs.WENDAO_TARGET_COST:
-			return Loc.t("hud.advice.wendao_needs_stones")
-		return Loc.tf("hud.advice.wendao_target_ready", [int(w.wendao_stones), Defs.WENDAO_TARGET_COST])
+		var count: int = w.disciple_count_at_tier(0)
+		var cap: int = w.disciple_capacity_for_tier(0)
+		var auto_status: String = str(w.wendao_auto_status())
+		match auto_status:
+			"roster_exhausted":
+				return Loc.t("hud.advice.wendao_exhausted")
+			"needs_stones":
+				if count >= cap:
+					return Loc.tf("hud.advice.wendao_full_unpaid", [count, cap, int(w.wendao_stones), Defs.WENDAO_RECRUIT_COST])
+				return Loc.tf("hud.advice.wendao_needs_stones", [int(w.wendao_stones), Defs.WENDAO_RECRUIT_COST])
+			"quota_full":
+				if w.wendao_candidate.is_empty():
+					return Loc.tf("hud.advice.wendao_full_waiting", [count, cap, int(ceil(w.wendao_days_left()))])
+				return Loc.tf("hud.advice.wendao_full", [w.wendao_candidate_name(), Defs.root_name(w.wendao_candidate_root()), count, cap])
+			"ready":
+				return Loc.tf("hud.advice.wendao_ready", [w.wendao_candidate_name(), Defs.root_name(w.wendao_candidate_root()), Defs.WENDAO_RECRUIT_COST])
+			"awaiting_candidate":
+				return Loc.t("hud.advice.wendao_awaiting_candidate")
+		return Loc.t("hud.advice.wendao_awaiting")
 	var advice: Dictionary = ProductionAdvisor.diagnose(w, b)
 	match str(advice.get("code", "")):
 		"recipe_unselected":
@@ -2005,18 +1969,30 @@ func _describe(b, w) -> Dictionary:
 	if cat == "wendao":
 		var lianqi_count: int = w.disciple_count_at_tier(0)
 		var lianqi_cap: int = w.disciple_capacity_for_tier(0)
-		lines.append(Loc.tf("hud.desc.wendao_next", [int(ceil(w.wendao_days_left()))]))
+		var auto_status: String = str(w.wendao_auto_status())
+		if auto_status != "roster_exhausted":
+			lines.append(Loc.tf("hud.desc.wendao_next", [int(ceil(w.wendao_days_left()))]))
 		lines.append(Loc.tf("hud.desc.wendao_capacity", [lianqi_count, lianqi_cap]))
-		lines.append(Loc.tf("hud.desc.wendao_rule", [int(round(float(Defs.WENDAO_PERIOD_DAYS)))]))
-		if w.wendao_candidate.is_empty():
-			status = Loc.t("hud.desc.wendao_waiting")
-			color = Defs.COL_GOLD
-		elif lianqi_count >= lianqi_cap:
-			status = Loc.t("hud.desc.wendao_full")
-			color = Defs.COL_GOLD
-		else:
-			status = Loc.t("hud.desc.wendao_candidate")
-			color = Defs.COL_OK
+		lines.append(Loc.tf("hud.desc.wendao_rule", [int(round(float(Defs.WENDAO_PERIOD_DAYS))), Defs.WENDAO_RECRUIT_COST]))
+		match auto_status:
+			"roster_exhausted":
+				status = Loc.t("hud.desc.wendao_exhausted")
+				color = Defs.COL_GOLD
+			"needs_stones":
+				status = Loc.t("hud.desc.wendao_needs_stones")
+				color = Defs.COL_GOLD
+			"quota_full":
+				status = Loc.t("hud.desc.wendao_full")
+				color = Defs.COL_GOLD
+			"ready":
+				status = Loc.t("hud.desc.wendao_ready")
+				color = Defs.COL_OK
+			"awaiting_candidate":
+				status = Loc.t("hud.desc.wendao_awaiting_candidate")
+				color = Defs.COL_OK
+			_:
+				status = Loc.t("hud.desc.wendao_waiting")
+				color = Defs.COL_GOLD
 	elif cat == "source":
 		if b.kind == "lingyan_b" and not w.sect_first_breakthrough_done:
 			status = Loc.t("hud.desc.lingyan_b_sleeping")
@@ -2183,14 +2159,6 @@ func _on_leave_pressed() -> void:
 
 func _on_recipe_pressed(recipe_id: String) -> void:
 	recipe_requested.emit(recipe_id)
-
-
-func _on_recruit_pressed() -> void:
-	recruit_requested.emit()
-
-
-func _on_wendao_target_pressed(root_id: String) -> void:
-	wendao_target_requested.emit(root_id)
 
 
 func _on_station_pressed(i: int) -> void:

@@ -5,7 +5,8 @@ const Defs := preload("res://scripts/sim/game_defs.gd")
 const StorageRing := preload("res://scripts/sim/storage_ring.gd")
 const ROTATION_SCHEMA := 7
 const CASKET_RING_SCHEMA := 8
-const SAVE_SCHEMA := CASKET_RING_SCHEMA
+const AUTO_RECRUIT_SCHEMA := 9
+const SAVE_SCHEMA := AUTO_RECRUIT_SCHEMA
 const LEGACY_SAVE_SCHEMA := 2
 const WENDAO_LEGACY_SCHEMA := 3
 const WUXING_LEGACY_SCHEMA := 4
@@ -78,9 +79,9 @@ var pending_cards: Array[Dictionary] = []
 var wendao_cycle_started: bool = false
 var wendao_phase_ticks: int = 0
 var wendao_candidate: Dictionary = {}
-var wendao_guaranteed_root: String = ""
 var wendao_stones: int = 0
 var wendao_rng_state: int = Defs.WENDAO_RNG_SEED
+var pending_wendao_refund: int = 0
 
 
 func _init() -> void:
@@ -111,7 +112,7 @@ func _reset_runtime() -> void:
 		"juqi_dan_consumed": 0, "zhuji_dan_consumed": 0, "peiyuan_dan_consumed": 0, "ningjin_dan_consumed": 0,
 		"room_assigned": 0, "cultivation_peak": 0, "qi_belt_flow": 0,
 		"second_breakthroughs": 0, "jindan_breakthroughs": 0, "julingshi_built": 0, "lingshi_offered": 0,
-		"wendao_built": 0, "wendao_recruited": 0, "wendao_targets_set": 0, "wendao_stones_received": 0,
+		"wendao_built": 0, "wendao_recruited": 0, "wendao_stones_received": 0,
 		"gardens_built": 0, "caskets_crafted": 0, "station_assigned": 0,
 	}
 	elapsed_ticks = 0
@@ -129,9 +130,9 @@ func _reset_runtime() -> void:
 	wendao_cycle_started = false
 	wendao_phase_ticks = 0
 	wendao_candidate = {}
-	wendao_guaranteed_root = ""
 	wendao_stones = 0
 	wendao_rng_state = Defs.WENDAO_RNG_SEED
+	pending_wendao_refund = 0
 
 
 func _add_fixed(kind: String, origin: Vector2i) -> Building:
@@ -413,17 +414,39 @@ func _wendao_profile_in_use(profile_id: String) -> bool:
 	return false
 
 
-func can_recruit_wendao_candidate() -> bool:
+func _wendao_available_profile_ids() -> Array[String]:
+	var available: Array[String] = []
+	for profile_id in Defs.recruit_profile_ids():
+		if not _wendao_profile_in_use(profile_id):
+			available.append(profile_id)
+	return available
+
+
+func wendao_auto_status() -> String:
+	if wendao_building() == null or not wendao_cycle_started:
+		return "inactive"
+	if _wendao_available_profile_ids().is_empty():
+		return "roster_exhausted"
+	if wendao_stones < Defs.WENDAO_RECRUIT_COST:
+		return "needs_stones"
+	if disciple_count_at_tier(0) >= disciple_capacity_for_tier(0):
+		return "quota_full"
+	if wendao_candidate.is_empty():
+		return "awaiting_candidate"
+	return "ready"
+
+
+func _wendao_candidate_admissible() -> bool:
 	if wendao_building() == null or wendao_candidate.is_empty():
 		return false
 	var profile_id: String = str(wendao_candidate.get("profile_id", ""))
-	if Defs.recruit_identity(profile_id).is_empty() or _wendao_profile_in_use(profile_id):
+	return not Defs.recruit_identity(profile_id).is_empty() and not _wendao_profile_in_use(profile_id)
+
+
+func _try_auto_recruit_wendao() -> bool:
+	if not _wendao_candidate_admissible() or wendao_stones < Defs.WENDAO_RECRUIT_COST:
 		return false
-	return disciple_count_at_tier(0) < disciple_capacity_for_tier(0)
-
-
-func recruit_wendao_candidate() -> bool:
-	if not can_recruit_wendao_candidate():
+	if disciple_count_at_tier(0) >= disciple_capacity_for_tier(0):
 		return false
 	var d := Disciple.new()
 	d.index = disciples.size()
@@ -433,26 +456,13 @@ func recruit_wendao_candidate() -> bool:
 	d.realm_tier = 0
 	d.realm = "lianqi"
 	d.cultivation = clampi(int(wendao_candidate.get("cultivation", 0)), Defs.WENDAO_CULTIVATION_MIN, Defs.WENDAO_CULTIVATION_MAX)
+	wendao_stones -= Defs.WENDAO_RECRUIT_COST
 	disciples.append(d)
 	_inc_stat("wendao_recruited")
-	events.append({"type": "wendao_recruited", "disciple": d})
+	events.append({"type": "wendao_recruited", "disciple": d, "spent": Defs.WENDAO_RECRUIT_COST})
 	wendao_candidate = {}
+	wendao_phase_ticks = 0
 	_sync_guides()
-	return true
-
-
-func can_set_wendao_target(root_id: String) -> bool:
-	return wendao_building() != null and wendao_guaranteed_root == "" \
-		and Defs.WENDAO_ROOTS.has(root_id) and wendao_stones >= Defs.WENDAO_TARGET_COST
-
-
-func set_wendao_target(root_id: String) -> bool:
-	if not can_set_wendao_target(root_id):
-		return false
-	wendao_stones -= Defs.WENDAO_TARGET_COST
-	wendao_guaranteed_root = root_id
-	_inc_stat("wendao_targets_set")
-	events.append({"type": "wendao_target_set", "spirit_root": root_id})
 	return true
 
 
@@ -468,20 +478,12 @@ func _wendao_randi(size: int) -> int:
 
 
 func _generate_wendao_candidate() -> bool:
-	var available: Array[String] = []
-	for profile_id in Defs.recruit_profile_ids():
-		if not _wendao_profile_in_use(profile_id):
-			available.append(profile_id)
+	var available: Array[String] = _wendao_available_profile_ids()
 	if available.is_empty():
 		wendao_candidate = {}
 		return false
 	var profile_id: String = available[_wendao_randi(available.size())]
-	var root_id: String = ""
-	if Defs.WENDAO_ROOTS.has(wendao_guaranteed_root):
-		root_id = wendao_guaranteed_root
-		wendao_guaranteed_root = ""
-	else:
-		root_id = str(Defs.WENDAO_ROOTS[_wendao_randi(Defs.WENDAO_ROOTS.size())])
+	var root_id: String = str(Defs.WENDAO_ROOTS[_wendao_randi(Defs.WENDAO_ROOTS.size())])
 	wendao_candidate = {
 		"profile_id": profile_id, "spirit_root": root_id, "realm_tier": 0,
 		"cultivation": Defs.WENDAO_CULTIVATION_MIN + _wendao_randi(Defs.WENDAO_CULTIVATION_MAX - Defs.WENDAO_CULTIVATION_MIN + 1),
@@ -513,10 +515,25 @@ func _step_wendao(_b: Building) -> void:
 			_inc_stat("wendao_stones_received")
 			events.append({"type": "wendao_stone_received", "amount": 1, "stored": wendao_stones})
 			break
+	if _try_auto_recruit_wendao():
+		return
 	wendao_phase_ticks += 1
 	if wendao_phase_ticks >= Defs.wendao_period_ticks():
 		wendao_phase_ticks = 0
 		_generate_wendao_candidate()
+		_try_auto_recruit_wendao()
+
+
+func _flush_pending_wendao_refund(announce: bool = false) -> int:
+	if pending_wendao_refund <= 0:
+		return 0
+	var amount: int = mini(pending_wendao_refund, storage_ring.max_addable("lingshi"))
+	if amount <= 0 or not storage_ring.add("lingshi", amount):
+		return 0
+	pending_wendao_refund -= amount
+	if announce:
+		events.append({"type": "wendao_refund_deposited", "amount": amount, "remaining": pending_wendao_refund})
+	return amount
 
 
 func is_building_locked(b) -> bool:
@@ -655,8 +672,6 @@ func _building_removal_refund(b: Building) -> Dictionary:
 			_add_refund(refund, daily, d.buffer_level)
 	if b.kind == Defs.WENDAO_KIND:
 		_add_refund(refund, "lingshi", wendao_stones)
-		if wendao_guaranteed_root != "":
-			_add_refund(refund, "lingshi", Defs.WENDAO_TARGET_COST)
 	return refund
 
 
@@ -694,7 +709,6 @@ func remove_building_at(origin: Vector2i) -> bool:
 		b.occupant = -1
 	if b.kind == Defs.WENDAO_KIND:
 		wendao_stones = 0
-		wendao_guaranteed_root = ""
 	for cell in footprint_cells(b.kind, b.origin):
 		occupied.erase(cell)
 	buildings.erase(b)
@@ -1562,6 +1576,7 @@ func _sync_guides() -> void:
 
 func step_tick() -> void:
 	_flush_pending_caskets(true)
+	_flush_pending_wendao_refund(true)
 	elapsed_ticks += 1
 	for b in buildings:
 		var category: String = str(Defs.BUILDING_KINDS[b.kind]["category"])
@@ -1645,12 +1660,12 @@ func to_save_dict() -> Dictionary:
 		"schema": SAVE_SCHEMA, "elapsed_ticks": elapsed_ticks, "stats": stats.duplicate(true),
 		"sect_first_reserved": sect_first_reserved, "sect_first_breakthrough_done": sect_first_breakthrough_done,
 		"vein_progress": vein_progress, "vein_awake": vein_awake, "vein_wake_ticks": vein_wake_ticks,
-		"storage_ring": storage_ring.to_save(), "pending_caskets": pending_caskets, "ring_overcap": storage_ring.used_slots() > Defs.STORAGE_RING_SLOTS, "zhuji_stock": zhuji_stock,
+		"storage_ring": storage_ring.to_save(), "pending_caskets": pending_caskets, "pending_wendao_refund": pending_wendao_refund,
+		"ring_overcap": storage_ring.used_slots() > Defs.STORAGE_RING_SLOTS, "zhuji_stock": zhuji_stock,
 		"guide_done": guide_done.duplicate(), "pending_cards": pending_cards.duplicate(true),
 		"wendao": {
 			"cycle_started": wendao_cycle_started, "phase_ticks": wendao_phase_ticks,
-			"candidate": wendao_candidate.duplicate(true), "guaranteed_root": wendao_guaranteed_root,
-			"stones": wendao_stones, "rng_state": wendao_rng_state,
+			"candidate": wendao_candidate.duplicate(true), "stones": wendao_stones, "rng_state": wendao_rng_state,
 		},
 		"belts": belts_out, "buildings": buildings_out, "disciples": disciples_out,
 	}
@@ -1658,7 +1673,7 @@ func to_save_dict() -> Dictionary:
 
 func restore_from_save_dict(data: Dictionary) -> bool:
 	var schema: int = int(data.get("schema", -1))
-	if not [CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
+	if not [AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
 		return false
 	if schema >= WUXING_LEGACY_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
 		return false
@@ -1675,6 +1690,14 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	var et: int = int(data["elapsed_ticks"])
 	var legacy_caskets: int = 0
 	var pending_caskets_saved: int = 0
+	var pending_wendao_saved: int = 0
+	if schema >= AUTO_RECRUIT_SCHEMA:
+		var refund_raw = data.get("pending_wendao_refund", null)
+		if typeof(refund_raw) not in [TYPE_INT, TYPE_FLOAT] or float(refund_raw) != float(int(refund_raw)):
+			return false
+		pending_wendao_saved = int(refund_raw)
+		if pending_wendao_saved < 0 or pending_wendao_saved > 1:
+			return false
 	if schema < CASKET_RING_SCHEMA:
 		var legacy_raw = data["creation_caskets"]
 		if typeof(legacy_raw) not in [TYPE_INT, TYPE_FLOAT] or float(legacy_raw) != float(int(legacy_raw)):
@@ -1740,17 +1763,22 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	for card in data.get("pending_cards", []):
 		if typeof(card) == TYPE_DICTIONARY and card.has("id"):
 			pending_cards.append(card.duplicate(true))
-	# 问道台：保底、候选、寄存灵石、周期与随机数状态一体保存。
+	# 问道台：候补、已送到的灵石、周期与随机数状态一体保存；旧档未兑现的定向保底转为灵石退款。
 	if schema >= WUXING_LEGACY_SCHEMA:
 		var wr: Dictionary = data["wendao"]
-		for key in ["cycle_started", "phase_ticks", "candidate", "guaranteed_root", "stones", "rng_state"]:
+		var required_wendao: Array = ["cycle_started", "phase_ticks", "candidate", "stones", "rng_state"]
+		if schema < AUTO_RECRUIT_SCHEMA:
+			required_wendao.append("guaranteed_root")
+		elif wr.has("guaranteed_root"):
+			_restore_failed()
+			return false
+		for key in required_wendao:
 			if not wr.has(key):
 				_restore_failed()
 				return false
 		var started = wr["cycle_started"]
 		var candidate_raw = wr["candidate"]
-		var root_raw = wr["guaranteed_root"]
-		if typeof(started) != TYPE_BOOL or typeof(candidate_raw) != TYPE_DICTIONARY or typeof(root_raw) != TYPE_STRING:
+		if typeof(started) != TYPE_BOOL or typeof(candidate_raw) != TYPE_DICTIONARY:
 			_restore_failed()
 			return false
 		if typeof(wr["phase_ticks"]) not in [TYPE_INT, TYPE_FLOAT] or typeof(wr["stones"]) not in [TYPE_INT, TYPE_FLOAT] or typeof(wr["rng_state"]) not in [TYPE_INT, TYPE_FLOAT]:
@@ -1762,10 +1790,18 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		if phase < 0 or phase >= Defs.wendao_period_ticks() or stones < 0 or stones > Defs.WENDAO_STONE_CAP or rng_state <= 0 or rng_state > 0xffffffff:
 			_restore_failed()
 			return false
-		var pending_root: String = str(root_raw)
-		if pending_root != "" and not Defs.WENDAO_ROOTS.has(pending_root):
-			_restore_failed()
-			return false
+		var legacy_refund: int = 0
+		if schema < AUTO_RECRUIT_SCHEMA:
+			var root_raw = wr["guaranteed_root"]
+			if typeof(root_raw) != TYPE_STRING:
+				_restore_failed()
+				return false
+			var pending_root: String = str(root_raw)
+			if pending_root != "" and not Defs.WENDAO_ROOTS.has(pending_root):
+				_restore_failed()
+				return false
+			if pending_root != "":
+				legacy_refund = 1
 		var candidate: Dictionary = {}
 		if not candidate_raw.is_empty():
 			var pid: String = str(candidate_raw.get("profile_id", ""))
@@ -1781,18 +1817,18 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 				_restore_failed()
 				return false
 			candidate = {"profile_id": pid, "spirit_root": cand_root, "realm_tier": 0, "cultivation": cultivation}
-		if not started and (not candidate.is_empty() or phase != 0 or stones != 0 or pending_root != ""):
+		if not started and (not candidate.is_empty() or phase != 0 or stones != 0):
 			_restore_failed()
 			return false
-		if (started or not candidate.is_empty() or phase != 0 or stones != 0 or pending_root != "") and not wendao_unlocked():
+		if (started or not candidate.is_empty() or phase != 0 or stones != 0) and not wendao_unlocked():
 			_restore_failed()
 			return false
 		wendao_cycle_started = bool(started)
 		wendao_phase_ticks = phase
 		wendao_candidate = candidate
-		wendao_guaranteed_root = pending_root
 		wendao_stones = stones
 		wendao_rng_state = rng_state
+		pending_wendao_refund = pending_wendao_saved + legacy_refund
 	# 灵渠
 	for raw in data["belts"]:
 		if typeof(raw) != TYPE_DICTIONARY or not raw.has("cell") or not raw.has("dir"):
@@ -1989,6 +2025,7 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 			d.breakthrough_stage = "charge"
 	_sync_guides()
 	events.clear()
+	_flush_pending_wendao_refund(true)
 	return true
 
 

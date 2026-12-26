@@ -667,6 +667,8 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	var old_save: Dictionary = _w.to_save_dict()
 	old_save["schema"] = 4
 	old_save["creation_caskets"] = _w.casket_count()
+	old_save.erase("pending_wendao_refund")
+	old_save["wendao"]["guaranteed_root"] = ""
 	for key in ["gardens_built", "caskets_crafted", "station_assigned"]:
 		old_save["stats"].erase(key)
 	for bb in old_save["buildings"]:
