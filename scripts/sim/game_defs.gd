@@ -35,6 +35,8 @@ const QINGYA_FIELD_ORIGIN := Vector2i(22, 21)
 const LINGYAN_B_ORIGIN := Vector2i(35, 15)
 const CHIYANG_FIELD_ORIGIN := Vector2i(37, 27)
 const VEIN_ORIGIN := Vector2i(47, 29)
+# 三处雾封之地在开局已占原位；首位弟子筑基时一同显形。
+const REALM_FOG_KINDS := ["lingyan_b", "xuanyin_field", "zixia_field"]
 const LINGYAN_A := LINGYAN_A_ORIGIN
 const LINGYAN_B := LINGYAN_B_ORIGIN
 const LINGYAN_PERIOD_DAYS := 2.0

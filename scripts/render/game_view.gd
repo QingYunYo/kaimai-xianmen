@@ -6,6 +6,7 @@ extends Node2D
 const Defs := preload("res://scripts/sim/game_defs.gd")
 const Loc := preload("res://scripts/i18n.gd")
 const ArtLibrary := preload("res://scripts/render/art_library.gd")
+const RealmFogPainter := preload("res://scripts/render/realm_fog_painter.gd")
 
 var world = null
 var art = null
@@ -30,9 +31,9 @@ var _world_time: float = 0.0
 var _last_world_tick: int = -1
 var _textures: Dictionary = {}
 var _terrain_mask: Texture2D = null
-var _rift_seen: bool = false
-var _grade_seen: bool = false
 var _vein_awake_seen: bool = false
+var _fog_painter = RealmFogPainter.new()
+var _fog_dissolves: Dictionary = {}
 var _seed: int = 0
 const PIXEL_ZOOM := 3.0
 const BASE_BELT := 6.0
@@ -48,8 +49,6 @@ func _ready() -> void:
 	_font = sf
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if world != null:
-		_rift_seen = bool(world.sect_first_breakthrough_done)
-		_grade_seen = _rift_seen
 		_vein_awake_seen = bool(world.vein_awake)
 		_last_goal = world.elapsed_ticks
 		_last_step = world.elapsed_ticks
@@ -64,12 +63,11 @@ func _process(delta: float) -> void:
 	if world.elapsed_ticks != _last_world_tick:
 		_last_world_tick = world.elapsed_ticks
 		_world_time += Defs.TICK
-	if not _rift_seen and world.sect_first_breakthrough_done:
-		_rift_seen = true
-		_spawn_fx("rift", Vector2(Defs.LINGYAN_B_ORIGIN) * Defs.TILE + Vector2(16, 16))
-	if not _grade_seen and world.sect_first_breakthrough_done:
-		_grade_seen = true
-		_spawn_fx("grade", Vector2(Defs.LINGYAN_B_ORIGIN) * Defs.TILE + Vector2(16, 16))
+	for kind in _fog_dissolves.keys():
+		var effect: Dictionary = _fog_dissolves[kind]
+		effect["age"] = float(effect["age"]) + (0.0 if get_tree().paused else delta)
+		if float(effect["age"]) >= float(effect["duration"]):
+			_fog_dissolves.erase(kind)
 	if not _vein_awake_seen and world.vein_awake:
 		_vein_awake_seen = true
 		_spawn_fx("vein", Vector2(Defs.VEIN_ORIGIN) * Defs.TILE + Vector2(16, 16))
@@ -91,6 +89,7 @@ func _draw() -> void:
 		draw_texture_rect(_terrain_mask, Rect2(0.0, 0.0, ts * Defs.MAP_SIZE.x, ts * Defs.MAP_SIZE.y), false)
 	_draw_belts(ts)
 	_draw_objects(ts)
+	_draw_realm_fog()
 	_draw_fx(ts)
 	_draw_breakthrough_fx(ts)
 	_draw_ghost_and_cursor(ts)
@@ -106,9 +105,8 @@ func reset_camera_state() -> void:
 	_time = 0.0
 	_world_time = 0.0
 	_last_world_tick = -1
+	_fog_dissolves.clear()
 	if world != null:
-		_rift_seen = bool(world.sect_first_breakthrough_done)
-		_grade_seen = _rift_seen
 		_vein_awake_seen = bool(world.vein_awake)
 		_last_goal = world.elapsed_ticks
 		_last_step = world.elapsed_ticks
@@ -365,14 +363,14 @@ func _draw_objects(ts: float) -> void:
 
 
 func _draw_one_building(b, art_id: String, ar: Rect2) -> void:
+	if world.realm_fog_kind_at(b.origin) != "":
+		return
 	var art_tex := _art_structure_tex(art_id)
 	if art_tex == null:
 		return
 	# 固定地标与普通建筑在同一条深度队列里：地标不再永远置顶，靠上的地标可被靠下的建筑正确遮挡。
 	if b.kind in ["lingyan_a", "lingyan_b", "quanyan"]:
 		draw_texture(art_tex, ar.position)
-		if world.is_building_locked(b):
-			_draw_locked_landmark(ar)
 		if b.kind in ["lingyan_a", "lingyan_b"]:
 			var awake: bool = b.kind == "lingyan_a" or world.sect_first_breakthrough_done
 			if awake:
@@ -389,34 +387,30 @@ func _draw_one_building(b, art_id: String, ar: Rect2) -> void:
 		draw_rect(Rect2(abx, ar.end.y - 4.0, abw * frac, 2), Defs.COL_GOLD, true)
 
 
-## 封印地标：半透明暗罩 + 中央像素锁徽 + 下方「未解锁」标签；解锁后不再绘制。
-func _draw_locked_landmark(lr: Rect2) -> void:
-	draw_rect(lr.grow(1.0), Color(0.025, 0.06, 0.075, 0.42), true)
-	var center: Vector2 = lr.position + lr.size * 0.5
-	var badge := Rect2((center - Vector2(11.0, 11.0)).round(), Vector2(22.0, 22.0))
-	draw_rect(badge, Color(0.025, 0.06, 0.075, 0.88), true)
-	draw_rect(badge, Color(0.72, 0.69, 0.52, 0.9), false, 1.0)
-	_draw_pixel_lock(center, 2.0, Color(0.88, 0.83, 0.62, 1.0))
-	# 标签放在贴图下沿之外，避开发顶栏/手札和底部工具栏。
-	var tag_w: float = maxf(48.0, lr.size.x)
-	var tag_rect := Rect2(round(lr.position.x + lr.size.x * 0.5 - tag_w * 0.5), round(lr.end.y + 8.0), tag_w, 15.0)
-	draw_rect(tag_rect, Color(0.025, 0.06, 0.075, 0.92), true)
-	draw_rect(tag_rect, Color(0.78, 0.72, 0.52, 0.95), false, 1.0)
-	draw_string(_font, Vector2(tag_rect.position.x, tag_rect.position.y + 11.5), Loc.t("view.locked_tag"), HORIZONTAL_ALIGNMENT_CENTER, tag_w, 10, Color(0.93, 0.86, 0.64))
+func begin_realm_fog_clear(sites: Array) -> void:
+	for raw in sites:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var kind: String = str(raw.get("kind", ""))
+		if not kind in Defs.REALM_FOG_KINDS:
+			continue
+		_fog_dissolves[kind] = {"site": raw.duplicate(), "age": 0.0, "duration": 3.0}
+	queue_redraw()
 
 
-func _draw_pixel_lock(center: Vector2, px: float, col: Color) -> void:
-	var rows: Array[String] = ["..###..", ".#...#.", ".#...#.", "#######", "#..#..#", "#..#..#", "#######"]
-	var origin: Vector2 = (center - Vector2(3.5 * px, 3.5 * px)).round()
-	for r in range(rows.size()):
-		var row: String = rows[r]
-		for c in range(row.length()):
-			if row.substr(c, 1) == "#":
-				draw_rect(Rect2(origin + Vector2(c * px, r * px), Vector2(px, px)), col, true)
+func _draw_realm_fog() -> void:
+	if world == null:
+		return
+	for site in world.realm_fog_sites():
+		_fog_painter.draw_site(self, site, _time, _font)
+	for kind in _fog_dissolves.keys():
+		var effect: Dictionary = _fog_dissolves[kind]
+		var d: float = clampf(float(effect["age"]) / float(effect["duration"]), 0.0, 1.0)
+		_fog_painter.draw_site(self, effect["site"], _time, _font, 1.0, d)
 
 
 func _spawn_fx(type: String, pos: Vector2, text: String = "") -> void:
-	var duration: float = {"tap": 0.4, "remove": 0.3, "produce": 0.8, "unlock": 3.0, "rift": 2.5, "grade": 0.8, "vein": 2.5, "goal": 0.3}[type]
+	var duration: float = {"tap": 0.4, "remove": 0.3, "produce": 0.8, "unlock": 3.0, "vein": 2.5, "goal": 0.3}[type]
 	_fx.append({"type": type, "pos": pos, "age": 0.0, "duration": duration, "text": text})
 
 
@@ -433,16 +427,6 @@ func _draw_fx(ts: float) -> void:
 				draw_rect(Rect2(pos + Vector2((j - 1.5) * 8.0 * t, -8.0 * t), Vector2(2, 2)), Color(Defs.COL_OK, 0.8 * (1.0 - t)), true)
 		elif kind == "produce":
 			draw_string(_font, pos + Vector2(-30, -12.0 * t), str(item["text"]), HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(Defs.COL_TEXT, 1.0 - t))
-		elif kind == "rift":
-			var center := pos
-			draw_rect(Rect2(center - Vector2(64, 56) * minf(1.0, t * 5.0), Vector2(128, 112) * minf(1.0, t * 5.0)), Color(0.9, 0.79, 0.51, 0.18 * (1.0 - t)), true)
-			for j in range(4):
-				var rad: float = 4.0 + 34.0 * minf(1.0, t * 3.0) + j * 5.0
-				draw_rect(Rect2(center - Vector2(rad, rad), Vector2(rad * 2, rad * 2)), Color(Defs.COL_GOLD, (0.65 - j * 0.13) * (1.0 - t)), false, 2)
-		elif kind == "grade":
-			for j in range(9):
-				var offset := Vector2((j - 4) * 22.0, (j * 7) % 24 - 10)
-				draw_rect(Rect2(pos + offset + Vector2(0, 16.0 * t), Vector2(3, 3)), Color(Defs.COL_GOLD, 1.0 - t), true)
 		elif kind == "vein":
 			if t < 0.2:
 				var f: float = t / 0.2
@@ -456,7 +440,7 @@ func _draw_fx(ts: float) -> void:
 					if p.x >= 0 and p.x < Defs.MAP_SIZE.x * ts and p.y >= 0 and p.y < Defs.MAP_SIZE.y * ts:
 						draw_rect(Rect2(p.floor(), Vector2(3, 3)), Color(0.91, 0.81, 0.52, (1.0 - ft) * 0.75), true)
 				draw_rect(Rect2(pos - Vector2(36, 27), Vector2(72, 54)), Color(0.83, 0.96, 0.87, 0.08 * (1.0 - ft)), true)
-		if kind in ["rift", "vein"]:
+		if kind == "vein":
 			veil = maxf(veil, 0.11 * sin(t * PI))
 	if veil > 0.0:
 		draw_rect(Rect2(0, 0, Defs.MAP_SIZE.x * ts, Defs.MAP_SIZE.y * ts), Color(1.0, 0.93, 0.75, veil), true)

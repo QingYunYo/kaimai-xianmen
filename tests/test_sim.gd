@@ -758,7 +758,8 @@ func _test_m3_alpha() -> void:
 
 	_fresh()
 	_w.sect_first_breakthrough_done = true
-	_check(_w.place_belt(Defs.XUANYIN_FIELD_ORIGIN, Vector2i.RIGHT), "备用圃址回归：先在玄阴参首选地放一段灵渠")
+	_w.sealed_fields.erase("xuanyin_field")
+	_check(_w.place_belt(Defs.XUANYIN_FIELD_ORIGIN, Vector2i.RIGHT), "备用圃址回归：模拟旧局首选地已放一段灵渠")
 	_w._unlock_m3_fields()
 	xu = _b("xuanyin_field")
 	zi = _b("zixia_field")

@@ -43,7 +43,7 @@ building.xiulian.short,修炼室
 building.xiulian.desc,安排弟子入室修炼。炼气每 10 天服 1 颗聚气丹，修为 +10，满 100 后筑基；筑基每 8 天服 1 颗培元丹，修为 +25，满 300 后服凝金丹结丹。
 building.lingyan_b.name,灵眼·乙
 building.lingyan_b.short,灵眼乙
-building.lingyan_b.desc,沉睡的第二灵眼。首位弟子筑基后苏醒，每 2 天汲取 1 份灵气。
+building.lingyan_b.desc,初局隐于墨雾的第二灵眼。首位弟子筑基时原位苏醒，每 2 天汲取 1 份灵气。
 building.julingshi.name,聚灵石阵
 building.julingshi.short,聚灵石
 building.julingshi.desc,将灵液凝为灵石：灵液×2 → 灵石×1（8 天）。首位弟子筑基后解锁。
@@ -58,10 +58,10 @@ building.chiyang_field.short,赤阳田
 building.chiyang_field.desc,固定野生灵田，每 8 天开花产出赤阳花×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
 building.xuanyin_field.name,玄阴参引种药圃
 building.xuanyin_field.short,玄阴圃
-building.xuanyin_field.desc,首位弟子筑基后开放的固定引种药圃，每 12 天产出玄阴参×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.xuanyin_field.desc,初局隐于墨雾的固定引种药圃。首位弟子筑基时原位显现，开放后每 12 天产出玄阴参×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
 building.zixia_field.name,紫霞芝引种药圃
 building.zixia_field.short,紫霞圃
-building.zixia_field.desc,首位弟子筑基后开放的固定引种药圃，每 12 天产出紫霞芝×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.zixia_field.desc,初局隐于墨雾的固定引种药圃。首位弟子筑基时原位显现，开放后每 12 天产出紫霞芝×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
 disciple.qinglan.name,青岚
 disciple.qinglan.spirit_root,木灵根
 disciple.yanzhou.name,砚舟
@@ -71,7 +71,7 @@ realm.zhuji,筑基
 realm.jindan,金丹
 hud.keys_help.line1,数字键建造：1 灵渠、2 聚灵阵、3 丹炉、4 修炼室、5 聚灵石阵、6 问道台、7 天工阁、8 青芽圃、9 赤阳圃、0 取消
 hud.keys_help.line2,右键取消，滚轮缩放，WASD 或方向键平移，中键拖动。F 全图，H 归位 1×，P 暂停
-hud.keys_help.line3,野生灵田不可拆除；带锁地标未解锁，点击可看条件；后三项司职设施需先落成问道台；空格跳过演出
+hud.keys_help.line3,野生灵田不可拆除；墨雾封存处不可占用或拆除，点击可看散雾条件；后三项司职设施需先落成问道台；空格跳过演出
 hud.speed.pause,暂停
 hud.speed.resume,继续
 hud.speed.1,1×
@@ -90,7 +90,7 @@ hud.banner.charge,%s 正在冲击%s，聚气中…（点击或按空格跳过）
 hud.banner.burst,%s 冲击%s！灵光绽放…（点击或按空格跳过）
 hud.desc.source_progress,进度 %d%%，输出缓冲 %s×%d
 hud.desc.wild_progress,生长 %d%%，待收 %s×%d
-hud.desc.lingyan_b_sleeping,沉睡（首位弟子筑基后苏醒）
+hud.desc.lingyan_b_sleeping,墨雾封存（首位弟子筑基后原位显现）
 hud.desc.input_part,%s %d/%d（进料 / 单炉所需）
 hud.desc.output_part,%s %d/%d（单炉产出），累计 %d
 hud.desc.wild_buffer,待收缓冲：%s %d/%d（满则暂停生长）
@@ -115,14 +115,15 @@ view.status.empty,空
 view.status.breaking,破境中
 view.status.jindan,金丹
 view.status.waiting_pill,候丹
-view.locked_tag,未解锁
+view.locked_tag,墨雾封存
 toast.breakthrough_settled,%s 破境成功，晋入%s境！
 toast.jindan_reached,%s 已结成金丹并出关；现有宗门传承与后续境界暂告一段落。
 toast.honor,宗门雅号：双璧
-toast.first_unlock,首批传承已解封：筑基丹丹方、聚灵石阵、灵眼·乙，以及凡阶营造匣×6。
+toast.first_unlock,%s筑基礼成，墨雾散尽：玄阴圃、紫霞圃与灵眼·乙已原位显现；筑基丹方、聚灵石阵及凡阶营造匣×6同启。
 toast.second_unlock,宗门雅号：双璧。第二位弟子筑基礼成，问道台已解锁，按 6 择地落台。
 toast.vein_awake,地脉·灵泉已苏醒！洞天复苏 1/4，全图灵眼产出 +25%。
-toast.landmark_locked.lingyan_b,灵眼·乙仍被封印：首位弟子筑基成功后自动苏醒。
+toast.landmark_locked.lingyan_b,墨雾封存：尚不可占用、铺渠或拆除；首位弟子筑基成功后自行散尽。
+toast.landmark_locked.realm_fog,墨雾封存：尚不可占用、铺渠或拆除；首位弟子筑基成功后自行散尽。
 toast.landmark_locked.quanyan,地脉·灵泉仍被封印：首位弟子筑基后解锁，再向它投入 20 份灵石唤醒。
 hint.done,金丹坐镇，问道台也为宗门续得新缘；灵圃与天工阁各得其养。你可继续扩建产线、招纳门徒，或为两座丹炉与天工阁调派弟子。
 hint.breakthrough_active,%s 正在冲击%s。观察聚气与绽放，可按空格或点击横幅跳过演出。
@@ -205,7 +206,7 @@ hud.codex.vein.well,地脉·灵泉：%s（灵石 %d / %d）
 hud.codex.vein.awake,已苏醒
 hud.codex.vein.sleeping,沉睡
 hud.codex.vein.bonus,灵泉苏醒后，全图灵眼产出永久 +25%（每 2 天的汲取周期缩短为 1.6 天），不影响其他建筑与灵渠。
-hud.codex.vein.landmarks,环谷三景：灵眼·甲、灵眼·乙、地脉·灵泉。另有四块野生药圃：青芽草田、赤阳花田，以及首位弟子筑基后显现的玄阴参圃与紫霞芝圃。
+hud.codex.vein.landmarks,环谷三景：灵眼·甲、灵眼·乙、地脉·灵泉。另有四块野生药圃：青芽草田、赤阳花田，以及初局隐于墨雾、首位弟子筑基时原位显现的玄阴参圃与紫霞芝圃。
 hud.codex.vein.roots,地脉有灵，草木自生。首位弟子结成金丹后，现有道途暂告圆满；后续界域将续录于此。
 hud.codex.disciple.head,%s｜%s｜%s
 hud.codex.disciple.progress,修为 %d / %d；%s缓冲 %d / %d；%s备药 %d / %d

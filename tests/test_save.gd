@@ -561,8 +561,8 @@ func _test_wendao_persistence() -> void:
 		and not mid_candidate.has("guaranteed_root"),
 		"第二轮问灵重新测出在册之外、与原候补不同的候选，不沿用旧保底")
 	var before: Dictionary = w.to_save_dict()
-	_check(int(before.get("schema", -1)) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 9 and before["disciples"].size() == 4,
-		"问道台、扩展名册与仓库状态使用 schema 9")
+	_check(int(before.get("schema", -1)) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 10 and before["disciples"].size() == 4,
+		"问道台、扩展名册、仓库与境界雾封存状态使用 schema 10")
 	_check(before.has("wendao") and not before["wendao"].has("guaranteed_root") and not before["stats"].has("wendao_targets_set"),
 		"新档不写已取消的定向保底字段与定向刷新统计")
 	_check(before.has("pending_wendao_refund") and typeof(before["pending_wendao_refund"]) == TYPE_INT

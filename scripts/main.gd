@@ -1005,13 +1005,16 @@ func _drain_events() -> void:
 	var casket_notice: String = ""
 	for ev in world.drain_events():
 		var t: String = str(ev.get("type", ""))
-		if t == "breakthrough_settled":
+		if t == "realm_fog_cleared":
+			if view != null:
+				view.begin_realm_fog_clear(ev.get("sites", []))
+		elif t == "breakthrough_settled":
 			var d = ev["disciple"]
 			var tier: int = int(ev.get("realm_tier", d.realm_tier))
 			hud.show_toast(Loc.tf("toast.breakthrough_settled", [world.disciple_name_at(d.index), Defs.realm_name(str(d.realm))]))
 			if tier == 1:
 				if bool(ev.get("first", false)):
-					hud.show_toast(Loc.t("toast.first_unlock"))
+					hud.show_toast(Loc.tf("toast.first_unlock", [world.disciple_name_at(d.index)]))
 					_unlocked_site = true
 				elif bool(ev.get("became_second", false)):
 					hud.show_toast(Loc.t("toast.second_unlock"))
@@ -1374,6 +1377,11 @@ func _handle_left_click() -> void:
 func _on_left_click_tile(tile: Vector2i) -> void:
 	if not can_interact_cell(tile):
 		return
+	var fog_kind: String = world.realm_fog_kind_at(tile)
+	if fog_kind != "":
+		selected = null
+		hud.show_toast(_locked_hint_for(fog_kind))
+		return
 	var hb = world.building_at(tile)
 	if hb != null and world.is_building_locked(hb):
 		selected = null
@@ -1590,6 +1598,10 @@ func _demolish_single_tile(tile: Vector2i) -> bool:
 		if hud != null and world.building_removal_block_reason(tile) == "ring_full":
 			hud.show_toast(Loc.t("toast.demolish_ring_full"))
 		return false
+	if world.realm_fog_kind_at(tile) != "":
+		if hud != null:
+			hud.show_toast(_locked_hint_for(world.realm_fog_kind_at(tile)))
+		return false
 	if world.remove_belt(tile):
 		if view != null:
 			view._spawn_fx("remove", Vector2(tile) * Defs.TILE + Vector2(8, 8))
@@ -1688,9 +1700,9 @@ func _handle_pan(delta: float) -> void:
 
 ## 锁定地标被点击时的可读提示：不选中、不拆除、不铺灵渠，只解释解锁条件。
 func _locked_hint_for(kind: String) -> String:
-	if kind == "lingyan_b":
-		return Loc.t("toast.landmark_locked.lingyan_b")
-	return Loc.t("toast.landmark_locked.quanyan")
+	if kind == "quanyan":
+		return Loc.t("toast.landmark_locked.quanyan")
+	return Loc.t("toast.landmark_locked.realm_fog")
 
 
 ## 中键拖动开始：只有地图可交互时生效，由输入层或测试 helper 调用。
