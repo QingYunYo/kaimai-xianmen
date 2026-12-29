@@ -8,7 +8,6 @@ const INK_BLUE := Color(0.055, 0.125, 0.180, 1.0)
 const INK_TEAL := Color(0.070, 0.165, 0.195, 1.0)
 const HAZE := Color(0.24, 0.42, 0.51, 1.0)
 const MIST := Color(0.61, 0.77, 0.80, 1.0)
-const BOUNDARY_REACH := 10.0
 
 var _soft: ImageTexture = null
 
@@ -71,7 +70,7 @@ func _draw_ink_sea(canvas: CanvasItem, shown: Rect2, map_size: Vector2, phase: f
 			var ry: float = 25.0 + 6.0 * cos(seed * 1.9 + phase * 0.08)
 			if pos.x - rx < 0.0 or pos.x + rx > map_size.x or pos.y - ry < 0.0 or pos.y + ry > map_size.y:
 				continue
-			if shown.grow(ry * 0.66).has_point(pos):
+			if _ink_cloud_bounds(pos, rx, ry).intersects(shown):
 				continue
 			var tone: Color = INK_TEAL if (gx + gy * 2) % 3 == 0 else INK_BLUE
 			var cloud_alpha: float = 0.26 + 0.12 * breath
@@ -79,9 +78,20 @@ func _draw_ink_sea(canvas: CanvasItem, shown: Rect2, map_size: Vector2, phase: f
 			_bloom(canvas, tex, pos + Vector2(12.0 + 6.0 * sin(seed), -4.0 + 5.0 * cos(seed * 1.6)), rx * 0.48, ry * 0.72, INK_CORE, 0.64)
 			if (gx * 3 + gy * 5) % 6 == 0:
 				var length: float = 62.0 + 22.0 * breath
-				draw_wisp(canvas, pos + Vector2(-length * 0.5, -ry * 0.25 + (breath - 0.5) * 15.0), length, seed, phase, 0.66)
+				var from: Vector2 = pos + Vector2(-length * 0.5, -ry * 0.25 + (breath - 0.5) * 15.0)
+				if not _wisp_bounds(from, length).intersects(shown):
+					draw_wisp(canvas, from, length, seed, phase, 0.66)
 			elif (gx * 2 + gy * 3) % 7 == 0:
 				_bloom(canvas, tex, pos + Vector2(-13.0, ry * 0.45), rx * 0.50, ry * 0.36, MIST, 0.09)
+
+
+# 软纹理连同其位移后的第二层一起包围；碰到开放域就整团不画，避免透明边缘探入可用格。
+func _ink_cloud_bounds(pos: Vector2, rx: float, ry: float) -> Rect2:
+	return Rect2(pos.x - rx - 24.0, pos.y - ry - 12.0, rx * 2.0 + 48.0, ry * 2.0 + 24.0)
+
+
+func _wisp_bounds(from: Vector2, length: float) -> Rect2:
+	return Rect2(from.x - 2.0, from.y - 10.5, length + 4.0, 21.0)
 
 
 func _bloom(canvas: CanvasItem, tex: ImageTexture, at: Vector2, rx: float, ry: float, tone: Color, alpha: float) -> void:
@@ -107,8 +117,25 @@ func draw_wisp(canvas: CanvasItem, from: Vector2, length: float, seed: float, ph
 	canvas.draw_polyline(wake, Color(MIST, 0.20 * strength), 1.15, true)
 
 
+func _clip_outside(shape: PackedVector2Array, boundary: Vector2, inward: Vector2) -> PackedVector2Array:
+	# 保留半平面 dot(v - boundary, inward) <= 0 的部分；边线略退到雾域外，避免抗锯齿或栅格化沾染可用格。
+	var clipped := PackedVector2Array()
+	var origin: Vector2 = boundary - inward * 0.5
+	var count: int = shape.size()
+	for i in count:
+		var a: Vector2 = shape[i]
+		var b: Vector2 = shape[(i + 1) % count]
+		var da: float = (a - origin).dot(inward)
+		var db: float = (b - origin).dot(inward)
+		if da <= 0.0:
+			clipped.append(a)
+		if (da < 0.0 and db > 0.0) or (da > 0.0 and db < 0.0):
+			clipped.append(a.lerp(b, da / (da - db)))
+	return clipped
+
+
 func _boundary_billow(canvas: CanvasItem, point: Vector2, radius: float, phase: float, seed: float, inward: Vector2) -> void:
-	# 一层不规则的墨云轮廓探出雾域，仅作边界，不叠徽章或描金装饰。
+	# 云团只在雾域一侧起伏；裁掉朝开放域膨胀的部分，不以软边或透明度侵入可用格。
 	var tangent := Vector2(-inward.y, inward.x)
 	var drift: float = sin(phase * 0.31 + seed) * 1.8
 	var centre: Vector2 = point - inward * (radius * 0.24) + tangent * (sin(seed * 2.2) * 4.2 + drift)
@@ -118,8 +145,11 @@ func _boundary_billow(canvas: CanvasItem, point: Vector2, radius: float, phase: 
 		var a: float = TAU * float(i) / float(lobes)
 		var swell: float = 1.0 + 0.20 * sin(a * 3.0 + seed * 1.9) + 0.13 * sin(a * 5.0 - seed * 0.83 + phase * 0.07)
 		shape.append(centre + Vector2(cos(a), sin(a)) * radius * swell)
+	var clipped: PackedVector2Array = _clip_outside(shape, point, inward)
+	if clipped.size() < 3:
+		return
 	var tone: Color = Color(0.050, 0.121, 0.169, 1.0) if int(floor(seed * 3.0)) % 2 == 0 else Color(0.053, 0.132, 0.166, 1.0)
-	canvas.draw_colored_polygon(shape, tone)
+	canvas.draw_colored_polygon(clipped, tone)
 
 
 func _draw_boundary_clouds(canvas: CanvasItem, shown: Rect2, map_size: Vector2, phase: float) -> void:
@@ -151,14 +181,16 @@ func _draw_boundary_clouds(canvas: CanvasItem, shown: Rect2, map_size: Vector2, 
 			_boundary_billow(canvas, point, radius, phase, seed, inward)
 			if i % 9 == 3:
 				var from: Vector2 = point + tangent * 4.0 - inward * (radius * 0.48)
-				draw_wisp(canvas, from, 27.0 + radius * 0.4, seed + 1.4, phase + float(edge_index), 0.42)
+				var wisp_length: float = 27.0 + radius * 0.4
+				if not _wisp_bounds(from, wisp_length).intersects(shown):
+					draw_wisp(canvas, from, wisp_length, seed + 1.4, phase + float(edge_index), 0.42)
 
 
 func _draw_clear_wave(canvas: CanvasItem, shown: Rect2, phase: float, wave: float) -> void:
 	var alpha: float = sin(clampf(wave, 0.0, 1.0) * PI)
 	if alpha <= 0.01:
 		return
-	# 沿当前退雾轮廓洒落短暂金屑，方向随真实开放在向外移动。
+	# 金屑只沿新开放边界向外散落，留在已解锁格之外的墨域中。
 	var perimeter_count: int = 48
 	for i in perimeter_count:
 		var t: float = float(i) / float(perimeter_count)

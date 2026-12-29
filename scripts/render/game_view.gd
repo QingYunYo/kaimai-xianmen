@@ -398,11 +398,7 @@ func _current_fog_rect() -> Rect2:
 	if world == null:
 		return Rect2()
 	var base: Rect2i = world.realm_fog_rect()
-	var shown := Rect2(Vector2(base.position) * Defs.TILE, Vector2(base.size) * Defs.TILE)
-	if not _fog_transition.is_empty():
-		var t: float = _fog_progress()
-		shown = Rect2((_fog_transition["from"] as Rect2).position.lerp((_fog_transition["to"] as Rect2).position, t), (_fog_transition["from"] as Rect2).size.lerp((_fog_transition["to"] as Rect2).size, t))
-	return shown
+	return Rect2(Vector2(base.position) * Defs.TILE, Vector2(base.size) * Defs.TILE)
 
 
 func _draw_realm_fog() -> void:

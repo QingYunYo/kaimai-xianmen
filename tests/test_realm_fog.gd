@@ -6,6 +6,7 @@ const MainScript := preload("res://scripts/main.gd")
 const Defs := preload("res://scripts/sim/game_defs.gd")
 const Loc := preload("res://scripts/i18n.gd")
 const SaveSystem := preload("res://scripts/app/save_system.gd")
+const RealmFogPainter := preload("res://scripts/render/realm_fog_painter.gd")
 
 const TEST_DIR := "res://_tmp/m2_test_realm_fog"
 const SETTINGS_PATH := "res://_tmp/m2_test_realm_fog_settings.json"
@@ -46,6 +47,7 @@ func run_all(tree: SceneTree) -> int:
 	_test_jindan_reveal()
 	_test_legacy_migration()
 	_test_fog_schema_guards()
+	_test_painter_edge_guards()
 	await _test_main_feedback(tree)
 	return failed
 
@@ -431,6 +433,61 @@ func _test_fog_schema_guards() -> void:
 	_check(not SimWorld.new().restore_from_save_dict(old_bad_origin), "schema 10 compatibility rejects fractional legacy reserve coordinates")
 
 
+func _test_painter_edge_guards() -> void:
+	var painter = RealmFogPainter.new()
+	var target := Rect2(352.0, 224.0, 640.0, 512.0)
+	var edge_cases: Array[Dictionary] = [
+		{"point": Vector2(500.0, 224.0), "inward": Vector2(0.0, 1.0), "name": "top"},
+		{"point": Vector2(500.0, 736.0), "inward": Vector2(0.0, -1.0), "name": "bottom"},
+		{"point": Vector2(352.0, 400.0), "inward": Vector2(1.0, 0.0), "name": "left"},
+		{"point": Vector2(992.0, 400.0), "inward": Vector2(-1.0, 0.0), "name": "right"},
+	]
+	for edge in edge_cases:
+		var point: Vector2 = edge["point"]
+		var inward: Vector2 = edge["inward"]
+		var circle := PackedVector2Array()
+		for i in 24:
+			var angle: float = TAU * float(i) / 24.0
+			circle.append(point - inward * 6.0 + Vector2(cos(angle), sin(angle)) * 29.0)
+		var clipped: PackedVector2Array = painter._clip_outside(circle, point, inward)
+		var outside: bool = clipped.size() >= 3
+		var had_intruding: bool = false
+		for vertex in circle:
+			if (vertex - point).dot(inward) > 0.0:
+				had_intruding = true
+		for vertex in clipped:
+			if (vertex - point).dot(inward) > -0.4999:
+				outside = false
+		_check(outside and had_intruding, "%s boundary clips the intruding billow a half pixel outside usable land" % str(edge["name"]))
+
+	var phase: float = 7.25
+	var map_size := Vector2(Defs.MAP_SIZE) * Defs.TILE
+	var step_x: float = 51.0
+	var step_y: float = 43.0
+	var clouds: int = 0
+	var all_outside: bool = true
+	for gy in int(ceil(map_size.y / step_y)) + 1:
+		for gx in int(ceil(map_size.x / step_x)) + 1:
+			var seed: float = float(gx) * 1.73 + float(gy) * 2.41
+			var pos := Vector2((float(gx) + 0.5) * step_x + sin(seed * 2.13) * 17.0, (float(gy) + 0.5) * step_y + cos(seed * 1.37) * 13.0)
+			pos += Vector2(sin(phase * 0.12 + seed) * 5.0, cos(phase * 0.10 + seed * 1.3) * 3.6)
+			var breath: float = 0.5 + 0.5 * sin(phase * 0.19 + seed)
+			var rx: float = 37.0 + 9.0 * sin(seed * 2.7) + 5.0 * breath
+			var ry: float = 25.0 + 6.0 * cos(seed * 1.9 + phase * 0.08)
+			if pos.x - rx < 0.0 or pos.x + rx > map_size.x or pos.y - ry < 0.0 or pos.y + ry > map_size.y:
+				continue
+			if painter._ink_cloud_bounds(pos, rx, ry).intersects(target):
+				continue
+			clouds += 1
+			var primary := Rect2(pos + Vector2(sin(seed * 1.3) * 6.0, cos(seed * 2.1) * 4.0) - Vector2(rx, ry), Vector2(rx, ry) * 2.0)
+			var second := Rect2(pos + Vector2(12.0 + 6.0 * sin(seed), -4.0 + 5.0 * cos(seed * 1.6)) - Vector2(rx * 0.48, ry * 0.72), Vector2(rx * 0.96, ry * 1.44))
+			if primary.intersects(target) or second.intersects(target):
+				all_outside = false
+	_check(clouds > 0 and all_outside, "every allowed ink cloud and its secondary bloom stays outside usable world pixels")
+	_check(painter._ink_cloud_bounds(Vector2(480.0, 224.0), 37.0, 25.0).intersects(target) and not painter._ink_cloud_bounds(Vector2(100.0, 100.0), 37.0, 25.0).intersects(target), "cloud bounds reject a soft bloom before it can touch open land")
+	_check(painter._wisp_bounds(Vector2(460.0, 220.0), 70.0).intersects(target) and not painter._wisp_bounds(Vector2(60.0, 60.0), 70.0).intersects(target), "wisp bounds reject strokes that would cross into open land")
+
+
 func _test_main_feedback(tree: SceneTree) -> void:
 	_cleanup_fixture()
 	Loc.reset_missing()
@@ -480,18 +537,20 @@ func _test_main_feedback(tree: SceneTree) -> void:
 	var expected_toast: String = Loc.tf("toast.first_unlock", [w.disciple_name_at(0)])
 	_check(hud._toast.text == expected_toast, "first-unlock receipt replaces the generic settlement on top")
 	_check(expected_toast.contains(w.disciple_name_at(0)) and expected_toast.contains("20×20") and expected_toast.contains("40×32") and expected_toast.contains("灵泉"), "foundation receipt names founder, both extents and newly shown resources")
-	_check(m.view._fog_transition.size() == 4 and m.view._fog_transition["from"] == Rect2(22 * 16, 14 * 16, 20 * 16, 20 * 16) and m.view._fog_transition["to"] == Rect2(12 * 16, 8 * 16, 40 * 16, 32 * 16), "GameView transitions from visible opening square toward foundation rectangle in world pixels")
-	_check(is_zero_approx(float(m.view._fog_transition["age"])) and m.view._current_fog_rect() == Rect2(22 * 16, 14 * 16, 20 * 16, 20 * 16), "reveal transition begins at the previous rectangle")
+	var opening_px := Rect2(22 * 16, 14 * 16, 20 * 16, 20 * 16)
+	var mid_px := Rect2(12 * 16, 8 * 16, 40 * 16, 32 * 16)
+	_check(m.view._fog_transition.size() == 4 and m.view._fog_transition["from"] == opening_px and m.view._fog_transition["to"] == mid_px, "GameView records the opening-to-foundation reveal for the outside shimmer")
+	_check(is_zero_approx(float(m.view._fog_transition["age"])) and m.view._current_fog_rect() == mid_px, "foundation ring is fully clear in the fog mask on the very first frame")
 	m.view._process(1.0)
-	var moving: Rect2 = m.view._current_fog_rect()
-	_check(m.view._fog_transition.size() == 4 and moving.position.x < 22 * 16 and moving.position.x > 12 * 16 and moving.size.x > 20 * 16 and moving.size.x < 40 * 16, "during real elapsed transition time the boundary ring reveals progressively beyond the old area")
+	var during_reveal: Rect2 = m.view._current_fog_rect()
+	_check(m.view._fog_transition.size() == 4 and during_reveal == mid_px and m.view._fog_progress() > 0.0 and m.view._fog_progress() < 1.0, "real elapsed time animates only the outside wave while the entire newly opened ring stays uncovered")
 	tree.paused = true
 	var frozen_age: float = float(m.view._fog_transition["age"])
 	m.view._process(1.5)
 	tree.paused = false
-	_check(is_equal_approx(float(m.view._fog_transition["age"]), frozen_age), "paused game leaves ink reveal at the same progress")
+	_check(is_equal_approx(float(m.view._fog_transition["age"]), frozen_age) and m.view._current_fog_rect() == mid_px, "paused game freezes the wave and never restores fog over open land")
 	m.view._process(2.2)
-	_check(m.view._fog_transition.is_empty() and m.view._current_fog_rect() == Rect2(12 * 16, 8 * 16, 40 * 16, 32 * 16) and w.realm_fog_rect() == MID, "visual dissolve finishes and removes itself without rolling back simulation visibility")
+	_check(m.view._fog_transition.is_empty() and m.view._current_fog_rect() == mid_px and w.realm_fog_rect() == MID, "visual wave finishes and removes itself while the mask stays aligned to simulation visibility")
 	_check(w.elapsed_ticks == 1, "render-only transition does not advance game calendar ticks")
 	m._on_left_click_tile(Defs.XUANYIN_FIELD_ORIGIN)
 	m._refresh_hud()
@@ -515,10 +574,11 @@ func _test_main_feedback(tree: SceneTree) -> void:
 	m._drain_events()
 	var expected_jindan: String = Loc.tf("toast.jindan_reached_expanded", [w.disciple_name_at(0)])
 	_check(hud._toast.text == expected_jindan and expected_jindan.contains("40×32") and expected_jindan.contains("64×48") and expected_jindan.contains("外环"), "Golden Core receipt replaces ordinary toast with founder, previous range and full outer land")
-	_check(m.view._fog_transition.size() == 4 and m.view._fog_transition["from"] == Rect2(12 * 16, 8 * 16, 40 * 16, 32 * 16) and m.view._fog_transition["to"] == Rect2(0, 0, 64 * 16, 48 * 16), "GameView final transition starts at foundation extent and targets whole map")
+	var whole_px := Rect2(0, 0, 64 * 16, 48 * 16)
+	_check(m.view._fog_transition.size() == 4 and m.view._fog_transition["from"] == mid_px and m.view._fog_transition["to"] == whole_px and m.view._current_fog_rect() == whole_px, "Golden Core exposes the full outer land immediately while reserving its wave for the fogged side")
 	m.view._process(1.2)
 	var outer_moving: Rect2 = m.view._current_fog_rect()
-	_check(outer_moving.position.x < 12 * 16 and outer_moving.position.y < 8 * 16 and outer_moving.end.x > 52 * 16 and outer_moving.end.y > 40 * 16, "Golden Core wave progressively reveals outer land beyond the previous boundary")
+	_check(outer_moving == whole_px and m.view._fog_progress() > 0.0 and m.view._fog_progress() < 1.0, "Golden Core overlay animation never re-covers the newly available outer ring")
 	m.view._process(2.0)
 	_check(m.view._fog_transition.is_empty() and w.realm_fog_rect() == WHOLE and m.view._fog_painter != null and m.view._fog_painter.get_script() != null, "Golden Core reveal finishes into clear whole-world drawing with dedicated painter available")
 	m._on_left_click_tile(fog_spot)
