@@ -31,14 +31,15 @@ const ZOOM_WHEEL_FACTOR := 1.15
 const XUANYIN_FIELD_ORIGIN := Vector2i(32, 10)
 const ZIXIA_FIELD_ORIGIN := Vector2i(27, 36)
 const RARE_FIELD_PERIOD_DAYS := 12
-const LINGYAN_A_ORIGIN := Vector2i(25, 20)
-const QINGYA_FIELD_ORIGIN := Vector2i(22, 21)
+const LINGYAN_A_ORIGIN := Vector2i(30, 16)
+const QINGYA_FIELD_ORIGIN := Vector2i(24, 27)
 const LINGYAN_B_ORIGIN := Vector2i(44, 15)
-const CHIYANG_FIELD_ORIGIN := Vector2i(37, 27)
+const CHIYANG_FIELD_ORIGIN := Vector2i(36, 27)
 const VEIN_ORIGIN := Vector2i(47, 29)
 # 旧档的固定坐标只用于兼容读取，不用于新局或搬迁旧建筑。
 const LEGACY_FIXED_ORIGINS := {
 	"lingyan_a": Vector2i(17, 21), "lingyan_b": Vector2i(35, 15),
+	"qingya_field": Vector2i(22, 21), "chiyang_field": Vector2i(37, 27),
 	"xuanyin_field": Vector2i(26, 16), "zixia_field": Vector2i(25, 28),
 }
 # 整图境界门控：炼气开放中心 20×20，首位筑基开放 40×32，首位金丹显露全图。

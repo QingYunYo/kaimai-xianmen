@@ -126,6 +126,20 @@ func _test_opening_domain() -> void:
 		kinds.append(b.kind)
 	_check(kinds == ["lingyan_a", "lingyan_b", "quanyan", "qingya_field", "chiyang_field", "xuanyin_field", "zixia_field"], "all seven fixed forms exist physically, with outer four hidden rather than deleted")
 	_check(w.building_at(Defs.LINGYAN_A_ORIGIN).kind == "lingyan_a" and w.building_at(Defs.QINGYA_FIELD_ORIGIN).kind == "qingya_field" and w.building_at(Defs.CHIYANG_FIELD_ORIGIN).kind == "chiyang_field", "required opening sources sit inside the initial domain")
+	var opening_origins: Array[Vector2i] = [Defs.LINGYAN_A_ORIGIN, Defs.QINGYA_FIELD_ORIGIN, Defs.CHIYANG_FIELD_ORIGIN]
+	_check(opening_origins == [Vector2i(30, 16), Vector2i(24, 27), Vector2i(36, 27)], "new games use the approved eye and two field origins")
+	var min_buffers: Array[int] = []
+	for site in opening_origins:
+		var footprint := Rect2i(site, Vector2i(2, 2))
+		var clearance: Array[int] = [footprint.position.x - START.position.x, START.end.x - footprint.end.x, footprint.position.y - START.position.y, START.end.y - footprint.end.y]
+		clearance.sort()
+		min_buffers.append(clearance[0])
+		_check(START.encloses(footprint) and clearance[0] >= 2, "opening unit %s leaves at least two layers of visible land before the fog" % str(site))
+	_check(min_buffers == [2, 2, 4], "three opening units have measured fog buffers of 2, 2 and 4 visible cells")
+	var eye_qingya_gap: int = maxi(opening_origins[1].x - (opening_origins[0].x + 1) - 1, opening_origins[0].x - (opening_origins[1].x + 1) - 1)
+	var eye_chiyang_gap: int = maxi(opening_origins[2].x - (opening_origins[0].x + 1) - 1, opening_origins[0].x - (opening_origins[2].x + 1) - 1)
+	var field_gap: int = opening_origins[2].x - (opening_origins[1].x + 1) - 1
+	_check(eye_qingya_gap == 4 and eye_chiyang_gap == 4 and field_gap == 10, "approved layout separates the eye and either field by four empty columns and the two fields by ten")
 	for kind in HIDDEN:
 		var b = w.building_at(_origin(kind))
 		_check(b != null and w.is_realm_fogged(b.origin) and w.is_building_locked(b) and not w.is_building_revealed(b), "%s is physically present but locked outside the domain" % kind)
@@ -293,6 +307,10 @@ func _legacy10_from(w) -> Dictionary:
 			bd["origin"] = [17, 21]
 		elif kind == "lingyan_b":
 			bd["origin"] = [35, 15]
+		elif kind == "qingya_field":
+			bd["origin"] = [22, 21]
+		elif kind == "chiyang_field":
+			bd["origin"] = [37, 27]
 		out.append(bd)
 	raw["buildings"] = out
 	return raw
@@ -352,6 +370,10 @@ func _test_legacy_migration() -> void:
 			bd["origin"] = [17, 21]
 		elif bd["kind"] == "lingyan_b":
 			bd["origin"] = [35, 15]
+		elif bd["kind"] == "qingya_field":
+			bd["origin"] = [22, 21]
+		elif bd["kind"] == "chiyang_field":
+			bd["origin"] = [37, 27]
 		done_build.append(bd)
 	old_done_raw["buildings"] = done_build
 	var done = SimWorld.new()

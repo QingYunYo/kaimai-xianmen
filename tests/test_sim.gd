@@ -87,16 +87,16 @@ func _test_geometry() -> void:
 
 func _test_sources_and_wild() -> void:
 	_fresh()
-	_w.place_belt(Vector2i(27, 20), Vector2i.RIGHT)
-	_w.place_belt(Vector2i(28, 20), Vector2i.RIGHT)
+	_w.place_belt(Vector2i(32, 16), Vector2i.RIGHT)
+	_w.place_belt(Vector2i(33, 16), Vector2i.RIGHT)
 	_tick(19)
-	_check(int(_b("lingyan_a").output_buf["qi"]) == 0 and _w.belts[Vector2i(27, 20)].item == "", "灵眼第20刻前不产")
+	_check(int(_b("lingyan_a").output_buf["qi"]) == 0 and _w.belts[Vector2i(32, 16)].item == "", "灵眼第20刻前不产")
 	_tick()
-	_check(_w.belts[Vector2i(27, 20)].item == "qi", "灵气先入渠首格")
+	_check(_w.belts[Vector2i(32, 16)].item == "qi", "灵气先入渠首格")
 	_check(int(_w.stats["qi"]) == 1 and int(_w.stats["qi_belt_flow"]) == 1, "产气与入渠统计分开")
 	_check(_w.guide_done.has("lingqi"), "G01首次灵气入渠")
 	_tick(4)
-	_check(_w.belts[Vector2i(28, 20)].item == "qi" and int(_w.stats["qi_belt_flow"]) == 2, "每5刻流一格，入下一格计入流动")
+	_check(_w.belts[Vector2i(33, 16)].item == "qi" and int(_w.stats["qi_belt_flow"]) == 2, "每5刻流一格，入下一格计入流动")
 	_tick(16)
 	_check(int(_w.stats["qi"]) >= 2, "灵眼持续产气")
 	_fresh()
@@ -124,13 +124,13 @@ func _test_sources_and_wild() -> void:
 
 func _test_belts_and_collector() -> void:
 	_fresh()
-	var machine = _w.place_building("julingzhen", Vector2i(29, 23))
+	var machine = _w.place_building("julingzhen", Vector2i(34, 19))
 	_check(machine != null, "聚灵阵落位")
-	_w.place_belt(Vector2i(27, 20), Vector2i.RIGHT)
-	_w.place_belt(Vector2i(28, 20), Vector2i.RIGHT)
-	_w.place_belt(Vector2i(29, 20), Vector2i.DOWN)
-	_w.place_belt(Vector2i(29, 21), Vector2i.DOWN)
-	_w.place_belt(Vector2i(29, 22), Vector2i.DOWN)
+	_w.place_belt(Vector2i(32, 16), Vector2i.RIGHT)
+	_w.place_belt(Vector2i(33, 16), Vector2i.RIGHT)
+	_w.place_belt(Vector2i(34, 16), Vector2i.DOWN)
+	_w.place_belt(Vector2i(34, 17), Vector2i.DOWN)
+	_w.place_belt(Vector2i(34, 18), Vector2i.DOWN)
 	_tick(40)
 	_check(int(machine.input_buf["qi"]) == 1, "灵气经五格转弯灵渠到炉前，聚灵阵穿过箭头取料")
 	_tick(20)
@@ -140,16 +140,16 @@ func _test_belts_and_collector() -> void:
 	_check(int(machine.output_buf["lingye"]) == 1 and int(_w.stats["lingye"]) == 1, "40刻炼成一瓶灵液")
 	_check(_w.guide_done.has("lingye") and _w.guide_done.has("lingqi"), "灵液与灵气目标入札")
 	_fresh()
-	for x in [27, 28, 29]:
-		_w.place_belt(Vector2i(x, 20), Vector2i.RIGHT)
+	for x in [32, 33, 34]:
+		_w.place_belt(Vector2i(x, 16), Vector2i.RIGHT)
 	_tick(20)
-	_check(_w.belts[Vector2i(27, 20)].item == "qi" and int(_w.stats["qi_belt_flow"]) == 1, "灵眼产出进入首格灵渠")
+	_check(_w.belts[Vector2i(32, 16)].item == "qi" and int(_w.stats["qi_belt_flow"]) == 1, "灵眼产出进入首格灵渠")
 	_tick(3)
-	_check(_w.belts[Vector2i(27, 20)].item == "qi" and _w.belts[Vector2i(28, 20)].item == "", "灵渠未满5刻不移动")
+	_check(_w.belts[Vector2i(32, 16)].item == "qi" and _w.belts[Vector2i(33, 16)].item == "", "灵渠未满5刻不移动")
 	_tick()
-	_check(_w.belts[Vector2i(27, 20)].item == "" and _w.belts[Vector2i(28, 20)].item == "qi" and int(_w.stats["qi_belt_flow"]) == 2, "灵渠每5刻移动一格")
+	_check(_w.belts[Vector2i(32, 16)].item == "" and _w.belts[Vector2i(33, 16)].item == "qi" and int(_w.stats["qi_belt_flow"]) == 2, "灵渠每5刻移动一格")
 	_tick(5)
-	_check(_w.belts[Vector2i(28, 20)].item == "" and _w.belts[Vector2i(29, 20)].item == "qi" and int(_w.stats["qi_belt_flow"]) == 3, "灵渠继续匀速运输")
+	_check(_w.belts[Vector2i(33, 16)].item == "" and _w.belts[Vector2i(34, 16)].item == "qi" and int(_w.stats["qi_belt_flow"]) == 3, "灵渠继续匀速运输")
 
 
 func _test_machine_buffers_and_recipes() -> void:
@@ -356,26 +356,26 @@ func _test_second_disciple() -> void:
 
 func _test_full_playthrough() -> void:
 	_fresh()
-	var j1 = _w.place_building("julingzhen", Vector2i(29, 18))
+	var j1 = _w.place_building("julingzhen", Vector2i(35, 18))
 	var danlu = _w.place_building("danlu", Vector2i(33, 22))
 	var room = _w.place_building("xiulian", Vector2i(33, 27))
 	_check(j1 != null and danlu != null and room != null and _w.casket_count() == 3, "新局在中心开放区用三枚凡匣建成第一条聚气丹产线")
 	_check(danlu.recipe_id == "" and not danlu.crafting and _w.set_danlu_recipe(danlu, "juqi_dan"), "全流程实际操作：先手选炼制聚气丹，再开始进料生产")
-	var routes: Dictionary = {Vector2i(25, 22): Vector2i.DOWN}
-	for tile in [Vector2i(27, 20), Vector2i(27, 19), Vector2i(28, 19)]:
-		routes[tile] = Vector2i.UP if tile == Vector2i(27, 20) else Vector2i.RIGHT
-	for tile in [Vector2i(31, 19), Vector2i(32, 19), Vector2i(33, 19)]:
+	var routes: Dictionary = {}
+	for tile in [Vector2i(32, 16), Vector2i(33, 16)]:
 		routes[tile] = Vector2i.RIGHT
-	for tile in [Vector2i(34, 19), Vector2i(34, 20), Vector2i(34, 21)]:
+	for tile in [Vector2i(34, 16), Vector2i(34, 17)]:
 		routes[tile] = Vector2i.DOWN
-	for y in range(23, 28):
-		routes[Vector2i(23, y)] = Vector2i.DOWN
-	for x in range(23, 32):
-		routes[Vector2i(x, 27)] = Vector2i.RIGHT
-	for y in range(23, 28):
-		routes[Vector2i(31, y)] = Vector2i.UP
-	routes[Vector2i(31, 23)] = Vector2i.RIGHT
+	routes[Vector2i(34, 18)] = Vector2i.RIGHT
+	routes[Vector2i(35, 20)] = Vector2i.DOWN
+	routes[Vector2i(35, 21)] = Vector2i.LEFT
+	routes[Vector2i(34, 21)] = Vector2i.DOWN
+	for x in range(25, 33):
+		routes[Vector2i(x, 29)] = Vector2i.RIGHT
+	for y in range(24, 30):
+		routes[Vector2i(32, y)] = Vector2i.UP
 	routes[Vector2i(32, 23)] = Vector2i.RIGHT
+	routes[Vector2i(38, 28)] = Vector2i.RIGHT
 	routes[Vector2i(39, 28)] = Vector2i.RIGHT
 	for y in range(22, 29):
 		routes[Vector2i(40, y)] = Vector2i.UP
@@ -387,7 +387,7 @@ func _test_full_playthrough() -> void:
 	for tile in routes.keys():
 		if _w.place_belt(tile, routes[tile]):
 			laid += 1
-	_check(laid == 44 and _w.belts.size() == 44 and _w.casket_count() == 3, "开局只在20×20内铺好四十四格灵渠，不耗营造匣: %d" % laid)
+	_check(laid == 39 and _w.belts.size() == 39 and _w.casket_count() == 3, "开局只在20×20内铺好三十九格灵渠，不耗营造匣: %d" % laid)
 	_check(_w.assign_disciple(0, room), "首位弟子入室，掌门遗丹尚待修为圆满")
 	var first = _w.disciples[0]
 	var second = _w.disciples[1]
