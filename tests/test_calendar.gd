@@ -70,8 +70,8 @@ func _test_world_and_ui_days() -> void:
 		w.step_tick()
 	_check(w.elapsed_ticks == 100 and is_equal_approx(w.elapsed_days(), 10.0), "100 个内部步进等于游戏历 10 天")
 	w.stats.second_breakthroughs = 1
-	var hall = w.place_building("wendaotai", Vector2i(8, 8))
-	_check(hall != null and w.wendao_cycle_started, "问道台夹具落成并开始测灵周期")
+	var hall = w.place_building("wendaotai", Vector2i(28, 24))
+	_check(hall != null and w.wendao_cycle_started, "问道台夹具在炼气开放区落成并开始测灵周期")
 	if hall != null:
 		_check(is_equal_approx(w.wendao_days_left(), 30.0), "问道台落成时显示余 30 天")
 		w.wendao_phase_ticks = 7

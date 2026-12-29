@@ -1003,11 +1003,13 @@ func _drain_events() -> void:
 	if world == null:
 		return
 	var casket_notice: String = ""
+	var fog_to_rank: int = -1
 	for ev in world.drain_events():
 		var t: String = str(ev.get("type", ""))
 		if t == "realm_fog_cleared":
+			fog_to_rank = int(ev.get("to_rank", -1))
 			if view != null:
-				view.begin_realm_fog_clear(ev.get("sites", []))
+				view.begin_realm_fog_clear(ev.get("from_rect", []), ev.get("to_rect", []))
 		elif t == "breakthrough_settled":
 			var d = ev["disciple"]
 			var tier: int = int(ev.get("realm_tier", d.realm_tier))
@@ -1020,7 +1022,8 @@ func _drain_events() -> void:
 					hud.show_toast(Loc.t("toast.second_unlock"))
 					_unlocked_site = true
 			elif tier >= 2:
-				hud.show_toast(Loc.tf("toast.jindan_reached", [world.disciple_name_at(d.index)]))
+				var jindan_key: String = "toast.jindan_reached_expanded" if fog_to_rank >= 2 else "toast.jindan_reached"
+				hud.show_toast(Loc.tf(jindan_key, [world.disciple_name_at(d.index)]))
 		elif t == "wendao_unlocked":
 			_unlocked_site = true
 		elif t == "wendao_recruited":
@@ -1377,10 +1380,9 @@ func _handle_left_click() -> void:
 func _on_left_click_tile(tile: Vector2i) -> void:
 	if not can_interact_cell(tile):
 		return
-	var fog_kind: String = world.realm_fog_kind_at(tile)
-	if fog_kind != "":
+	if world.is_realm_fogged(tile):
 		selected = null
-		hud.show_toast(_locked_hint_for(fog_kind))
+		hud.show_toast(_fog_hint())
 		return
 	var hb = world.building_at(tile)
 	if hb != null and world.is_building_locked(hb):
@@ -1598,9 +1600,9 @@ func _demolish_single_tile(tile: Vector2i) -> bool:
 		if hud != null and world.building_removal_block_reason(tile) == "ring_full":
 			hud.show_toast(Loc.t("toast.demolish_ring_full"))
 		return false
-	if world.realm_fog_kind_at(tile) != "":
+	if world.is_realm_fogged(tile):
 		if hud != null:
-			hud.show_toast(_locked_hint_for(world.realm_fog_kind_at(tile)))
+			hud.show_toast(_fog_hint())
 		return false
 	if world.remove_belt(tile):
 		if view != null:
@@ -1698,11 +1700,17 @@ func _handle_pan(delta: float) -> void:
 		_clamp_camera()
 
 
+func _fog_hint() -> String:
+	if world != null and world.realm_fog_rank() <= 0:
+		return Loc.t("toast.realm_fog.locked_foundation")
+	return Loc.t("toast.realm_fog.locked_jindan")
+
+
 ## 锁定地标被点击时的可读提示：不选中、不拆除、不铺灵渠，只解释解锁条件。
 func _locked_hint_for(kind: String) -> String:
 	if kind == "quanyan":
 		return Loc.t("toast.landmark_locked.quanyan")
-	return Loc.t("toast.landmark_locked.realm_fog")
+	return Loc.t("toast.landmark_locked.lingyan_b")
 
 
 ## 中键拖动开始：只有地图可交互时生效，由输入层或测试 helper 调用。

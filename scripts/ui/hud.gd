@@ -108,9 +108,9 @@ const SEL_DOCK_LEFT := -232.0
 const SEL_DOCK_RIGHT := -8.0
 const SEL_DOCK_TOP := 42.0
 const SEL_DOCK_BOTTOM_MARGIN := 92.0
-const TOAST_MAX_WIDTH := 640.0
-const TOAST_BOTTOM_OFFSET := -80.0
-const TOAST_EDGE_MARGIN := 16.0
+const TOAST_MAX_WIDTH := 420.0
+const TOAST_TOP_OFFSET := 42.0
+const TOAST_EDGE_MARGIN := 12.0
 var _mode_panel: PanelContainer
 var _mode_label: Label
 var _casket_label: Label
@@ -758,7 +758,7 @@ func _build_selection_panel() -> void:
 
 
 # ---------------------------------------------------------------------
-# 底部中央上方：破境横幅 + 提示条
+# 顶部提示条与底部破境横幅
 # ---------------------------------------------------------------------
 func _build_banner() -> void:
 	_bt_banner = Button.new()
@@ -778,7 +778,7 @@ func _build_banner() -> void:
 
 	_toast = Label.new()
 	_root.add_child(_toast)
-	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1174,15 +1174,16 @@ func _apply_static_texts() -> void:
 func _layout_toast() -> void:
 	if _toast == null or _root == null:
 		return
+	# 贴在右侧地图上方，不压住左侧展开的手札；宽度固定让长回执可预期换行。
 	var width: float = minf(TOAST_MAX_WIDTH, maxf(120.0, _root.size.x - TOAST_EDGE_MARGIN * 2.0))
-	_toast.offset_left = -width * 0.5
-	_toast.offset_right = width * 0.5
-	_toast.offset_bottom = TOAST_BOTTOM_OFFSET
+	_toast.offset_left = -(width + TOAST_EDGE_MARGIN)
+	_toast.offset_right = -TOAST_EDGE_MARGIN
+	_toast.offset_top = TOAST_TOP_OFFSET
 	var font: Font = _toast.get_theme_font("font")
 	var font_size: int = _toast.get_theme_font_size("font_size")
 	var measured: Vector2 = font.get_multiline_string_size(_toast.text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size)
 	var height: float = maxf(32.0, ceilf(measured.y) + 8.0)
-	_toast.offset_top = TOAST_BOTTOM_OFFSET - height
+	_toast.offset_bottom = TOAST_TOP_OFFSET + height
 
 
 func show_toast(text: String) -> void:

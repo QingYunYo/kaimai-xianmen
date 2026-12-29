@@ -10,7 +10,7 @@ const Advisor := preload("res://scripts/sim/production_advisor.gd")
 
 const TEST_DIR := "res://_tmp/first_batch_ui"
 const SETTINGS_PATH := "res://_tmp/first_batch_ui_settings.json"
-const A := Vector2i(8, 8)
+const A := Vector2i(22, 16)
 const B := Vector2i(12, 8)
 const C := Vector2i(16, 8)
 
@@ -160,6 +160,7 @@ func _test_breakthrough_reservation_and_capacity() -> void:
 	var w = SimWorld.new()
 	w.sect_first_breakthrough_done = true
 	w.stats.second_breakthroughs = 1
+	w._expand_realm_fog_to_rank(w.realm_fog_rank())
 	_set_caskets(w, 20)
 	var keeper = w.disciples[0]
 	keeper.realm_tier = 1
@@ -240,7 +241,7 @@ func _test_honor_once_across_reload() -> void:
 	_check(settled.get("became_second", true) == false and settled.get("first", true) == false and settled.get("realm_tier", 0) == 2, "结丹结算同样不误标二破解锁")
 	var d2 = _append(w, "jingxing", "water", 0, 0)
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 10 and saved.has("storage_ring") and int(saved["storage_ring"].get(Defs.CASKET_OUTPUT, 0)) == w.casket_count() and w.casket_count() > 0, "存档使用当前schema10，营造匣与其他物品同存于储物戒")
+	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 11 and saved.has("storage_ring") and int(saved["storage_ring"].get(Defs.CASKET_OUTPUT, 0)) == w.casket_count() and w.casket_count() > 0, "存档使用当前schema11，营造匣与其他物品同存于储物戒")
 	var w2 = SimWorld.new()
 	_check(w2.restore_from_save_dict(saved), "仅加载内存保存字典，不读写真实档")
 	_check(int(w2.stats["second_breakthroughs"]) == 1 and w2.wendao_unlocked() and w2.pending_cards.is_empty(), "读档恢复二破历史与已领卡状态，不重塞旧荣誉卡或重置解锁")
@@ -356,7 +357,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._drain_events()
 	m._refresh_hud()
 	_check(w.disciples[0].realm_tier == 1 and int(w.stats["second_breakthroughs"]) == 0 and w.pending_cards.size() == 1 and str(w.pending_cards[0]["type"]) == "first_breakthrough", "首次筑基只发首批传承卡，不提前授予双璧")
-	_check(hud._toast.text == Loc.tf("toast.first_unlock", ["青岚"]) and hud._toast.text.contains("玄阴圃、紫霞圃与灵眼·乙已原位显现") and not hud._honor_unlocked(w) and hud._card_title.text == Loc.tf("card.first.title", ["青岚"]), "首批提示与卡片均不是双璧雅号")
+	_check(hud._toast.text == Loc.tf("toast.first_unlock", ["青岚"]) and hud._toast.text.contains("可见范围由中心 20×20 扩至 40×32") and hud._toast.text.contains("灵眼·乙、玄阴圃、紫霞圃与灵泉已显现") and not hud._toast.text.contains("双璧") and not hud._honor_unlocked(w) and hud._card_title.text == Loc.tf("card.first.title", ["青岚"]), "首批提示写明墨雾扩至筑基环且与卡片均不是双璧雅号")
 	hud._on_card_confirm_pressed()
 	m._drain_events()
 	m._refresh_hud()
@@ -406,7 +407,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._drain_events()
 	m._refresh_hud()
 	_check(w.disciples[0].realm_tier == 2 and int(w.stats["jindan_breakthroughs"]) == 1 and w.pending_cards.is_empty(), "青岚结丹只更新金丹记录，不占新卡名额")
-	_check(hud._toast.text == Loc.tf("toast.jindan_reached", ["青岚"]) and not hud._toast.text.contains("双璧") and int(w.stats["second_breakthroughs"]) == 1, "第三位破境者是结丹，只出现普通晋境提示，不重播雅号解锁")
+	_check(hud._toast.text == Loc.tf("toast.jindan_reached_expanded", ["青岚"]) and hud._toast.text.contains("64×48") and not hud._toast.text.contains("双璧") and int(w.stats["second_breakthroughs"]) == 1, "第三位破境者结丹并开全图，只出现结丹扩雾提示，不重播雅号解锁")
 	var extra = _append(w, "jingxing", "water", 0, 100)
 	m.selected = room
 	m._refresh_hud()

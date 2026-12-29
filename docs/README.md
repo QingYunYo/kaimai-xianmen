@@ -6,7 +6,7 @@
 
 | 文档 | 用途 |
 | --- | --- |
-| [游戏设计文档](design/gdd.md) | 总规则、决策 D-001–D-036、开放问题、里程碑与逐版本变更 |
+| [游戏设计文档](design/gdd.md) | 总规则、决策 D-001–D-037、开放问题、里程碑与逐版本变更 |
 | [待决策池](design/backlog.md) | 专家建议、未锁定方向与明确尚未批准的后续范围 |
 
 功能分册按领域归档，文件名描述功能，不再全部叫 `design.md`：
@@ -15,7 +15,7 @@
 | --- | --- |
 | 弟子 `design/features/disciples/` | [问道台招募](design/features/disciples/dao-hall-recruitment.md) · [修炼与破境](design/features/disciples/disciple-cultivation.md) · [五行灵根与驻派](design/features/disciples/five-element-roots.md) |
 | 产线 `design/features/production/` | [营造匣与建筑](design/features/production/construction-and-crafting.md) · [灵草、丹药与丹方](design/features/production/herbs-and-pills.md) · [灵脉产线](design/features/production/spirit-production.md) |
-| 世界 `design/features/world/` | [地脉节点点亮](design/features/world/earth-vein-awakening.md) · [墨色境界雾与预置药圃](design/features/world/realm-fog.md) · [传送阵](design/features/world/teleport-array.md) |
+| 世界 `design/features/world/` | [地脉节点点亮](design/features/world/earth-vein-awakening.md) · [墨色境界雾与整域开放](design/features/world/realm-fog.md) · [传送阵](design/features/world/teleport-array.md) |
 | 界面 `design/features/interface/` | [掌门手札与奖励反馈](design/features/interface/guidance-journal.md) |
 
 分册同时保留早期占位与已交付切片；状态为 `designed` 的占位不等同于已实现。具体范围以现行 GDD 及各分册顶部增量为准。
@@ -36,7 +36,8 @@
 | [v0.32 · 游戏历法](records/v0.32-game-calendar.md) | 现实一秒即一天、以天配置与显示、存档时间字段兼容 |
 | [v0.31 · 储物闭环](records/v0.31-casket-ledger.md) | 营造匣入戒、制匣满格等待、原子拆除返还与 schema 8 迁移 |
 | [v0.33 · 自动结缘](records/v0.33-wendao-auto-recruitment.md) | 问道台四石自动招收、取消手动与定向、schema 9 与旧保底退款 |
-| [v0.34 · 墨色境界雾](records/v0.34-realm-fog.md) | 三处原位封存、首破散雾、预置药圃显形、schema 10 与真窗取证 |
+| [v0.34 · 三处原位墨雾（历史）](records/v0.34-realm-fog.md) | 已由整图门控取代的三处封存与首破散雾特例 |
+| [v0.35 · 整图墨色境界雾](records/v0.35-realm-fog-world.md) | 开局中心 20×20、筑基 40×32、金丹整图、雾下禁经营、schema 11 与真窗取证 |
 
 ## 发布与证据
 
@@ -49,4 +50,4 @@
 - 根目录只保留仓库入口 `README.md`；其它 Markdown 文件名统一小写 kebab-case。GDD 放在 `design/`，功能分册用语义文件名，阶段记录用 `v主版本-主题.md`，发布记录用 `r美术版本-平台-用途.md`。
 - 新功能记录归入 `design/features/<领域>/`，历史阶段验收归入 `records/`，可下载构建的验收归入 `releases/`。不再为每篇文档新建同名通用文件夹。
 - 移动或重命名时同步入链并保留锚点。截图目录保持稳定，避免破坏已有证据路径；历史文档中的旧路径和旧称只在其历史语境中保留。
-- 0.30 仅整理文档结构和命名，不改变当时游戏规则、数值、存档、源码或测试；0.31–0.33 的阶段规则保留为历史；0.34 的现行游戏规则与边界以其 GDD、功能分册和专项记录为准。
+- 0.30 仅整理文档结构和命名，不改变当时游戏规则、数值、存档、源码或测试；0.31–0.34 的阶段规则保留为历史；0.35 的现行整图门控规则与边界以其 GDD、功能分册和专项记录为准。

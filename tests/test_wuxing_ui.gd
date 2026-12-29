@@ -59,6 +59,7 @@ func _seed_earlier_progress(w) -> void:
 	w.stats["ningjin_dan_crafted"] = 1
 	w.stats["jindan_breakthroughs"] = 1
 	w.stats["wendao_recruited"] = 1
+	w._expand_realm_fog_to_rank(2)
 	w._sync_guides()
 
 

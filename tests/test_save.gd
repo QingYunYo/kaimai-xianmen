@@ -73,10 +73,10 @@ func _make_rich_world():
 	_check(w.place_building("julingzhen", Vector2i(30, 22)) != null, "fixture: 聚灵阵 placed")
 	_check(w.place_building("danlu", Vector2i(28, 22)) != null, "fixture: 丹炉 placed")
 	_check(w.place_building("xiulian", Vector2i(28, 24)) != null, "fixture: 修炼室 placed")
-	_check(w.place_belt(Vector2i(19, 21), Vector2i.RIGHT), "fixture: outlet belt placed")
-	_check(w.place_belt(Vector2i(20, 21), Vector2i.RIGHT), "fixture: middle belt placed")
-	_check(w.place_belt(Vector2i(21, 21), Vector2i.DOWN), "fixture: turning belt placed")
-	_check(w.place_belt(Vector2i(21, 22), Vector2i.DOWN), "fixture: downward belt placed")
+	_check(w.place_belt(Vector2i(30, 21), Vector2i.RIGHT), "fixture: outlet belt placed")
+	_check(w.place_belt(Vector2i(31, 21), Vector2i.RIGHT), "fixture: middle belt placed")
+	_check(w.place_belt(Vector2i(32, 21), Vector2i.DOWN), "fixture: turning belt placed")
+	_check(w.place_belt(Vector2i(32, 22), Vector2i.DOWN), "fixture: downward belt placed")
 	var room = w.building_at(Vector2i(28, 24))
 	_check(w.assign_disciple(0, room), "fixture: first disciple assigned")
 	for i in range(46):
@@ -164,7 +164,9 @@ func _test_roundtrip_rich_world() -> void:
 	_check(r.pending_cards.size() == 1 and str(r.pending_cards[0]["id"]) == "honor:second:1", "pending honor card survives save")
 	_check(r.vein_progress == 7 and not r.vein_awake and r.zhuji_stock == 0, "vein progress persists")
 	_check(SaveSystem.read_slot(TEST_DIR, "manual_2")["world"].has("schema"), "read_slot returns a schema-tagged world snapshot")
-	_check(int(info["world"]["schema"]) == WorldScript.SAVE_SCHEMA, "world schema matches current definition")
+	_check(int(info["world"]["schema"]) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 11, "world schema matches current definition 11")
+	_check(before.has("realm_fog_revealed") and before["realm_fog_revealed"] == [12, 8, 40, 32] and not before.has("sealed_fields") and not after.has("sealed_fields"),
+		"schema 11 roundtrip stores realm_fog_revealed rectangle without site-only sealed_fields")
 	_check(r.acknowledge_card("honor:second:1") and r.pending_cards.is_empty(), "restored pending card can be acknowledged")
 	_check(w.pending_cards.size() == 1, "loading does not mutate the saved original world")
 	# Restored world must remain simulatable, and an answered card must stay answered.
@@ -368,7 +370,7 @@ func _test_m3_persistence() -> void:
 	var mz = rw.building_at(Defs.ZIXIA_FIELD_ORIGIN)
 	_check(rw.sect_first_breakthrough_done and rw.casket_count() == 12 and rw.zhuji_stock == 0 and int(rw.stats["second_breakthroughs"]) == 1 and int(rw.stats["zhuji_dan_crafted"]) == 2, "旧档原首破进度、营造匣、荣誉与原有统计不变")
 	_check(mx != null and str(mx.kind) == "xuanyin_field" and mz != null and str(mz.kind) == "zixia_field", "旧档首破后读入会补生两处新灵圃")
-	_check(mx.origin == Defs.XUANYIN_FIELD_ORIGIN and mz.origin == Defs.ZIXIA_FIELD_ORIGIN and int(rw.buildings.size()) == int(old.buildings.size()) + 2, "补生灵圃使用首选地，不挪动或复制旧地标")
+	_check(mx.origin == Defs.XUANYIN_FIELD_ORIGIN and mz.origin == Defs.ZIXIA_FIELD_ORIGIN and int(rw.buildings.size()) == old_buildings.size() + 2, "补生灵圃使用首选地，不挪动或复制旧地标")
 	_check(rw.belts.is_empty() and rw.stats.get("peiyuan_dan_crafted", -1) == 0 and rw.stats.get("ningjin_dan_crafted", -1) == 0 and rw.stats.get("peiyuan_dan_consumed", -1) == 0 and rw.stats.get("ningjin_dan_consumed", -1) == 0 and rw.stats.get("jindan_breakthroughs", -1) == 0, "旧档未发生的新丹药统计补零，不凭空送丹药、灵渠或结丹次数")
 	_check(rw.stats.get("xuanyin_shen", -1) == 0 and rw.stats.get("zixia_zhi", -1) == 0 and not rw.guide_done.has("peiyuan_dan") and not rw.guide_done.has("jindan"), "旧档新灵药库存与后续手札从零开始")
 	_check(int(rw.disciples[0].realm_tier) == 1 and str(rw.disciples[0].realm) == "zhuji" and int(rw.to_save_dict()["schema"]) == WorldScript.SAVE_SCHEMA, "旧档中已筑基的弟子保留境界，再次保存使用新 schema")
@@ -386,16 +388,77 @@ func _test_m3_persistence() -> void:
 	missing_rare["buildings"] = filtered_missing
 	_write_raw("manual_1", JSON.stringify(_wrap_fixture(missing_rare, "manual_1")))
 	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) == "save:corrupt", "schema 3 已首破却缺少必需新灵圃的档判为损坏")
-	var unexpected_rare: Dictionary = rw.to_save_dict()
-	unexpected_rare["sect_first_breakthrough_done"] = false
-	_write_raw("manual_1", JSON.stringify(_wrap_fixture(unexpected_rare, "manual_1")))
-	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) == "save:corrupt", "schema 3 未首破却携带新灵圃的档判为损坏")
+	var fresh_rank0: Dictionary = WorldScript.new().to_save_dict()
+	_write_raw("manual_1", JSON.stringify(_wrap_fixture(fresh_rank0, "manual_1")))
+	var fresh_rank0_read: Dictionary = SaveSystem.load_world(TEST_DIR, "manual_1")
+	var fresh_rank0_world = fresh_rank0_read.get("world")
+	var hidden_xuanyin = fresh_rank0_world.building_at(Defs.XUANYIN_FIELD_ORIGIN) if fresh_rank0_world != null else null
+	var hidden_zixia = fresh_rank0_world.building_at(Defs.ZIXIA_FIELD_ORIGIN) if fresh_rank0_world != null else null
+	_check(bool(fresh_rank0_read.get("ok", false)) and fresh_rank0_world != null and int(fresh_rank0_world.realm_fog_rank()) == 0
+		and fresh_rank0_world.buildings.size() == 7 and hidden_xuanyin != null and hidden_zixia != null
+		and not fresh_rank0_world.is_building_revealed(hidden_xuanyin) and not fresh_rank0_world.is_building_revealed(hidden_zixia)
+		and fresh_rank0_world.is_building_locked(hidden_xuanyin) and fresh_rank0_world.is_building_locked(hidden_zixia),
+		"schema 11 未首破新局合法携带两处新灵圃物理实体，但都被境界雾隐藏且锁定")
+	var short_fog: Dictionary = rw.to_save_dict()
+	short_fog["realm_fog_revealed"] = [22, 14, 20, 20]
+	_write_raw("manual_1", JSON.stringify(_wrap_fixture(short_fog, "manual_1")))
+	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) == "save:corrupt", "schema 11 已筑基却只保存炼气雾区判为损坏")
+	var old_rare: Dictionary = rw.to_save_dict()
+	old_rare["schema"] = 10
+	old_rare.erase("realm_fog_revealed")
+	old_rare["sealed_fields"] = []
+	for entry in old_rare["buildings"]:
+		var fixed_kind: String = str(entry.get("kind", ""))
+		if Defs.LEGACY_FIXED_ORIGINS.has(fixed_kind):
+			entry["origin"] = [Defs.LEGACY_FIXED_ORIGINS[fixed_kind].x, Defs.LEGACY_FIXED_ORIGINS[fixed_kind].y]
+	_write_raw("manual_1", JSON.stringify(_wrap_fixture(old_rare, "manual_1")))
+	var legacy_sites_read: Dictionary = SaveSystem.load_world(TEST_DIR, "manual_1")
+	var legacy_sites_world = legacy_sites_read.get("world")
+	_check(bool(legacy_sites_read.get("ok", false)) and legacy_sites_world != null and legacy_sites_world.buildings.size() == 7,
+		"旧十版已首破档可在旧址读取四处兼容固定地标和两稀圃，不重复生圃")
+	if legacy_sites_world != null:
+		var kept_legacy: bool = true
+		for legacy_kind in Defs.LEGACY_FIXED_ORIGINS.keys():
+			var kept = legacy_sites_world.building_at(Defs.LEGACY_FIXED_ORIGINS[legacy_kind])
+			var copies: Array = legacy_sites_world.buildings.filter(func(b): return str(b.kind) == str(legacy_kind))
+			kept_legacy = kept_legacy and kept != null and str(kept.kind) == str(legacy_kind) and copies.size() == 1
+		_check(kept_legacy, "旧档旧坐标的四座固定地标保持原址，不迁到新址也不复制")
+		var old_rare_upgraded: Dictionary = JSON.parse_string(JSON.stringify(legacy_sites_world.to_save_dict()))
+		var old_rare_again = WorldScript.new()
+		_check(int(old_rare_upgraded["schema"]) == 11 and old_rare_upgraded.has("realm_fog_revealed") and not old_rare_upgraded.has("sealed_fields")
+			and old_rare_again.restore_from_save_dict(old_rare_upgraded) and old_rare_again.buildings.size() == 7
+			and old_rare_again.building_at(Defs.LEGACY_FIXED_ORIGINS["xuanyin_field"]) != null and old_rare_again.building_at(Defs.XUANYIN_FIELD_ORIGIN) == null
+			and old_rare_again.building_at(Defs.LEGACY_FIXED_ORIGINS["zixia_field"]) != null and old_rare_again.building_at(Defs.ZIXIA_FIELD_ORIGIN) == null,
+			"旧十版迁后升存为 schema 11，仍保留旧址两稀圃且重读不迁址、不复制")
 	var old_fresh: Dictionary = WorldScript.new().to_save_dict()
 	old_fresh["schema"] = 2
 	old_fresh["creation_caskets"] = 6
+	var old_fresh_buildings: Array = []
+	for entry in old_fresh["buildings"]:
+		if not (str(entry.get("kind", "")) in ["xuanyin_field", "zixia_field"]):
+			old_fresh_buildings.append(entry)
+	old_fresh["buildings"] = old_fresh_buildings
 	_write_raw("manual_1", JSON.stringify(_wrap_fixture(old_fresh, "manual_1")))
 	var fresh_legacy: Dictionary = SaveSystem.load_world(TEST_DIR, "manual_1")
-	_check(bool(fresh_legacy.get("ok", false)) and int(fresh_legacy["world"].buildings.size()) == 5 and not fresh_legacy["world"].sect_first_breakthrough_done, "尚未首破的 M2 旧档照常读取，不提前出现新灵圃")
+	var fresh_legacy_world = fresh_legacy.get("world")
+	_check(bool(fresh_legacy.get("ok", false)) and fresh_legacy_world != null and int(fresh_legacy_world.buildings.size()) == 7 and not fresh_legacy_world.sect_first_breakthrough_done,
+		"尚未首破的 M2 旧档照常读取，并补齐两处稀圃固定实体")
+	if fresh_legacy_world != null:
+		var legacy_xuanyin = fresh_legacy_world.building_at(Vector2i(Defs.LEGACY_FIXED_ORIGINS["xuanyin_field"])) if Defs.LEGACY_FIXED_ORIGINS.has("xuanyin_field") else null
+		var added_xuanyin = fresh_legacy_world.building_at(Defs.XUANYIN_FIELD_ORIGIN)
+		var added_zixia = fresh_legacy_world.building_at(Defs.ZIXIA_FIELD_ORIGIN)
+		_check(added_xuanyin != null and str(added_xuanyin.kind) == "xuanyin_field" and added_zixia != null and str(added_zixia.kind) == "zixia_field"
+			and legacy_xuanyin == null and fresh_legacy_world.buildings.size() == 7,
+			"尚未首破的 M2 旧档按新址补齐两稀圃，不重复生圃")
+		_check(added_xuanyin != null and added_zixia != null and not fresh_legacy_world.is_building_revealed(added_xuanyin) and not fresh_legacy_world.is_building_revealed(added_zixia)
+			and fresh_legacy_world.is_building_locked(added_xuanyin) and fresh_legacy_world.is_building_locked(added_zixia)
+			and fresh_legacy_world.realm_fog_rank() == 0,
+			"旧未首破补生的稀圃留在雾中不可见、不可操作，不提前显露")
+		var existing_visible: bool = true
+		for entry in old_fresh_buildings:
+			var existing = fresh_legacy_world.building_at(Vector2i(int(entry["origin"][0]), int(entry["origin"][1])))
+			existing_visible = existing_visible and fresh_legacy_world.is_building_revealed(existing)
+		_check(existing_visible, "旧档既有固定地标仍留在原处并保持可见")
 	_check(_abs_dir().replace("\\", "/").ends_with("_tmp/m2_test_saves"), "M3 存档测试全程只写隔离夹具目录")
 
 
@@ -561,8 +624,10 @@ func _test_wendao_persistence() -> void:
 		and not mid_candidate.has("guaranteed_root"),
 		"第二轮问灵重新测出在册之外、与原候补不同的候选，不沿用旧保底")
 	var before: Dictionary = w.to_save_dict()
-	_check(int(before.get("schema", -1)) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 10 and before["disciples"].size() == 4,
-		"问道台、扩展名册、仓库与境界雾封存状态使用 schema 10")
+	_check(int(before.get("schema", -1)) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 11 and WorldScript.REALM_FOG_SCHEMA == 11 and before["disciples"].size() == 4,
+		"问道台、扩展名册、仓库与整图境界雾使用 schema 11")
+	_check(before.has("realm_fog_revealed") and before["realm_fog_revealed"] == [12, 8, 40, 32] and not before.has("sealed_fields"),
+		"schema 11 仅以顶层 realm_fog_revealed 保存筑基开放矩形，不再写 sealed_fields")
 	_check(before.has("wendao") and not before["wendao"].has("guaranteed_root") and not before["stats"].has("wendao_targets_set"),
 		"新档不写已取消的定向保底字段与定向刷新统计")
 	_check(before.has("pending_wendao_refund") and typeof(before["pending_wendao_refund"]) == TYPE_INT
@@ -742,7 +807,7 @@ func _test_wendao_persistence() -> void:
 	var bad: Dictionary = before.duplicate(true)
 	bad.erase("wendao")
 	_write_raw("manual_1", JSON.stringify(_wrap_fixture(bad, "manual_1")))
-	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) == "save:corrupt", "schema 9 缺少问道状态判损坏")
+	_check(str(SaveSystem.read_slot(TEST_DIR, "manual_1").get("error", "")) == "save:corrupt", "当前 schema 11 缺少问道状态判损坏")
 	var corrupt_cases: Array = []
 	for field in ["cycle_started", "phase_ticks", "candidate", "stones", "rng_state"]:
 		var missing: Dictionary = before.duplicate(true)
@@ -803,7 +868,7 @@ func _test_wendao_legacy_refund_migration() -> void:
 	_check(int(repaired_save.get("schema", -1)) == WorldScript.SAVE_SCHEMA and not repaired_save["wendao"].has("guaranteed_root")
 		and typeof(repaired_save["pending_wendao_refund"]) == TYPE_INT and int(repaired_save["pending_wendao_refund"]) == 0
 		and int(repaired_save["storage_ring"].get("lingshi", 0)) == 1,
-		"迁移后的新档升级为 schema 9、移除 guaranteed_root、已退尽写整数 pending_wendao_refund=0，退款留在戒指里")
+		"迁移后的新档升级为当前 schema 11、移除 guaranteed_root、已退尽写整数 pending_wendao_refund=0，退款留在戒指里")
 	var full_raw: Dictionary = _legacy_wendao_raw(true)
 	var waiting = WorldScript.new()
 	var full_ok: bool = waiting.restore_from_save_dict(full_raw.duplicate(true))

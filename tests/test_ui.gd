@@ -71,15 +71,15 @@ func _run_main(tree: SceneTree, m) -> void:
 	var kinds: Array = []
 	for b in w.buildings:
 		kinds.append(b.kind)
-	_check(kinds == ["lingyan_a", "lingyan_b", "quanyan", "qingya_field", "chiyang_field"], "five landmarks seeded at new origins: " + str(kinds))
+	_check(kinds == ["lingyan_a", "lingyan_b", "quanyan", "qingya_field", "chiyang_field", "xuanyin_field", "zixia_field"], "seven fixed landmarks and wild fields seeded at new origins: " + str(kinds))
 	_check(m.hud._casket_label.text == "凡阶营造匣 ×6" and m.hud._hint_label.text == Loc.t("hint.lingqi"), "HUD announces caskets and first useful hint")
 	for tid in ["belt", "julingzhen", "danlu", "xiulian"]:
 		_check(m.hud._tool_buttons[tid].visible, "starter tool visible: " + tid)
 	_check(not m.hud._tool_buttons["julingshi"].visible, "julingshi tool hidden before first breakthrough")
 	_check(m.hud._tool_buttons.size() == 9 and m.hud._tool_buttons.has("wendaotai") and not m.hud._tool_buttons["wendaotai"].visible and not m.hud._tool_buttons[Defs.TIANGONG_KIND].visible and not m.hud._tool_buttons[Defs.QINGYA_PLOT_KIND].visible and not m.hud._tool_buttons[Defs.CHIYANG_PLOT_KIND].visible and not m.hud._tool_buttons.has("lingtian"), "toolbar reserves nine tools; wendao and wuxing facilities stay hidden until unlocked")
-	m._on_left_click_tile(Vector2i(35, 15))
-	_check(m.selected == null and m.hud._toast.text == Loc.t("toast.landmark_locked.lingyan_b"), "locked second eye cannot be selected before first breakthrough and explains why: selected [%s], toast [%s]" % [str(m.selected), m.hud._toast.text])
-	m.selected = w.building_at(Vector2i(35, 15))
+	m._on_left_click_tile(Defs.LINGYAN_B_ORIGIN)
+	_check(m.selected == null and m.hud._toast.text == Loc.t("toast.realm_fog.locked_foundation"), "fogged second eye cannot be selected before first breakthrough and explains why: selected [%s], toast [%s]" % [str(m.selected), m.hud._toast.text])
+	m.selected = w.building_at(Defs.LINGYAN_B_ORIGIN)
 	m._refresh_hud()
 	_check(m.hud._status_label.text == Loc.t("hud.desc.lingyan_b_sleeping"), "dormant second eye explains its unlock condition: got [%s]" % m.hud._status_label.text)
 	m.selected = null
@@ -747,9 +747,9 @@ func _check_post_unlock_controls_and_descriptions(m, w, danlu) -> void:
 	m.selected = null
 	m._refresh_hud()
 	# Fixed landmarks and wild fields are protected; belt costs and refunds nothing.
-	m._on_left_click_tile(Vector2i(35, 15))
-	_check(m.selected == w.building_at(Vector2i(35, 15)) and m.selected.kind == "lingyan_b", "awakened second eye can be inspected after first breakthrough")
-	for tile in [Vector2i(35, 15), Vector2i(37, 27), Vector2i(47, 29), Vector2i(22, 21)]:
+	m._on_left_click_tile(Defs.LINGYAN_B_ORIGIN)
+	_check(m.selected == w.building_at(Defs.LINGYAN_B_ORIGIN) and m.selected.kind == "lingyan_b", "awakened second eye can be inspected after first breakthrough")
+	for tile in [Defs.LINGYAN_A_ORIGIN, Defs.LINGYAN_B_ORIGIN, Defs.QINGYA_FIELD_ORIGIN, Defs.CHIYANG_FIELD_ORIGIN, Defs.VEIN_ORIGIN, Defs.XUANYIN_FIELD_ORIGIN, Defs.ZIXIA_FIELD_ORIGIN]:
 		var before_count: int = w.buildings.size()
 		var before_caskets: int = w.casket_count()
 		_check(not m._demolish_single_tile(tile), "fixed landmark/wild field cannot be demolished at " + str(tile))
@@ -1020,7 +1020,8 @@ func _check_first_jindan_ui(m, w) -> void:
 	_check(first.realm_tier == 2 and first.realm == "jindan" and first.phase == "idle" and first.cultivation == 0 and first.buffer_level == 0 and not first.waiting_for_pill, "natural 40-tick breakthrough settles as an idle gold-core disciple with cleared cultivation state")
 	_check(room.occupant == -1 and first.assigned_room == null and not room.crafting, "settled gold-core disciple leaves the room and frees it for a younger disciple")
 	_check(int(w.stats["jindan_breakthroughs"]) == jindan_before + 1 and w.casket_count() == caskets_full and int(w.stats["second_breakthroughs"]) == seconds_full and w.pending_cards.is_empty(), "gold-core settlement adds a gold-core record only: no duplicate dual-jade honor, caskets or reward card")
-	_check(hud._toast.text == Loc.tf("toast.jindan_reached", [Defs.disciple_name(0)]) and hud._toast.text.contains("金丹") and not hud._bt_banner.visible, "gold-core completion closes the banner and shows a dedicated post-breakthrough toast")
+	var gold_toast: String = Loc.tf("toast.jindan_reached_expanded", [Defs.disciple_name(0)])
+	_check(hud._toast.text == gold_toast and hud._toast.text.contains("结丹礼成") and hud._toast.text.contains("64×48") and not hud._bt_banner.visible, "gold-core completion closes the banner and shows the dedicated whole-map reveal toast")
 	_check(hud._advice_panel.visible and hud._advice_label.text == Loc.t("hud.advice.cultivation_vacant") and hud._status_label.text == Loc.t("hud.desc.state_vacant") and hud._building_actions.visible and not hud._leave_button.visible, "vacant room after gold-core settlement is labelled vacant, restores assignment controls and asks for an assignable disciple")
 	var gold_identity: String = Loc.tf("hud.disciple.identity", [w.disciple_name_at(0), w.disciple_root_at(0), Defs.realm_name(str(first.realm)), Loc.t("hud.disciple.state.idle")])
 	_check(hud._assign_buttons[0].disabled and hud._assign_buttons[0].text == Loc.tf("hud.assign_button", [gold_identity]) + Loc.t("hud.assign.reason.ascended") and gold_identity.contains("金丹") and gold_identity.contains("木灵根") and not hud._assign_buttons[1].disabled, "gold-core disciple is shown with identity and finished-path reason while the foundation disciple remains eligible")
@@ -1165,23 +1166,23 @@ func _check_production_guidance(tree: SceneTree, m, w) -> void:
 	m._refresh_hud()
 	_check(not hud._belt_guide_panel.visible, "leaving belt mode hides the placement guide")
 	m._handle_key(_key(KEY_1))
-	m.selected = w.building_at(Vector2i(17, 21))
+	m.selected = w.building_at(Defs.LINGYAN_A_ORIGIN)
 	m._refresh_hud()
 	_check(hud._sel_panel.visible and not hud._belt_guide_panel.visible, "selecting a building switches from belt teaching to that building's inspector")
 	m.selected = null
-	m.selected = w.building_at(Vector2i(35, 15))
+	m.selected = w.building_at(Defs.LINGYAN_B_ORIGIN)
 	m._refresh_hud()
 	_check(hud._advice_panel.visible and hud._advice_panel.is_visible_in_tree() and hud._advice_title.text == Loc.t("hud.advice.title"), "inspector shows a separate localized operation-advice block for a dormant landmark")
 	_check(hud._advice_label.text == Loc.t("hud.advice.source_dormant") and hud._status_label.text == Loc.t("hud.desc.lingyan_b_sleeping"), "dormant-eye advice explains waking the vein while preserving the original status readout")
 	var advice_box := hud._advice_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_check(advice_box != null and advice_box.bg_color.a > 0.5 and advice_box.border_width_left >= 1 and advice_box.border_color.a > 0.5 and hud._advice_panel.mouse_filter == Control.MOUSE_FILTER_IGNORE, "advice is legible on an inset colored card and does not steal inspector scrolling")
-	m.selected = w.building_at(Vector2i(47, 29))
+	m.selected = w.building_at(Defs.VEIN_ORIGIN)
 	m._refresh_hud()
 	_check(hud._advice_panel.visible and hud._advice_label.text == Loc.tf("hud.advice.vein_needs_lingshi", [20]) and hud._advice_label.text.contains("20") and not hud._advice_label.text.contains("%d"), "spirit-spring advice substitutes the real remaining gem count")
-	m.selected = w.building_at(Vector2i(17, 21))
+	m.selected = w.building_at(Defs.LINGYAN_A_ORIGIN)
 	m._refresh_hud()
 	_check(not hud._advice_panel.visible and hud._advice_label.text.is_empty(), "healthy producer shows no redundant alarm card")
-	var herb = w.building_at(Vector2i(22, 21))
+	var herb = w.building_at(Defs.QINGYA_FIELD_ORIGIN)
 	var original_output: Dictionary = herb.output_buf.duplicate(true)
 	herb.output_buf["qingya_cao"] = Defs.OUTPUT_BUFFER_CAP
 	m.selected = herb
@@ -1198,7 +1199,7 @@ func _check_production_guidance(tree: SceneTree, m, w) -> void:
 
 	# Formatting-only scenarios stay off the live save and never advance simulation.
 	var sample = SimWorld.new()
-	var furnace = sample.place_building("danlu", Vector2i(25, 20))
+	var furnace = sample.place_building("danlu", Vector2i(30, 22))
 	var liquid_lack: String = Loc.tf("hud.advice.missing_item", [Defs.item_name("lingye"), 1])
 	var herb_lack: String = Loc.tf("hud.advice.missing_item", [Defs.item_name("qingya_cao"), 1])
 	var missing_line: String = Loc.tf("hud.advice.machine_missing", [liquid_lack + "、" + herb_lack])

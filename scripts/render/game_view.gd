@@ -33,7 +33,7 @@ var _textures: Dictionary = {}
 var _terrain_mask: Texture2D = null
 var _vein_awake_seen: bool = false
 var _fog_painter = RealmFogPainter.new()
-var _fog_dissolves: Dictionary = {}
+var _fog_transition: Dictionary = {}
 var _seed: int = 0
 const PIXEL_ZOOM := 3.0
 const BASE_BELT := 6.0
@@ -63,11 +63,10 @@ func _process(delta: float) -> void:
 	if world.elapsed_ticks != _last_world_tick:
 		_last_world_tick = world.elapsed_ticks
 		_world_time += Defs.TICK
-	for kind in _fog_dissolves.keys():
-		var effect: Dictionary = _fog_dissolves[kind]
-		effect["age"] = float(effect["age"]) + (0.0 if get_tree().paused else delta)
-		if float(effect["age"]) >= float(effect["duration"]):
-			_fog_dissolves.erase(kind)
+	if not _fog_transition.is_empty():
+		_fog_transition["age"] = float(_fog_transition["age"]) + (0.0 if get_tree().paused else delta)
+		if float(_fog_transition["age"]) >= float(_fog_transition["duration"]):
+			_fog_transition.clear()
 	if not _vein_awake_seen and world.vein_awake:
 		_vein_awake_seen = true
 		_spawn_fx("vein", Vector2(Defs.VEIN_ORIGIN) * Defs.TILE + Vector2(16, 16))
@@ -105,7 +104,7 @@ func reset_camera_state() -> void:
 	_time = 0.0
 	_world_time = 0.0
 	_last_world_tick = -1
-	_fog_dissolves.clear()
+	_fog_transition.clear()
 	if world != null:
 		_vein_awake_seen = bool(world.vein_awake)
 		_last_goal = world.elapsed_ticks
@@ -182,8 +181,8 @@ func _build_texture() -> void:
 	_redraw_belts(true)
 
 
-## 地貌障碍（外围山体 + 右下岩地）是永久不可建造区：用暗色斜纹雾层整格盖住并加小锁标。
-## 在换包/开局/重载时重建一次，绘制在底图之上、灵渠与建筑之下，不是可交互的半透明天窗。
+## 地貌障碍（外围山体 + 右下岩地）是永久不可建造区：用暗色斜纹阴影区分于可经营土地。
+## 不再绘制说明性小锁；是否可操作由规则决定，境界开放范围由墨雾单独表达。
 func _rebuild_terrain_mask() -> void:
 	_terrain_mask = null
 	if world == null or art == null or not art.is_ready():
@@ -195,8 +194,6 @@ func _rebuild_terrain_mask() -> void:
 	var any_blocked: bool = false
 	var fill_col := Color(0.028, 0.068, 0.082, 0.88)
 	var hatch_col := Color(0.14, 0.22, 0.23, 0.62)
-	var lock_col := Color(0.76, 0.74, 0.58, 0.88)
-	var lock_rows: Array[String] = ["..###..", ".#...#.", ".#...#.", "#######", "#..#..#", "#..#..#", "#######"]
 	for cy in range(Defs.MAP_SIZE.y):
 		for cx in range(Defs.MAP_SIZE.x):
 			if not world.is_terrain_blocked(Vector2i(cx, cy)):
@@ -210,12 +207,6 @@ func _rebuild_terrain_mask() -> void:
 					if posmod(px + py, 4) == 0:
 						col = hatch_col
 					img.set_pixel(ox + px, oy + py, col)
-			# 每格中央 7×7 像素小锁：一眼看出是封锁区，而不是可选的迷雾。
-			for r in range(lock_rows.size()):
-				var row: String = lock_rows[r]
-				for c in range(row.length()):
-					if row.substr(c, 1) == "#":
-						img.set_pixel(ox + 5 + c, oy + 5 + r, lock_col)
 	if any_blocked:
 		_terrain_mask = ImageTexture.create_from_image(img)
 
@@ -363,7 +354,7 @@ func _draw_objects(ts: float) -> void:
 
 
 func _draw_one_building(b, art_id: String, ar: Rect2) -> void:
-	if world.realm_fog_kind_at(b.origin) != "":
+	if world.is_realm_fogged(b.origin):
 		return
 	var art_tex := _art_structure_tex(art_id)
 	if art_tex == null:
@@ -387,26 +378,40 @@ func _draw_one_building(b, art_id: String, ar: Rect2) -> void:
 		draw_rect(Rect2(abx, ar.end.y - 4.0, abw * frac, 2), Defs.COL_GOLD, true)
 
 
-func begin_realm_fog_clear(sites: Array) -> void:
-	for raw in sites:
-		if typeof(raw) != TYPE_DICTIONARY:
-			continue
-		var kind: String = str(raw.get("kind", ""))
-		if not kind in Defs.REALM_FOG_KINDS:
-			continue
-		_fog_dissolves[kind] = {"site": raw.duplicate(), "age": 0.0, "duration": 3.0}
+func begin_realm_fog_clear(from_rect: Array, to_rect: Array) -> void:
+	if from_rect.size() != 4 or to_rect.size() != 4:
+		return
+	var origin: Rect2 = _current_fog_rect() if not _fog_transition.is_empty() else Rect2(float(from_rect[0]) * Defs.TILE, float(from_rect[1]) * Defs.TILE, float(from_rect[2]) * Defs.TILE, float(from_rect[3]) * Defs.TILE)
+	var target := Rect2(float(to_rect[0]) * Defs.TILE, float(to_rect[1]) * Defs.TILE, float(to_rect[2]) * Defs.TILE, float(to_rect[3]) * Defs.TILE)
+	_fog_transition = {"from": origin, "to": target, "age": 0.0, "duration": 3.0}
 	queue_redraw()
+
+
+func _fog_progress() -> float:
+	if world == null or _fog_transition.is_empty():
+		return 0.0
+	var raw: float = clampf(float(_fog_transition["age"]) / float(_fog_transition["duration"]), 0.0, 1.0)
+	return raw * raw * (3.0 - 2.0 * raw)
+
+
+func _current_fog_rect() -> Rect2:
+	if world == null:
+		return Rect2()
+	var base: Rect2i = world.realm_fog_rect()
+	var shown := Rect2(Vector2(base.position) * Defs.TILE, Vector2(base.size) * Defs.TILE)
+	if not _fog_transition.is_empty():
+		var t: float = _fog_progress()
+		shown = Rect2((_fog_transition["from"] as Rect2).position.lerp((_fog_transition["to"] as Rect2).position, t), (_fog_transition["from"] as Rect2).size.lerp((_fog_transition["to"] as Rect2).size, t))
+	return shown
 
 
 func _draw_realm_fog() -> void:
 	if world == null:
 		return
-	for site in world.realm_fog_sites():
-		_fog_painter.draw_site(self, site, _time, _font)
-	for kind in _fog_dissolves.keys():
-		var effect: Dictionary = _fog_dissolves[kind]
-		var d: float = clampf(float(effect["age"]) / float(effect["duration"]), 0.0, 1.0)
-		_fog_painter.draw_site(self, effect["site"], _time, _font, 1.0, d)
+	var wave: float = 0.0
+	if not _fog_transition.is_empty():
+		wave = clampf(float(_fog_transition["age"]) / float(_fog_transition["duration"]), 0.0, 1.0)
+	_fog_painter.draw_world_fog(self, _current_fog_rect(), Vector2(Defs.MAP_SIZE) * Defs.TILE, _time, wave)
 
 
 func _spawn_fx(type: String, pos: Vector2, text: String = "") -> void:

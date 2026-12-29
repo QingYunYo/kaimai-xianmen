@@ -1,149 +1,182 @@
 extends RefCounted
-## 墨色境界雾：以流动的墨云、游丝与金印封住尚未显形的三处原位。
-
-const Loc := preload("res://scripts/i18n.gd")
+## 整图境界墨雾：开放区保持清晰，域外为一整片有浮沉层次的墨海；只负责表现，不裁决可操作范围。
 
 const GOLD := Color(0.98, 0.84, 0.55, 1.0)
-const GOLD_DIM := Color(0.69, 0.61, 0.42, 1.0)
-const INK_CORE := Color(0.025, 0.052, 0.085, 1.0)
-const INK_BLUE := Color(0.060, 0.120, 0.175, 1.0)
-const INK_TEAL := Color(0.075, 0.155, 0.185, 1.0)
-const HAZE := Color(0.22, 0.38, 0.48, 1.0)
-const MIST := Color(0.62, 0.78, 0.81, 1.0)
-const LOCK_ROWS: Array[String] = ["..###..", ".#...#.", ".#...#.", "#######", "#..#..#", "#..#..#", "#######"]
+const INK_BASE := Color(0.023, 0.050, 0.074, 1.0)
+const INK_CORE := Color(0.012, 0.030, 0.050, 1.0)
+const INK_BLUE := Color(0.055, 0.125, 0.180, 1.0)
+const INK_TEAL := Color(0.070, 0.165, 0.195, 1.0)
+const HAZE := Color(0.24, 0.42, 0.51, 1.0)
+const MIST := Color(0.61, 0.77, 0.80, 1.0)
+const BOUNDARY_REACH := 10.0
+
+var _soft: ImageTexture = null
 
 
-func draw_site(canvas: CanvasItem, site: Dictionary, phase: float, font: Font, strength: float = 1.0, dissolve: float = 0.0) -> void:
-	var kind: String = str(site.get("kind", ""))
-	var origin: Vector2i = site.get("origin", Vector2i.ZERO)
-	var centre: Vector2 = Vector2(origin) * 16.0 + Vector2(16.0, 16.0)
-	var d: float = clampf(dissolve, 0.0, 1.0)
-	var a: float = clampf(strength, 0.0, 1.0) * pow(1.0 - d, 1.35)
-	if a <= 0.002:
+func _soft_disc() -> ImageTexture:
+	if _soft != null:
+		return _soft
+	var side: int = 96
+	var img := Image.create(side, side, false, Image.FORMAT_RGBA8)
+	var centre := Vector2(float(side - 1), float(side - 1)) * 0.5
+	for y in side:
+		for x in side:
+			var r: float = (Vector2(float(x), float(y)) - centre).length() / (float(side) * 0.5)
+			var fall: float = pow(maxf(0.0, 1.0 - r), 2.35)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, fall))
+	_soft = ImageTexture.create_from_image(img)
+	return _soft
+
+
+func draw_world_fog(canvas: CanvasItem, revealed: Rect2, map_size: Vector2, phase: float, wave: float = 0.0) -> void:
+	var map_rect := Rect2(Vector2.ZERO, map_size)
+	var shown: Rect2 = revealed.intersection(map_rect)
+	if shown.size.x >= map_size.x and shown.size.y >= map_size.y:
 		return
-	var shift: float = 0.0 if kind == "lingyan_b" else (1.9 if kind == "xuanyin_field" else 3.8)
-	var flow: float = phase * 0.72 + shift + d * 1.9
-	var grow: float = 1.0 + d * 0.28
-	# 三处墨云各取不同卷向与尾势，避免成为同一枚徽章的镜像复制。
-	var curl: float = 1.0 if kind == "lingyan_b" else (-1.0 if kind == "xuanyin_field" else 0.42)
-	_draw_outer_haze(canvas, centre, flow, a, shift, grow, curl)
-	_draw_ribbons(canvas, centre, flow, a, shift, grow, true, curl)
-	_draw_ink_body(canvas, centre, flow, a, shift, grow, curl)
-	_draw_wisps(canvas, centre, flow, a, shift, grow, curl)
-	_draw_ribbons(canvas, centre, flow, a, shift, grow, false, curl)
-	if d > 0.0:
-		_draw_release_sparks(canvas, centre, d, shift)
-	var seal_a: float = clampf(1.0 - d * 3.6, 0.0, 1.0) * clampf(strength, 0.0, 1.0)
-	if seal_a > 0.0:
-		_draw_seal(canvas, centre, phase, seal_a)
-		_draw_tag(canvas, centre, font, seal_a)
+	_fill_hidden(canvas, shown, map_size)
+	_draw_ink_sea(canvas, shown, map_size, phase)
+	_draw_boundary_clouds(canvas, shown, map_size, phase)
+	if wave > 0.0:
+		_draw_clear_wave(canvas, shown, phase, wave)
 
 
-func _soft_blob(canvas: CanvasItem, at: Vector2, radius: float, rgb: Color, ring_alpha: float) -> void:
-	for ring in range(6, 0, -1):
-		var t: float = float(ring) / 6.0
-		canvas.draw_circle(at, radius * t, Color(rgb, ring_alpha), true, -1.0, true)
+func _fill_hidden(canvas: CanvasItem, shown: Rect2, map_size: Vector2) -> void:
+	var w: float = map_size.x
+	var h: float = map_size.y
+	if shown.position.y > 0.0:
+		canvas.draw_rect(Rect2(0.0, 0.0, w, shown.position.y), INK_BASE, true)
+	if shown.end.y < h:
+		canvas.draw_rect(Rect2(0.0, shown.end.y, w, h - shown.end.y), INK_BASE, true)
+	if shown.position.x > 0.0:
+		canvas.draw_rect(Rect2(0.0, shown.position.y, shown.position.x, shown.size.y), INK_BASE, true)
+	if shown.end.x < w:
+		canvas.draw_rect(Rect2(shown.end.x, shown.position.y, w - shown.end.x, shown.size.y), INK_BASE, true)
 
 
-func _draw_outer_haze(canvas: CanvasItem, centre: Vector2, flow: float, a: float, shift: float, grow: float, curl: float) -> void:
-	for i in 9:
-		var ang: float = TAU * float(i) / 9.0 + sin(flow * 0.45 + i * 1.7 + shift) * 0.32
-		var pos: Vector2 = centre + Vector2(cos(ang) * 25.0, sin(ang) * 16.5) * grow
-		pos += Vector2(sin(flow * 0.83 + i * 1.31 + shift) * 2.2, cos(flow * 0.62 + i * 1.93) * 1.4)
-		var radius: float = (12.4 + 2.4 * sin(i * 2.13 + shift + flow * 0.36)) * grow
-		_soft_blob(canvas, pos, radius, HAZE, a * 0.035)
-	var tail: float = 0.5 + 0.5 * sin(flow * 0.31 + shift)
-	var tail_at: Vector2 = centre + Vector2(-curl * (30.0 + 4.0 * tail), 4.0 + 5.0 * tail) * grow
-	_soft_blob(canvas, tail_at, 8.5 * grow, HAZE, a * 0.055)
+func _draw_ink_sea(canvas: CanvasItem, shown: Rect2, map_size: Vector2, phase: float) -> void:
+	var tex: ImageTexture = _soft_disc()
+	var step_x: float = 51.0
+	var step_y: float = 43.0
+	var cols: int = int(ceil(map_size.x / step_x)) + 1
+	var rows: int = int(ceil(map_size.y / step_y)) + 1
+	for gy in rows:
+		for gx in cols:
+			var seed: float = float(gx) * 1.73 + float(gy) * 2.41
+			var pos := Vector2(
+				(float(gx) + 0.5) * step_x + sin(seed * 2.13) * 17.0,
+				(float(gy) + 0.5) * step_y + cos(seed * 1.37) * 13.0)
+			pos += Vector2(sin(phase * 0.12 + seed) * 5.0, cos(phase * 0.10 + seed * 1.3) * 3.6)
+			var breath: float = 0.5 + 0.5 * sin(phase * 0.19 + seed)
+			var rx: float = 37.0 + 9.0 * sin(seed * 2.7) + 5.0 * breath
+			var ry: float = 25.0 + 6.0 * cos(seed * 1.9 + phase * 0.08)
+			if pos.x - rx < 0.0 or pos.x + rx > map_size.x or pos.y - ry < 0.0 or pos.y + ry > map_size.y:
+				continue
+			if shown.grow(ry * 0.66).has_point(pos):
+				continue
+			var tone: Color = INK_TEAL if (gx + gy * 2) % 3 == 0 else INK_BLUE
+			var cloud_alpha: float = 0.26 + 0.12 * breath
+			_bloom(canvas, tex, pos + Vector2(sin(seed * 1.3) * 6.0, cos(seed * 2.1) * 4.0), rx, ry, tone, cloud_alpha)
+			_bloom(canvas, tex, pos + Vector2(12.0 + 6.0 * sin(seed), -4.0 + 5.0 * cos(seed * 1.6)), rx * 0.48, ry * 0.72, INK_CORE, 0.64)
+			if (gx * 3 + gy * 5) % 6 == 0:
+				var length: float = 62.0 + 22.0 * breath
+				draw_wisp(canvas, pos + Vector2(-length * 0.5, -ry * 0.25 + (breath - 0.5) * 15.0), length, seed, phase, 0.66)
+			elif (gx * 2 + gy * 3) % 7 == 0:
+				_bloom(canvas, tex, pos + Vector2(-13.0, ry * 0.45), rx * 0.50, ry * 0.36, MIST, 0.09)
 
 
-func _draw_ink_body(canvas: CanvasItem, centre: Vector2, flow: float, a: float, shift: float, grow: float, curl: float) -> void:
-	for i in 10:
-		var ang: float = TAU * float(i) / 10.0 + 0.31 * sin(i * 1.61 + shift) * curl
-		var orbit: float = 0.43 + 0.13 * sin(i * 2.37 + shift + (0.6 if curl < 0.0 else 0.0))
-		var pos: Vector2 = centre + Vector2(cos(ang) * 20.5, sin(ang) * 11.5) * (orbit * 2.0 * grow)
-		pos += Vector2(sin(flow * 0.76 + i * 1.9 + shift) * 2.2, cos(flow * 0.58 + i * 1.37) * 1.25)
-		var radius: float = (11.0 + 2.1 * sin(i * 1.73 + shift + flow * 0.5)) * grow
-		var tone: Color = INK_TEAL if i % 3 == 0 else INK_BLUE
-		_soft_blob(canvas, pos, radius, tone, a * 0.096)
-		var core_pos: Vector2 = centre.lerp(pos, 0.62)
-		core_pos.x += sin(flow * 0.51 + i * 2.1 + shift) * 1.3
-		_soft_blob(canvas, core_pos, radius * 0.78, INK_CORE, a * 0.14)
-	var drift: float = 0.5 + 0.5 * sin(flow * 0.29 + shift * 1.7)
-	var ink_tail: Vector2 = centre + Vector2(-curl * (27.0 + 5.0 * drift), 3.5 - 4.5 * drift) * grow
-	_soft_blob(canvas, ink_tail, 7.8 * grow, INK_BLUE, a * 0.15)
-	_soft_blob(canvas, ink_tail + Vector2(-curl * 3.0, 1.4), 4.3 * grow, INK_CORE, a * 0.12)
+func _bloom(canvas: CanvasItem, tex: ImageTexture, at: Vector2, rx: float, ry: float, tone: Color, alpha: float) -> void:
+	canvas.draw_texture_rect(tex, Rect2(at.x - rx, at.y - ry, rx * 2.0, ry * 2.0), false, Color(tone.r, tone.g, tone.b, alpha))
 
 
-func _draw_wisps(canvas: CanvasItem, centre: Vector2, flow: float, a: float, shift: float, grow: float, curl: float) -> void:
-	for i in 7:
-		var ang: float = TAU * float(i) / 7.0 + (flow * 0.22 + shift) * curl
-		var pos: Vector2 = centre + Vector2(cos(ang) * 21.0, sin(ang) * 10.5 + sin(flow * 0.9 + i) * 1.8) * grow
-		var radius: float = (4.3 + 1.8 * sin(i * 2.2 + flow * 0.65)) * grow
-		_soft_blob(canvas, pos, radius, MIST, a * 0.048)
-	var fleck: Vector2 = centre + Vector2(curl * 25.0, -8.5 + 1.6 * sin(flow * 0.54 + shift)) * grow
-	_soft_blob(canvas, fleck, 2.0 * grow, MIST, a * 0.11)
+func draw_wisp(canvas: CanvasItem, from: Vector2, length: float, seed: float, phase: float, strength: float = 1.0) -> void:
+	var points := PackedVector2Array()
+	for j in 17:
+		var t: float = float(j) / 16.0
+		var envelope: float = sin(t * PI)
+		var x: float = t * length
+		var y: float = sin(t * TAU * (0.85 + 0.18 * sin(seed)) + seed + phase * 0.36) * 7.2 * envelope
+		points.append(from + Vector2(x, y))
+	canvas.draw_polyline(points, Color(INK_CORE, 0.30 * strength), 3.4, true)
+	var wake := PackedVector2Array()
+	for j in 17:
+		var t2: float = float(j) / 16.0
+		var envelope2: float = sin(t2 * PI)
+		var x2: float = t2 * length
+		var y2: float = sin(t2 * TAU * (0.85 + 0.18 * sin(seed)) + seed + phase * 0.36) * 7.2 * envelope2
+		wake.append(from + Vector2(x2, y2 - 2.1))
+	canvas.draw_polyline(wake, Color(MIST, 0.20 * strength), 1.15, true)
 
 
-func _draw_ribbons(canvas: CanvasItem, centre: Vector2, flow: float, a: float, shift: float, grow: float, under: bool, curl: float) -> void:
-	for strand in 3:
-		var points := PackedVector2Array()
-		var sweep: float = (flow * (0.53 if strand % 2 == 0 else -0.44) * curl + strand * 0.7)
-		for j in 25:
-			var t: float = float(j) / 24.0
-			var x: float = lerpf(-31.0, 31.0, t) * grow
-			var envelope: float = sin(t * PI)
-			var y: float = [-5.5, 2.5, 9.0][strand] + (sin(t * TAU * 1.3 + sweep + shift) * [4.8, 6.4, 3.8][strand] + curl * (t - 0.5) * 4.5) * envelope
-			x += sin(flow * 0.37 + strand * 1.6) * 1.5
-			points.append(centre + Vector2(x, y * grow))
-		if under:
-			canvas.draw_polyline(points, Color(INK_CORE, a * 0.27), 2.6, true)
+func _boundary_billow(canvas: CanvasItem, point: Vector2, radius: float, phase: float, seed: float, inward: Vector2) -> void:
+	# 一层不规则的墨云轮廓探出雾域，仅作边界，不叠徽章或描金装饰。
+	var tangent := Vector2(-inward.y, inward.x)
+	var drift: float = sin(phase * 0.31 + seed) * 1.8
+	var centre: Vector2 = point - inward * (radius * 0.24) + tangent * (sin(seed * 2.2) * 4.2 + drift)
+	var shape := PackedVector2Array()
+	var lobes: int = 24
+	for i in lobes:
+		var a: float = TAU * float(i) / float(lobes)
+		var swell: float = 1.0 + 0.20 * sin(a * 3.0 + seed * 1.9) + 0.13 * sin(a * 5.0 - seed * 0.83 + phase * 0.07)
+		shape.append(centre + Vector2(cos(a), sin(a)) * radius * swell)
+	var tone: Color = Color(0.050, 0.121, 0.169, 1.0) if int(floor(seed * 3.0)) % 2 == 0 else Color(0.053, 0.132, 0.166, 1.0)
+	canvas.draw_colored_polygon(shape, tone)
+
+
+func _draw_boundary_clouds(canvas: CanvasItem, shown: Rect2, map_size: Vector2, phase: float) -> void:
+	var map_rect := Rect2(Vector2.ZERO, map_size)
+	var edges: Array[Dictionary] = [
+		{"a": Vector2(shown.position.x, shown.position.y), "in": Vector2(0.0, 1.0), "horizontal": true, "len": shown.size.x, "open": shown.position.y > 0.5},
+		{"a": Vector2(shown.position.x, shown.end.y), "in": Vector2(0.0, -1.0), "horizontal": true, "len": shown.size.x, "open": shown.end.y < map_size.y - 0.5},
+		{"a": Vector2(shown.position.x, shown.position.y), "in": Vector2(1.0, 0.0), "horizontal": false, "len": shown.size.y, "open": shown.position.x > 0.5},
+		{"a": Vector2(shown.end.x, shown.position.y), "in": Vector2(-1.0, 0.0), "horizontal": false, "len": shown.size.y, "open": shown.end.x < map_size.x - 0.5},
+	]
+	var edge_index: int = 0
+	for edge in edges:
+		edge_index += 1
+		if not bool(edge["open"]):
+			continue
+		var a: Vector2 = edge["a"]
+		var inward: Vector2 = edge["in"]
+		var tangent := Vector2(-inward.y, inward.x)
+		var length: float = float(edge["len"])
+		var count: int = maxi(1, int(ceil(length / 13.0)))
+		for i in count + 1:
+			var t: float = float(i) / float(count)
+			var along: float = t * length + sin(float(i) * 2.7 + float(edge_index)) * 5.0
+			var seed: float = float(i) * 1.91 + float(edge_index) * 3.17
+			var point: Vector2 = a + (Vector2(1.0, 0.0) if bool(edge["horizontal"]) else Vector2(0.0, 1.0)) * along
+			var radius: float = clampf(18.0 + 7.0 * sin(seed * 0.73 + phase * 0.26) + 4.0 * sin(seed * 2.3), 11.0, 29.0)
+			if not map_rect.grow(radius * 0.68).has_point(point):
+				continue
+			_boundary_billow(canvas, point, radius, phase, seed, inward)
+			if i % 9 == 3:
+				var from: Vector2 = point + tangent * 4.0 - inward * (radius * 0.48)
+				draw_wisp(canvas, from, 27.0 + radius * 0.4, seed + 1.4, phase + float(edge_index), 0.42)
+
+
+func _draw_clear_wave(canvas: CanvasItem, shown: Rect2, phase: float, wave: float) -> void:
+	var alpha: float = sin(clampf(wave, 0.0, 1.0) * PI)
+	if alpha <= 0.01:
+		return
+	# 沿当前退雾轮廓洒落短暂金屑，方向随真实开放在向外移动。
+	var perimeter_count: int = 48
+	for i in perimeter_count:
+		var t: float = float(i) / float(perimeter_count)
+		var perimeter: float = 2.0 * (shown.size.x + shown.size.y)
+		var d: float = t * perimeter
+		var point: Vector2 = Vector2(shown.position.x, shown.position.y)
+		if d <= shown.size.x:
+			point.x += d
+		elif d <= shown.size.x + shown.size.y:
+			point.x = shown.end.x
+			point.y += d - shown.size.x
+		elif d <= 2.0 * shown.size.x + shown.size.y:
+			point.x = shown.end.x - (d - shown.size.x - shown.size.y)
+			point.y = shown.end.y
 		else:
-			canvas.draw_polyline(points, Color(MIST, a * 0.19), 1.05, true)
-	for i in 2:
-		var radius: float = 6.3 + i * 2.0
-		var at: Vector2 = centre + Vector2((-8.0 + i * 14.0) * curl, -5.5 + i * 8.0) * grow
-		var begin: float = flow * (0.72 + i * 0.19) + shift + i * 2.2
-		canvas.draw_arc(at, radius, begin, begin + PI * 1.28 * curl, 18, Color(MIST, a * 0.27), 1.15, true)
-
-
-func _draw_seal(canvas: CanvasItem, centre: Vector2, phase: float, seal_a: float) -> void:
-	var at: Vector2 = centre + Vector2(0.0, -1.0 + sin(phase * 1.45) * 0.65)
-	_soft_blob(canvas, at, 14.5, Color(0.95, 0.79, 0.45, 1.0), seal_a * 0.035)
-	canvas.draw_circle(at, 10.6, Color(0.035, 0.075, 0.105, 0.955 * seal_a), true, -1.0, true)
-	canvas.draw_arc(at, 10.7, 0.0, TAU, 32, Color(GOLD_DIM, 0.78 * seal_a), 1.2, true)
-	canvas.draw_arc(at, 8.55, 0.0, TAU, 28, Color(GOLD_DIM, 0.48 * seal_a), 0.8, true)
-	for i in 4:
-		var begin: float = phase * 0.36 + float(i) * TAU / 4.0 + PI * 0.15
-		canvas.draw_arc(at, 13.1, begin, begin + 0.73, 10, Color(GOLD_DIM, 0.58 * seal_a), 1.05, true)
-	_draw_pixel_lock(canvas, at + Vector2(0.0, 0.25), 1.14, Color(0.98, 0.86, 0.64, seal_a))
-
-
-func _draw_pixel_lock(canvas: CanvasItem, centre: Vector2, px: float, col: Color) -> void:
-	var origin: Vector2 = (centre - Vector2(3.5 * px, 3.5 * px)).round()
-	for r in range(LOCK_ROWS.size()):
-		var row: String = LOCK_ROWS[r]
-		for c in range(row.length()):
-			if row.substr(c, 1) == "#":
-				canvas.draw_rect(Rect2(origin + Vector2(c * px, r * px), Vector2(px, px)), col, true)
-
-
-func _draw_tag(canvas: CanvasItem, centre: Vector2, font: Font, seal_a: float) -> void:
-	var tag_w: float = 58.0
-	var tag_rect := Rect2(round(centre.x - tag_w * 0.5), round(centre.y + 13.0), tag_w, 15.0)
-	canvas.draw_rect(tag_rect, Color(0.028, 0.056, 0.082, 0.94 * seal_a), true)
-	canvas.draw_rect(tag_rect, Color(0.78, 0.70, 0.49, 0.92 * seal_a), false, 1.0)
-	if font != null:
-		canvas.draw_string(font, Vector2(tag_rect.position.x, tag_rect.position.y + 11.3), Loc.t("view.locked_tag"), HORIZONTAL_ALIGNMENT_CENTER, tag_w, 10, Color(0.95, 0.88, 0.68, seal_a))
-
-
-func _draw_release_sparks(canvas: CanvasItem, centre: Vector2, d: float, shift: float) -> void:
-	var fade: float = sin(clampf(d, 0.0, 1.0) * PI)
-	var radius: float = 12.0 + 28.0 * d
-	canvas.draw_arc(centre, radius, 0.0, TAU, 36, Color(GOLD, fade * 0.52), 1.4, true)
-	for i in 16:
-		var ang: float = TAU * float(i) / 16.0 + shift + d * 0.72
-		var dist: float = radius + 2.5 + 4.0 * sin(i * 2.1 + d * 5.0)
-		var pos: Vector2 = centre + Vector2(cos(ang) * dist, sin(ang) * dist * 0.68 - 12.0 * d)
-		var warm: Color = GOLD if i % 3 == 0 else MIST
-		canvas.draw_circle(pos, 1.15 + 0.55 * sin(i * 1.7 + d * 8.0), Color(warm, fade * (0.62 if i % 3 == 0 else 0.38)), true, -1.0, true)
+			point.y = shown.end.y - (d - 2.0 * shown.size.x - shown.size.y)
+		var spark: float = 0.5 + 0.5 * sin(float(i) * 2.27 + phase * 2.4)
+		var outward := (point - shown.get_center()).normalized()
+		var p: Vector2 = point + outward * (4.0 + 10.0 * spark) + Vector2(sin(phase + i) * 2.0, cos(phase * 0.8 + i) * 2.0)
+		var col: Color = GOLD if i % 3 == 0 else MIST
+		canvas.draw_circle(p, 1.05 + 0.65 * spark, Color(col, alpha * (0.52 if i % 3 == 0 else 0.26)), true, -1.0, true)

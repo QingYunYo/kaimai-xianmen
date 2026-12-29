@@ -3,10 +3,11 @@ extends RefCounted
 
 const Defs := preload("res://scripts/sim/game_defs.gd")
 const SimWorld := preload("res://scripts/sim/sim_world.gd")
-const A := Vector2i(8, 8)
-const B := Vector2i(12, 8)
-const C := Vector2i(16, 8)
-const D := Vector2i(20, 8)
+# 四间房的测试地块都在炼气开放区 START 内的空闲处（避开固定灵眼与青芽圃）。
+const A := Vector2i(28, 24)
+const B := Vector2i(32, 24)
+const C := Vector2i(36, 24)
+const D := Vector2i(30, 28)
 
 var passed: int = 0
 var failed: int = 0
@@ -272,7 +273,7 @@ func _test_rotation_save_roundtrip() -> void:
 	first.phase = "serving"
 	_check(w.set_room_rotation(room, true, 1), "在室修炼且开启筑基轮值的状态用于存读验证")
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 10, "启用轮值后的新档写当前schema10")
+	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 11, "启用轮值后的新档写当前schema11")
 	var raw_room: Dictionary = {}
 	for raw in saved["buildings"]:
 		if str(raw["kind"]) == "xiulian":
@@ -334,7 +335,7 @@ func _test_legacy_and_invalid_rotation_data() -> void:
 	w.place_building("danlu", B)
 	_check(w.place_building(Defs.TIANGONG_KIND, C) != null, "建立天工阁作为拒绝伪造轮值字段的非修炼室夹具")
 	w.assign_disciple(first.index, room)
-	_check(w.set_room_rotation(room, true, 1), "构造带轮值状态的 schema7 基线")
+	_check(w.set_room_rotation(room, true, 1), "构造带轮值状态的当前schema11基线")
 	var good: Dictionary = JSON.parse_string(JSON.stringify(w.to_save_dict()))
 	var w_good = SimWorld.new()
 	_check(w_good.restore_from_save_dict(good.duplicate(true)), "合法基线可恢复")
@@ -352,7 +353,7 @@ func _test_legacy_and_invalid_rotation_data() -> void:
 				old_room = b
 		_check(old_room != null and old_room.occupant == first.index and not old_room.rotation_enabled and old_room.rotation_tier == -1, "schema%d 忽略新轮值字段，旧在室弟子继续正常修炼" % legacy)
 		var old_saved: Dictionary = w_old.to_save_dict()
-		_check(int(old_saved["schema"]) == SimWorld.SAVE_SCHEMA and int(old_saved["schema"]) == 10 and not bool(old_saved["buildings"][0].get("rotation_enabled", true)) and int(old_saved["buildings"][0].get("rotation_tier", 0)) == -1, "旧档再存升级 schema10，不凭空启用自动轮值")
+		_check(int(old_saved["schema"]) == SimWorld.SAVE_SCHEMA and int(old_saved["schema"]) == 11 and not bool(old_saved["buildings"][0].get("rotation_enabled", true)) and int(old_saved["buildings"][0].get("rotation_tier", 0)) == -1, "旧档再存升级 schema11，不凭空启用自动轮值")
 		w_old.unassign_disciple(first.index)
 		for i in range(3):
 			w_old.step_tick()
@@ -362,18 +363,18 @@ func _test_legacy_and_invalid_rotation_data() -> void:
 		for raw in bad["buildings"]:
 			if str(raw["kind"]) == "xiulian":
 				raw.erase(key)
-		_check(not SimWorld.new().restore_from_save_dict(bad), "schema7 修炼室缺字段拒绝: " + key)
+		_check(not SimWorld.new().restore_from_save_dict(bad), "当前schema11 修炼室缺字段拒绝: " + key)
 	var bad_type: Dictionary = good.duplicate(true)
 	for raw in bad_type["buildings"]:
 		if str(raw["kind"]) == "xiulian":
 			raw["rotation_enabled"] = 1
-	_check(not SimWorld.new().restore_from_save_dict(bad_type), "schema7 轮值开关非布尔拒绝")
+	_check(not SimWorld.new().restore_from_save_dict(bad_type), "当前schema11 轮值开关非布尔拒绝")
 	for bad_tier in [-2, 2, 9]:
 		var bad_t: Dictionary = good.duplicate(true)
 		for raw in bad_t["buildings"]:
 			if str(raw["kind"]) == "xiulian":
 				raw["rotation_tier"] = bad_tier
-		_check(not SimWorld.new().restore_from_save_dict(bad_t), "schema7 非法轮值目标境界拒绝: %d" % bad_tier)
+		_check(not SimWorld.new().restore_from_save_dict(bad_t), "当前schema11 非法轮值目标境界拒绝: %d" % bad_tier)
 	var bad_off: Dictionary = good.duplicate(true)
 	for raw in bad_off["buildings"]:
 		if str(raw["kind"]) == "xiulian":

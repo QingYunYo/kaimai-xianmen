@@ -10,6 +10,9 @@ const SaveSystem := preload("res://scripts/app/save_system.gd")
 
 const TEST_DIR := "res://_tmp/storage_access_ui"
 const SETTINGS_PATH := "res://_tmp/storage_access_ui_settings.json"
+# 炼气开放区 START 内的空闲地块（避开灵眼·甲与青芽圃）。
+const FURNACE_TILE := Vector2i(30, 26)
+const WORKSHOP_TILE := Vector2i(34, 26)
 
 var passed: int = 0
 var failed: int = 0
@@ -77,8 +80,8 @@ func _test_sim_returns() -> void:
 	w.sect_first_breakthrough_done = true
 	w._unlock_m3_fields()
 	w.stats.wendao_built = 1
-	var furnace = w.place_building("danlu", Vector2i(8, 8))
-	var workshop = w.place_building(Defs.TIANGONG_KIND, Vector2i(12, 8))
+	var furnace = w.place_building("danlu", FURNACE_TILE)
+	var workshop = w.place_building(Defs.TIANGONG_KIND, WORKSHOP_TILE)
 	_check(furnace != null and workshop != null and furnace.recipe_id == "" and workshop.recipe_id == "zaoxia", "丹炉初建空方，天工阁已有凡阶营造匣配方")
 	_check(w.storage_ring.add_many({"lingye": 3, "qingya_cao": 1, "lingshi": 3, "qi": 2}), "夹具把待送原料放入隔离世界的储物戒")
 	_check(w.ring_return_block_reason(null, "lingye") == "invalid_target" and w.ring_return_block_reason(furnace, "unknown") == "unknown_item", "无目标或未知物品有明确拒绝原因")
@@ -172,9 +175,9 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(not hud.is_ring_panel_open(), "再次点击顶栏入口可合上，不需要猜快捷键")
 
 	m._handle_key(_key(KEY_3))
-	m._on_left_click_tile(Vector2i(18, 34))
-	m._on_left_click_tile(Vector2i(18, 34))
-	var furnace = w.building_at(Vector2i(18, 34))
+	m._on_left_click_tile(FURNACE_TILE)
+	m._on_left_click_tile(FURNACE_TILE)
+	var furnace = w.building_at(FURNACE_TILE)
 	_check(furnace != null and furnace.kind == "danlu" and furnace.recipe_id == "" and m.selected == furnace, "真实地图操作新建并选中无默认丹方的丹炉")
 	_check(w.storage_ring.add_many({"qi": 101, "lingye": 2, "qingya_cao": 1, "chiyang_hua": 1, "lingshi": 2, "juqi_dan": 1}), "测试库存含跨堆灵气与五种药材、丹丸和灵石")
 	m._refresh_hud()
@@ -219,8 +222,8 @@ func _run_main(tree: SceneTree, m) -> void:
 	w.stats.wendao_built = 1
 	m._refresh_hud()
 	m._handle_key(_key(KEY_7))
-	m._on_left_click_tile(Vector2i(24, 30))
-	var workshop = w.building_at(Vector2i(24, 30))
+	m._on_left_click_tile(WORKSHOP_TILE)
+	var workshop = w.building_at(WORKSHOP_TILE)
 	m._refresh_hud()
 	_check(workshop != null and workshop.kind == Defs.TIANGONG_KIND and panel.visible and panel._target_label.text == Loc.tf("hud.ring.target_ready", ["天工阁", "凡阶营造匣"]), "用实际地图快捷键落成天工阁，已开玉简立刻显示配方：凡阶营造匣")
 	_check(panel._item_buttons.size() == 1 and panel._item_buttons.has("lingshi") and panel._item_buttons["lingshi"][0].tooltip_text.contains("灵石 ×2"), "天工阁只点亮可用的灵石堆，并显示点击可送回一份")
@@ -263,7 +266,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(hud.is_ring_panel_open() and panel._slots.size() == 25 and panel._used_label.text == "已用 5/25 格" and panel._slot_amounts[0] == w.casket_count(), "五档缩放重排后玉简仍打开，格子、营造匣数量和用量未丢")
 	hud._ring_button.pressed.emit()
 	_check(not hud.is_ring_panel_open() and hud._ring_button.text == "储物戒 5/25" and panel._target_label.text == Loc.t("hud.ring.target_none"), "总览收起鼠标模式后，玉简保留真实库存但不再声称仍选中天工阁")
-	m._on_left_click_tile(Vector2i(24, 30))
+	m._on_left_click_tile(WORKSHOP_TILE)
 	m._refresh_hud()
 	_check(m.selected == workshop, "回到场景可直接再次点选仍在原位的天工阁")
 	hud._ring_button.pressed.emit()

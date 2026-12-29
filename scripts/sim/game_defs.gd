@@ -12,8 +12,8 @@ const TICK := REAL_SECONDS_PER_DAY / float(TICKS_PER_DAY)
 const MAP_SIZE := Vector2i(64, 48)
 const TILE := 16.0
 const VIEW_SIZE := Vector2i(640, 360)
-# 开局与归位聚焦灵眼·甲及两片灵田，给左上展开的手札留出阅读区。
-const CAMERA_HOME := Vector2(20.0, 22.0)
+# 归位镜头对准境界墨雾的中心开放域；左上展开的手札仍由 HUD 自行避让。
+const CAMERA_HOME := Vector2(27.0, 24.0)
 const BELT_SPEED_TILES_PER_SEC := 2.0
 const STEPS_PER_TILE := 5
 const BELT_RATE := 2.0
@@ -27,16 +27,22 @@ const ZOOM_MAX := 3.0
 const ZOOM_WHEEL_FACTOR := 1.15
 
 # ---- 固定的环谷三景与野生灵田（2×2 左上原点）----
-const XUANYIN_FIELD_ORIGIN := Vector2i(26, 16)
-const ZIXIA_FIELD_ORIGIN := Vector2i(25, 28)
+# 新局布局：筑基前所需产线都在中心 20×20；灵眼·乙、两圃与灵泉都在筑基环。
+const XUANYIN_FIELD_ORIGIN := Vector2i(32, 10)
+const ZIXIA_FIELD_ORIGIN := Vector2i(27, 36)
 const RARE_FIELD_PERIOD_DAYS := 12
-const LINGYAN_A_ORIGIN := Vector2i(17, 21)
+const LINGYAN_A_ORIGIN := Vector2i(25, 20)
 const QINGYA_FIELD_ORIGIN := Vector2i(22, 21)
-const LINGYAN_B_ORIGIN := Vector2i(35, 15)
+const LINGYAN_B_ORIGIN := Vector2i(44, 15)
 const CHIYANG_FIELD_ORIGIN := Vector2i(37, 27)
 const VEIN_ORIGIN := Vector2i(47, 29)
-# 三处雾封之地在开局已占原位；首位弟子筑基时一同显形。
-const REALM_FOG_KINDS := ["lingyan_b", "xuanyin_field", "zixia_field"]
+# 旧档的固定坐标只用于兼容读取，不用于新局或搬迁旧建筑。
+const LEGACY_FIXED_ORIGINS := {
+	"lingyan_a": Vector2i(17, 21), "lingyan_b": Vector2i(35, 15),
+	"xuanyin_field": Vector2i(26, 16), "zixia_field": Vector2i(25, 28),
+}
+# 整图境界门控：炼气开放中心 20×20，首位筑基开放 40×32，首位金丹显露全图。
+const REALM_FOG_RECTS := [Rect2i(22, 14, 20, 20), Rect2i(12, 8, 40, 32), Rect2i(0, 0, 64, 48)]
 const LINGYAN_A := LINGYAN_A_ORIGIN
 const LINGYAN_B := LINGYAN_B_ORIGIN
 const LINGYAN_PERIOD_DAYS := 2.0

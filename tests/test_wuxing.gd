@@ -4,7 +4,7 @@ const Defs = preload("res://scripts/sim/game_defs.gd")
 const SimWorld = preload("res://scripts/sim/sim_world.gd")
 
 const WENDAO_SITE := Vector2i(42, 20)
-const A := Vector2i(8, 8)
+const A := Vector2i(40, 8)
 const B := Vector2i(12, 8)
 const C := Vector2i(16, 8)
 const D := Vector2i(20, 8)
@@ -453,8 +453,8 @@ func _test_garden_buffer_backpressure_and_wild_exclusion() -> void:
 	_check(qing.progress_ticks == 60 and int(qing.total_produced.get("qingya_cao", 0)) == 4 and int(qing.output_buf.get("qingya_cao", 0)) == 4, "缓冲4满后成熟期停在第60刻，不超产不丢第5枚")
 	_tick(30)
 	_check(qing.progress_ticks == 60 and int(qing.output_buf.get("qingya_cao", 0)) == 4, "持续堵塞仍保留待产进度，一次只待一枚")
-	_check(_w.place_belt(Vector2i(7, 8), Vector2i.LEFT), "在青芽圃左侧修一格出料灵渠")
-	var belt = _w.belts[Vector2i(7, 8)]
+	_check(_w.place_belt(Vector2i(39, 8), Vector2i.LEFT), "在青芽圃左侧修一格出料灵渠")
+	var belt = _w.belts[Vector2i(39, 8)]
 	_tick()
 	_check(belt.item == "qingya_cao" and int(qing.output_buf.get("qingya_cao", 0)) == 3 and int(qing.total_produced.get("qingya_cao", 0)) == 4, "解除堵塞只先推走库存一枚，不吞掉尚未入库的成熟灵草")
 	_tick()
@@ -504,6 +504,7 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	_w.disciples[1].realm_tier = 1
 	_w.disciples[1].realm = "zhuji"
 	_w.disciples[1].cultivation = 75
+	_w._expand_realm_fog_to_rank(2)
 	_check(_w.station_disciple(0, workshop) and _w.station_disciple(1, danlu), "金丹木修驻天工阁、筑基火修驻丹炉")
 	var used_profile: String = str(_w.wendao_candidate.get("profile_id", ""))
 	var water_profile: String = "jingxing"
@@ -535,9 +536,9 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	danlu.bonus_units = 0
 	danlu.crafting = false
 	danlu.active_recipe_id = ""
-	var b1_origin := Vector2i(6, 12)
-	var b2_origin := Vector2i(7, 12)
-	_check(_w.place_belt(b1_origin, Vector2i.RIGHT) and _w.place_belt(b2_origin, Vector2i.RIGHT) and _w.place_belt(Vector2i(8, 12), Vector2i.RIGHT) and _w.place_belt(Vector2i(9, 12), Vector2i.RIGHT), "铺四格接力灵渠供存档在途测试")
+	var b1_origin := Vector2i(36, 12)
+	var b2_origin := Vector2i(37, 12)
+	_check(_w.place_belt(b1_origin, Vector2i.RIGHT) and _w.place_belt(b2_origin, Vector2i.RIGHT) and _w.place_belt(Vector2i(38, 12), Vector2i.RIGHT) and _w.place_belt(Vector2i(39, 12), Vector2i.RIGHT), "铺四格接力灵渠供存档在途测试")
 	_w.belts[b1_origin].item = "lingshi"
 	_w.belts[b1_origin].steps = 2
 	_w.belts[b1_origin].bonus_units = 0
@@ -545,7 +546,7 @@ func _test_rich_schema5_roundtrip_and_rejections() -> void:
 	_check(workshop.crafting and workshop.progress_ticks > 0 and workshop.bonus_units > 0 and workshop.bonus_units < 100, "存档前工坊第二炉炼制中，有整数进度和不足一格的百分比余量")
 	_check(danlu.crafting and danlu.progress_ticks > 0 and danlu.bonus_units > 0, "存档前丹炉炼制中，有驻派火修进度余量")
 	_check(qing.progress_ticks == 5 and qing.bonus_units == 75 and chiyang.progress_ticks == 5 and chiyang.bonus_units == 75, "两圃均在生长且余量75非整百分比")
-	_check(_w.belts[b2_origin].item == "lingshi" and _w.belts[b2_origin].steps == 2 and _w.belts[b2_origin].bonus_units == 10 and _w.belts[b1_origin].item == "" and _w.belts[Vector2i(8, 12)].item == "", "灵石经水运已换到第二格仍在途，带步骤进度2与水运余量10，首格与第三格空")
+	_check(_w.belts[b2_origin].item == "lingshi" and _w.belts[b2_origin].steps == 2 and _w.belts[b2_origin].bonus_units == 10 and _w.belts[b1_origin].item == "" and _w.belts[Vector2i(38, 12)].item == "", "灵石经水运已换到第二格仍在途，带步骤进度2与水运余量10，首格与第三格空")
 	var saved: Dictionary = _w.to_save_dict()
 	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and saved.has("wendao") and saved["stats"].has("caskets_crafted") and saved["stats"].has("gardens_built") and saved["stats"].has("station_assigned") and saved.has("storage_ring"), "新档写当前schema、储物戒和新统计")
 	var d0_saved: Dictionary = saved["disciples"][0]

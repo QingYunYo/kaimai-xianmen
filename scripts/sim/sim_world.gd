@@ -6,7 +6,8 @@ const StorageRing := preload("res://scripts/sim/storage_ring.gd")
 const ROTATION_SCHEMA := 7
 const CASKET_RING_SCHEMA := 8
 const AUTO_RECRUIT_SCHEMA := 9
-const REALM_FOG_SCHEMA := 10
+const SITE_FOG_SCHEMA := 10
+const REALM_FOG_SCHEMA := 11
 const SAVE_SCHEMA := REALM_FOG_SCHEMA
 const LEGACY_SAVE_SCHEMA := 2
 const WENDAO_LEGACY_SCHEMA := 3
@@ -63,8 +64,8 @@ class Disciple:
 var belts: Dictionary = {}
 var buildings: Array[Building] = []
 var occupied: Dictionary = {}
-# 雾封灵田尚未成为建筑，只记原位；不产、不入统计、不可占格。
-var sealed_fields: Dictionary = {}
+# 整图境界墨雾的可见可操作矩形；新局随筑基、金丹扩大，旧档可含既有建设用地。
+var realm_fog_revealed: Rect2i = Rect2i(22, 14, 20, 20)
 var disciples: Array[Disciple] = []
 var events: Array[Dictionary] = []
 var stats: Dictionary = {}
@@ -94,8 +95,8 @@ func _init() -> void:
 	_add_fixed("quanyan", Defs.VEIN_ORIGIN)
 	_add_fixed("qingya_field", Defs.QINGYA_FIELD_ORIGIN)
 	_add_fixed("chiyang_field", Defs.CHIYANG_FIELD_ORIGIN)
-	for kind in RARE_FIELDS:
-		sealed_fields[kind] = _m3_field_origin(kind)
+	_add_fixed("xuanyin_field", Defs.XUANYIN_FIELD_ORIGIN)
+	_add_fixed("zixia_field", Defs.ZIXIA_FIELD_ORIGIN)
 	for i in Defs.DISCIPLE_DEFS.size():
 		var d := Disciple.new()
 		d.index = i
@@ -108,7 +109,7 @@ func _reset_runtime() -> void:
 	belts.clear()
 	buildings.clear()
 	occupied.clear()
-	sealed_fields.clear()
+	realm_fog_revealed = Defs.REALM_FOG_RECTS[0]
 	disciples.clear()
 	events.clear()
 	stats = {
@@ -235,6 +236,13 @@ func has_building_kind(kind: String) -> bool:
 		if b.kind == kind:
 			return true
 	return false
+
+
+func _fixed_building(kind: String):
+	for b in buildings:
+		if b.kind == kind:
+			return b
+	return null
 
 
 func disciple_name_at(index: int) -> String:
@@ -542,53 +550,124 @@ func _flush_pending_wendao_refund(announce: bool = false) -> int:
 	return amount
 
 
+## 当前最高已达成大境界：0 炼气、1 筑基、2 金丹；只增不减。
+func realm_fog_rank() -> int:
+	var rank: int = 1 if sect_first_breakthrough_done else 0
+	for d in disciples:
+		rank = maxi(rank, clampi(int(d.realm_tier), 0, 2))
+	return rank
+
+
+func realm_fog_rect() -> Rect2i:
+	return realm_fog_revealed
+
+
+func is_realm_fogged(tile: Vector2i) -> bool:
+	return not realm_fog_revealed.has_point(tile)
+
+
+func is_building_revealed(b) -> bool:
+	return b != null and not is_realm_fogged(b.origin)
+
+
 func is_building_locked(b) -> bool:
 	if b == null:
 		return false
-	return str(b.kind) == "lingyan_b" and not sect_first_breakthrough_done
+	if str(b.kind) == "lingyan_b" and not sect_first_breakthrough_done:
+		return true
+	return is_realm_fogged(b.origin)
 
 
 func is_landmark_locked(tile: Vector2i) -> bool:
 	return is_building_locked(building_at(tile))
 
 
-func sealed_field_origin(kind: String) -> Vector2i:
-	return sealed_fields.get(kind, Vector2i(-1, -1))
+func _union_rect(a: Rect2i, b: Rect2i) -> Rect2i:
+	var x0: int = mini(a.position.x, b.position.x)
+	var y0: int = mini(a.position.y, b.position.y)
+	var x1: int = maxi(a.end.x, b.end.x)
+	var y1: int = maxi(a.end.y, b.end.y)
+	return Rect2i(x0, y0, x1 - x0, y1 - y0)
 
 
-## 当前仍被墨雾罩住的原位：先灵眼·乙，后玄阴圃、紫霞圃。仅供渲染和交互提示。
-func realm_fog_sites() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for kind in Defs.REALM_FOG_KINDS:
-		if kind == "lingyan_b":
-			if not sect_first_breakthrough_done and has_building_kind(kind):
-				out.append({"kind": kind, "origin": Defs.LINGYAN_B_ORIGIN})
-		elif sealed_fields.has(kind):
-			out.append({"kind": kind, "origin": sealed_fields[kind]})
-	return out
+## 把已开放区域扩到该境界标准矩形；旧档异常靠外的既有建设用地也不回缩。
+func _expand_realm_fog_to_rank(rank: int) -> Dictionary:
+	var target: Rect2i = Defs.REALM_FOG_RECTS[clampi(rank, 0, Defs.REALM_FOG_RECTS.size() - 1)]
+	var expanded: Rect2i = _union_rect(realm_fog_revealed, target)
+	if expanded == realm_fog_revealed:
+		return {}
+	var old_rect: Rect2i = realm_fog_revealed
+	realm_fog_revealed = expanded
+	return {"from_rect": _rect_to_array(old_rect), "to_rect": _rect_to_array(expanded)}
 
 
-func realm_fog_kind_at(tile: Vector2i) -> String:
+func _rect_to_array(rect: Rect2i) -> Array:
+	return [rect.position.x, rect.position.y, rect.size.x, rect.size.y]
+
+
+func _array_to_rect(raw: Array) -> Rect2i:
+	return Rect2i(int(raw[0]), int(raw[1]), int(raw[2]), int(raw[3]))
+
+
+func _rect_contains(outer: Rect2i, inner: Rect2i) -> bool:
+	return inner.position.x >= outer.position.x and inner.position.y >= outer.position.y and inner.end.x <= outer.end.x and inner.end.y <= outer.end.y
+
+
+## 旧档不把已有物罩回雾里：可见区至少包住全部既有建筑与灵渠；迁移补建的雾下固定物不算。
+func _legacy_revealed_rect(rank: int, exclude_fixed: Array[String] = []) -> Rect2i:
+	var rect: Rect2i = Defs.REALM_FOG_RECTS[clampi(rank, 0, Defs.REALM_FOG_RECTS.size() - 1)]
+	for b in buildings:
+		if exclude_fixed.has(str(b.kind)):
+			continue
+		for cell in footprint_cells(b.kind, b.origin):
+			rect = _union_rect(rect, Rect2i(cell, Vector2i.ONE))
+	for tile in belts.keys():
+		rect = _union_rect(rect, Rect2i(tile, Vector2i.ONE))
+	return rect
+
+
+func _can_fixed_site(kind: String, origin: Vector2i) -> bool:
+	for cell in footprint_cells(kind, origin):
+		if not in_bounds(cell) or is_terrain_blocked(cell) or occupied.has(cell) or belts.has(cell):
+			return false
+	return true
+
+
+func _nearest_fixed_site(kind: String, preferred: Vector2i, avoid: Rect2i = Rect2i()) -> Vector2i:
+	var avoiding: bool = avoid.size.x > 0 and avoid.size.y > 0
+	if not avoiding and _can_fixed_site(kind, preferred):
+		return preferred
+	var best := Vector2i(-1, -1)
+	var best_distance: int = 1 << 30
+	var size: Vector2i = Defs.BUILDING_KINDS[kind]["size"]
+	for y in range(3, Defs.MAP_SIZE.y - 3 - size.y + 1):
+		for x in range(3, Defs.MAP_SIZE.x - 3 - size.x + 1):
+			var candidate := Vector2i(x, y)
+			var distance: int = abs(x - preferred.x) + abs(y - preferred.y)
+			if distance >= best_distance or not _can_fixed_site(kind, candidate):
+				continue
+			if avoiding and avoid.intersects(Rect2i(candidate, size)):
+				continue
+			best = candidate
+			best_distance = distance
+	return best
+
+
+## 旧档读取：两稀圃此前可能尚未落成；如今作为固定设施存在，但应留在未开放区到筑基。
+func _ensure_legacy_fixed_fields() -> Array[String]:
+	var added: Array[String] = []
 	for kind in RARE_FIELDS:
-		if sealed_fields.has(kind) and footprint_cells(kind, sealed_fields[kind]).has(tile):
-			return str(kind)
-	if not sect_first_breakthrough_done and is_landmark_locked(tile):
-		return "lingyan_b"
-	return ""
-
-
-func _footprint_overlaps(a_kind: String, a_origin: Vector2i, b_kind: String, b_origin: Vector2i) -> bool:
-	for cell in footprint_cells(a_kind, a_origin):
-		if footprint_cells(b_kind, b_origin).has(cell):
-			return true
-	return false
-
-
-func _overlaps_other_sealed(kind: String, origin: Vector2i) -> bool:
-	for other_kind in sealed_fields.keys():
-		if str(other_kind) != kind and _footprint_overlaps(kind, origin, str(other_kind), sealed_fields[other_kind]):
-			return true
-	return false
+		if has_building_kind(kind):
+			continue
+		var preferred: Vector2i = Defs.XUANYIN_FIELD_ORIGIN if kind == "xuanyin_field" else Defs.ZIXIA_FIELD_ORIGIN
+		var avoid: Rect2i = Defs.REALM_FOG_RECTS[0] if not sect_first_breakthrough_done else Rect2i()
+		var site: Vector2i = _nearest_fixed_site(kind, preferred, avoid)
+		if site == Vector2i(-1, -1):
+			added.append("__failed__")
+			return added
+		_add_fixed(kind, site)
+		added.append(kind)
+	return added
 
 
 func can_build(kind: String) -> bool:
@@ -642,13 +721,13 @@ func can_place_building(kind: String, origin: Vector2i) -> bool:
 	if not Defs.BUILDING_KINDS.has(kind):
 		return false
 	for cell in footprint_cells(kind, origin):
-		if not in_bounds(cell) or is_terrain_blocked(cell) or occupied.has(cell) or belts.has(cell) or realm_fog_kind_at(cell) != "":
+		if not in_bounds(cell) or is_terrain_blocked(cell) or occupied.has(cell) or belts.has(cell) or is_realm_fogged(cell):
 			return false
 	return true
 
 
 func can_place_belt(tile: Vector2i) -> bool:
-	if not in_bounds(tile) or is_terrain_blocked(tile) or occupied.has(tile) or realm_fog_kind_at(tile) != "":
+	if not in_bounds(tile) or is_terrain_blocked(tile) or occupied.has(tile) or is_realm_fogged(tile):
 		return false
 	return true
 
@@ -667,7 +746,7 @@ func place_belt(tile: Vector2i, dir: Vector2i) -> bool:
 
 
 func remove_belt(tile: Vector2i) -> bool:
-	if not belts.has(tile):
+	if not belts.has(tile) or is_realm_fogged(tile):
 		return false
 	belts.erase(tile)
 	return true
@@ -724,6 +803,8 @@ func building_removal_block_reason(origin: Vector2i) -> String:
 	var b = occupied.get(origin, null)
 	if b == null or not bool(Defs.BUILDING_KINDS[b.kind].get("buildable", false)):
 		return "not_buildable"
+	if is_realm_fogged(b.origin):
+		return "fogged"
 	if b.kind == "xiulian" and b.occupant >= 0 and disciples[b.occupant].phase == "breaking":
 		return "breaking"
 	if not storage_ring.can_add_many(_building_removal_refund(b)):
@@ -1147,6 +1228,8 @@ func _push_outputs(b: Building) -> void:
 
 
 func _step_source(b: Building) -> void:
+	if not is_building_revealed(b):
+		return
 	if b.kind == "lingyan_b" and not sect_first_breakthrough_done:
 		return
 	var out_item: String = str(Defs.BUILDING_KINDS[b.kind]["output"])
@@ -1167,6 +1250,8 @@ func _step_source(b: Building) -> void:
 
 
 func _step_wild(b: Building) -> void:
+	if not is_building_revealed(b):
+		return
 	var def: Dictionary = Defs.BUILDING_KINDS[b.kind]
 	var out_item: String = str(def["output"])
 	var period: int = Defs.days_to_ticks(float(def["period_days"]))
@@ -1206,7 +1291,7 @@ func _step_garden(b: Building) -> void:
 
 
 func _step_vein(b: Building) -> void:
-	if vein_awake:
+	if vein_awake or not is_building_revealed(b):
 		return
 	for tile in _adjacent_belt_tiles(b):
 		var belt: BeltCell = belts[tile]
@@ -1350,7 +1435,7 @@ func skip_breakthrough(disciple_index: int) -> bool:
 
 func _settle_breakthrough(d: Disciple) -> void:
 	var first: bool = not sect_first_breakthrough_done
-	var fog_sites: Array[Dictionary] = realm_fog_sites()
+	var old_rank: int = realm_fog_rank()
 	var became_second: bool = false
 	var room: Building = d.assigned_room
 	d.realm_tier += 1
@@ -1370,9 +1455,6 @@ func _settle_breakthrough(d: Disciple) -> void:
 		if first:
 			sect_first_breakthrough_done = true
 			_grant_caskets(Defs.HONOR_CASKETS)
-			_unlock_m3_fields()
-			if not fog_sites.is_empty():
-				events.append({"type": "realm_fog_cleared", "disciple": d, "sites": fog_sites})
 			_queue_card({
 				"id": "honor:first:%d" % elapsed_ticks, "type": CARD_FIRST, "disciple": d.index,
 				"honor_id": Defs.HONOR_ID, "caskets": Defs.HONOR_CASKETS,
@@ -1389,58 +1471,27 @@ func _settle_breakthrough(d: Disciple) -> void:
 	elif d.realm_tier == 2:
 		_inc_stat("jindan_breakthroughs")
 		events.append({"type": "jindan_reached", "disciple": d})
+	var new_rank: int = realm_fog_rank()
+	var fog_change: Dictionary = _expand_realm_fog_to_rank(new_rank)
+	if not fog_change.is_empty():
+		events.append({
+			"type": "realm_fog_cleared", "disciple": d, "from_rank": old_rank, "to_rank": new_rank,
+			"from_rect": fog_change["from_rect"], "to_rect": fog_change["to_rect"],
+		})
 	events.append({"type": "breakthrough_settled", "disciple": d, "first": first, "realm_tier": d.realm_tier, "became_second": became_second})
 	if room != null and room.rotation_enabled:
 		_fill_room_rotation(room)
 	_sync_guides()
 
 
-func _m3_field_origin(kind: String) -> Vector2i:
-	if kind == "xuanyin_field":
-		return Defs.XUANYIN_FIELD_ORIGIN
-	return Defs.ZIXIA_FIELD_ORIGIN
-
-
-func _can_fixed_site(kind: String, origin: Vector2i) -> bool:
-	for cell in footprint_cells(kind, origin):
-		if not in_bounds(cell) or is_terrain_blocked(cell) or occupied.has(cell) or belts.has(cell):
-			return false
-	return true
-
-
-func _nearest_fixed_site(kind: String, preferred: Vector2i) -> Vector2i:
-	if _can_fixed_site(kind, preferred):
-		return preferred
-	var best := Vector2i(-1, -1)
-	var best_distance: int = 1 << 30
-	var size: Vector2i = Defs.BUILDING_KINDS[kind]["size"]
-	for y in range(3, Defs.MAP_SIZE.y - 3 - size.y + 1):
-		for x in range(3, Defs.MAP_SIZE.x - 3 - size.x + 1):
-			var candidate := Vector2i(x, y)
-			var distance: int = abs(x - preferred.x) + abs(y - preferred.y)
-			if distance >= best_distance or not _can_fixed_site(kind, candidate) or _overlaps_other_sealed(kind, candidate):
-				continue
-			best = candidate
-			best_distance = distance
-	return best
-
-
-## 把雾封药圃落到预留原位；旧档只补尚未落地的药圃。返回本次实际显形的位置供过场回执。
+## 兼容旧测试夹具：境界标志已置位时，把开放区补到该境界并返回已显形的两圃。
 func _unlock_m3_fields() -> Array[Dictionary]:
+	_expand_realm_fog_to_rank(realm_fog_rank())
 	var revealed: Array[Dictionary] = []
 	for kind in RARE_FIELDS:
-		if has_building_kind(kind):
-			sealed_fields.erase(kind)
-			continue
-		var site: Vector2i = _nearest_fixed_site(kind, _m3_field_origin(kind))
-		if sealed_fields.has(kind):
-			var reserved: Vector2i = sealed_fields[kind]
-			if _can_fixed_site(kind, reserved):
-				site = reserved
-		if site != Vector2i(-1, -1) and _can_fixed_site(kind, site):
-			_add_fixed(kind, site)
-			revealed.append({"kind": kind, "origin": site})
-		sealed_fields.erase(kind)
+		var b = _fixed_building(kind)
+		if b != null:
+			revealed.append({"kind": kind, "origin": b.origin})
 	return revealed
 
 
@@ -1637,6 +1688,8 @@ func step_tick() -> void:
 	_flush_pending_wendao_refund(true)
 	elapsed_ticks += 1
 	for b in buildings:
+		if not is_building_revealed(b):
+			continue
 		var category: String = str(Defs.BUILDING_KINDS[b.kind]["category"])
 		match category:
 			"source":
@@ -1714,12 +1767,9 @@ func to_save_dict() -> Dictionary:
 			"progress_ticks": d.progress_ticks, "breakthrough_ticks": d.breakthrough_ticks,
 			"breakthrough_stage": d.breakthrough_stage, "waiting_for_pill": d.waiting_for_pill,
 		})
-	var sealed_out: Array = []
-	for kind in RARE_FIELDS:
-		if sealed_fields.has(kind):
-			sealed_out.append({"kind": kind, "origin": _dir_to_array(sealed_fields[kind])})
 	return {
-		"schema": SAVE_SCHEMA, "sealed_fields": sealed_out, "elapsed_ticks": elapsed_ticks, "stats": stats.duplicate(true),
+		"schema": SAVE_SCHEMA, "realm_fog_revealed": _rect_to_array(realm_fog_revealed),
+		"elapsed_ticks": elapsed_ticks, "stats": stats.duplicate(true),
 		"sect_first_reserved": sect_first_reserved, "sect_first_breakthrough_done": sect_first_breakthrough_done,
 		"vein_progress": vein_progress, "vein_awake": vein_awake, "vein_wake_ticks": vein_wake_ticks,
 		"storage_ring": storage_ring.to_save(), "pending_caskets": pending_caskets, "pending_wendao_refund": pending_wendao_refund,
@@ -1735,7 +1785,7 @@ func to_save_dict() -> Dictionary:
 
 func restore_from_save_dict(data: Dictionary) -> bool:
 	var schema: int = int(data.get("schema", -1))
-	if not [REALM_FOG_SCHEMA, AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
+	if not [REALM_FOG_SCHEMA, SITE_FOG_SCHEMA, AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
 		return false
 	if schema >= WUXING_LEGACY_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
 		return false
@@ -1753,22 +1803,33 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	var legacy_caskets: int = 0
 	var pending_caskets_saved: int = 0
 	var pending_wendao_saved: int = 0
-	var saved_sealed: Dictionary = {}
+	var saved_fog_rect: Rect2i = Defs.REALM_FOG_RECTS[0]
 	if schema >= REALM_FOG_SCHEMA:
+		var fog_raw = data.get("realm_fog_revealed", null)
+		if typeof(fog_raw) != TYPE_ARRAY or fog_raw.size() != 4:
+			return false
+		for value in fog_raw:
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)) or float(value) != float(int(value)):
+				return false
+		saved_fog_rect = Rect2i(int(fog_raw[0]), int(fog_raw[1]), int(fog_raw[2]), int(fog_raw[3]))
+		if saved_fog_rect.size.x <= 0 or saved_fog_rect.size.y <= 0 or saved_fog_rect.position.x < 0 or saved_fog_rect.position.y < 0 or saved_fog_rect.end.x > Defs.MAP_SIZE.x or saved_fog_rect.end.y > Defs.MAP_SIZE.y:
+			return false
+	elif schema == SITE_FOG_SCHEMA:
 		var sealed_raw = data.get("sealed_fields", null)
 		if typeof(sealed_raw) != TYPE_ARRAY:
 			return false
+		var seen_sealed: Dictionary = {}
 		for entry in sealed_raw:
 			if typeof(entry) != TYPE_DICTIONARY or typeof(entry.get("kind", null)) != TYPE_STRING or typeof(entry.get("origin", null)) != TYPE_ARRAY:
 				return false
 			var fog_kind: String = str(entry["kind"])
 			var fog_point = entry["origin"]
-			if not RARE_FIELDS.has(fog_kind) or saved_sealed.has(fog_kind) or fog_point.size() != 2:
+			if not RARE_FIELDS.has(fog_kind) or seen_sealed.has(fog_kind) or fog_point.size() != 2:
 				return false
 			for axis in fog_point:
 				if typeof(axis) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(axis)) or float(axis) != float(int(axis)):
 					return false
-			saved_sealed[fog_kind] = Vector2i(int(fog_point[0]), int(fog_point[1]))
+			seen_sealed[fog_kind] = true
 	if schema >= AUTO_RECRUIT_SCHEMA:
 		var refund_raw = data.get("pending_wendao_refund", null)
 		if typeof(refund_raw) not in [TYPE_INT, TYPE_FLOAT] or float(refund_raw) != float(int(refund_raw)):
@@ -1965,42 +2026,16 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		if not _restore_building(kind, origin, raw, schema):
 			_restore_failed()
 			return false
-	if schema == LEGACY_SAVE_SCHEMA and sect_first_breakthrough_done:
-		_unlock_m3_fields()
-	for fixed_kind in ["lingyan_a", "lingyan_b", "quanyan", "qingya_field", "chiyang_field"]:
+	var legacy_added_fixed: Array[String] = []
+	if schema < REALM_FOG_SCHEMA:
+		legacy_added_fixed = _ensure_legacy_fixed_fields()
+		if legacy_added_fixed.has("__failed__"):
+			_restore_failed()
+			return false
+	for fixed_kind in ["lingyan_a", "lingyan_b", "quanyan", "qingya_field", "chiyang_field", "xuanyin_field", "zixia_field"]:
 		if not has_building_kind(fixed_kind):
 			_restore_failed()
 			return false
-	for rare_kind in RARE_FIELDS:
-		if has_building_kind(rare_kind) != sect_first_breakthrough_done:
-			_restore_failed()
-			return false
-	if schema >= REALM_FOG_SCHEMA:
-		if sect_first_breakthrough_done and not saved_sealed.is_empty():
-			_restore_failed()
-			return false
-		for rare_kind in RARE_FIELDS:
-			if sect_first_breakthrough_done:
-				continue
-			if not saved_sealed.has(rare_kind):
-				_restore_failed()
-				return false
-			sealed_fields[rare_kind] = saved_sealed[rare_kind]
-		for rare_kind in RARE_FIELDS:
-			if not sealed_fields.has(rare_kind):
-				continue
-			var saved_origin: Vector2i = sealed_fields[rare_kind]
-			if not _can_fixed_site(rare_kind, saved_origin) or _overlaps_other_sealed(rare_kind, saved_origin):
-				_restore_failed()
-				return false
-	elif not sect_first_breakthrough_done:
-		# 旧局首次筑基前没有实体药圃：迁入占格封存，优先原位，原位已占用则就近预留。
-		for rare_kind in RARE_FIELDS:
-			var reserved: Vector2i = _nearest_fixed_site(rare_kind, _m3_field_origin(rare_kind))
-			if reserved == Vector2i(-1, -1):
-				_restore_failed()
-				return false
-			sealed_fields[rare_kind] = reserved
 	# 弟子：旧档固定两位；schema 4 起，名册可含从问道台入册的新弟子。
 	var fixed_count: int = Defs.DISCIPLE_DEFS.size()
 	var raw_disciples: Array = data["disciples"]
@@ -2122,6 +2157,26 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 			else:
 				_restore_failed()
 				return false
+	if schema >= REALM_FOG_SCHEMA:
+		realm_fog_revealed = saved_fog_rect
+		var rank: int = realm_fog_rank()
+		var required_rect: Rect2i = Defs.REALM_FOG_RECTS[clampi(rank, 0, Defs.REALM_FOG_RECTS.size() - 1)]
+		if not _rect_contains(realm_fog_revealed, required_rect):
+			_restore_failed()
+			return false
+		for tile in belts.keys():
+			if is_realm_fogged(tile):
+				_restore_failed()
+				return false
+		for b in buildings:
+			if not is_realm_fogged(b.origin):
+				continue
+			var hidden_by_realm: bool = not sect_first_breakthrough_done and (str(b.kind) == "lingyan_b" or str(b.kind) == "quanyan" or RARE_FIELDS.has(str(b.kind)))
+			if not hidden_by_realm:
+				_restore_failed()
+				return false
+	else:
+		realm_fog_revealed = _legacy_revealed_rect(realm_fog_rank(), legacy_added_fixed)
 	# 读档时重新进入未完成的破境演出；不重播已完成目标。
 	for d in disciples:
 		if d.phase == "breaking":
@@ -2135,19 +2190,22 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 
 func _restore_building(kind: String, origin: Vector2i, raw: Dictionary, schema: int) -> bool:
 	var def: Dictionary = Defs.BUILDING_KINDS[kind]
-	if kind in RARE_FIELDS:
-		if not sect_first_breakthrough_done or has_building_kind(kind):
+	if bool(def.get("fixed", false)):
+		if has_building_kind(kind):
 			return false
-	elif bool(def.get("fixed", false)):
-		if kind == "lingyan_a" and origin != Defs.LINGYAN_A_ORIGIN:
-			return false
-		if kind == "lingyan_b" and origin != Defs.LINGYAN_B_ORIGIN:
-			return false
-		if kind == "quanyan" and origin != Defs.VEIN_ORIGIN:
-			return false
-		if kind == "qingya_field" and origin != Defs.QINGYA_FIELD_ORIGIN:
-			return false
-		if kind == "chiyang_field" and origin != Defs.CHIYANG_FIELD_ORIGIN:
+		var canonical := Vector2i(-1, -1)
+		match kind:
+			"lingyan_a": canonical = Defs.LINGYAN_A_ORIGIN
+			"lingyan_b": canonical = Defs.LINGYAN_B_ORIGIN
+			"quanyan": canonical = Defs.VEIN_ORIGIN
+			"qingya_field": canonical = Defs.QINGYA_FIELD_ORIGIN
+			"chiyang_field": canonical = Defs.CHIYANG_FIELD_ORIGIN
+			"xuanyin_field": canonical = Defs.XUANYIN_FIELD_ORIGIN
+			"zixia_field": canonical = Defs.ZIXIA_FIELD_ORIGIN
+		var allowed: bool = origin == canonical
+		if Defs.LEGACY_FIXED_ORIGINS.has(kind):
+			allowed = allowed or origin == Vector2i(Defs.LEGACY_FIXED_ORIGINS[kind])
+		if not allowed:
 			return false
 	elif not can_build(kind) and not (kind == "julingshi" and sect_first_breakthrough_done):
 		return false
