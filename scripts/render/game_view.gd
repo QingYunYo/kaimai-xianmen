@@ -11,6 +11,7 @@ const RealmFogPainter := preload("res://scripts/render/realm_fog_painter.gd")
 var world = null
 var art = null
 var tool_id: String = ""
+var transplant_kind: String = ""
 var hover_tile: Vector2i = Vector2i(-1, -1)
 var hover_footprint: Vector2i = Vector2i.ONE
 var selected = null
@@ -574,7 +575,19 @@ func _draw_ghost_and_cursor(ts: float) -> void:
 	# 封印地标已用暗罩/锁徽标明不可操作：不再叠加白色悬停框或红绿幽灵造成“可点”的假象。
 	if hb != null and world.is_building_locked(hb):
 		return
-	if tool_id == "":
+	if transplant_kind != "":
+		var field_def = Defs.BUILDING_KINDS.get(transplant_kind, null)
+		if field_def != null:
+			var field_size: Vector2i = field_def["size"]
+			var can_sow: bool = world.can_sow_transplanted_field(transplant_kind, hover_tile)
+			var sow_col: Color = Defs.COL_OK if can_sow else Defs.COL_BAD
+			var field_rect := Rect2(Vector2(hover_tile) * ts, Vector2(field_size) * ts)
+			var field_art := _art_structure_tex(transplant_kind)
+			if field_art != null:
+				draw_texture(field_art, _art_building_rect(transplant_kind, hover_tile, field_size, ts).position, Color(1, 1, 1, 0.6))
+			draw_rect(field_rect.grow(-1.0), Color(sow_col, 0.24), true)
+			draw_rect(field_rect.grow(-1.0), Color(sow_col, 0.95), false, 1.0)
+	elif tool_id == "":
 		if hb != null:
 			_outline_building(hb, ts, Color(Defs.COL_TEXT, 0.8), 1.5)
 	elif tool_id == "belt":
@@ -596,5 +609,5 @@ func _draw_ghost_and_cursor(ts: float) -> void:
 				draw_texture(ghost_art, _art_building_rect(tool_id, hover_tile, size, ts).position, Color(1, 1, 1, 0.6))
 			draw_rect(gr.grow(-1.0), Color(col2, 0.24), true)
 			draw_rect(gr.grow(-1.0), Color(col2, 0.95), false, 1.0)
-	var cursor_size: Vector2i = hover_footprint if tool_id != "" and tool_id != "belt" else Vector2i.ONE
+	var cursor_size: Vector2i = hover_footprint if (transplant_kind != "" or (tool_id != "" and tool_id != "belt")) else Vector2i.ONE
 	draw_rect(Rect2(Vector2(hover_tile) * ts, Vector2(cursor_size) * ts), Color(1.0, 1.0, 1.0, 0.35), false, 1.0)

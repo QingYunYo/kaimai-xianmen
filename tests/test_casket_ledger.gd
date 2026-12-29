@@ -78,9 +78,9 @@ func _test_ring_rules() -> void:
 
 func _test_new_game_and_placement() -> void:
 	var w = SimWorld.new()
-	_check(SimWorld.SAVE_SCHEMA == 11 and SimWorld.ROTATION_SCHEMA == 7 and w.casket_count() == 6 and w.pending_caskets == 0 and w.storage_ring.used_slots() == 1, "新局把六枚初赠营造匣放入真实库存并只占一格")
+	_check(SimWorld.SAVE_SCHEMA == 12 and SimWorld.ROTATION_SCHEMA == 7 and w.casket_count() == 6 and w.pending_caskets == 0 and w.storage_ring.used_slots() == 1, "新局把六枚初赠营造匣放入真实库存并只占一格")
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 11 and not saved.has("creation_caskets") and saved.has("pending_caskets") and int(saved["storage_ring"][Defs.CASKET_OUTPUT]) == 6, "新档只保存储物戒与待入账数，没有并行的旧匣库字段")
+	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 12 and not saved.has("creation_caskets") and saved.has("pending_caskets") and int(saved["storage_ring"][Defs.CASKET_OUTPUT]) == 6, "新档只保存储物戒与待入账数，没有并行的旧匣库字段")
 	var furnace = w.place_building("danlu", A)
 	_check(furnace != null and w.casket_count() == 5 and w.storage_ring.used_slots() == 1, "落成扣的是戒中一枚入账营造匣")
 	_check(w.place_building("danlu", A) == null and w.casket_count() == 5, "占用格落位失败不扣匣")
@@ -263,7 +263,7 @@ func _test_save_and_migration(stalled: Array) -> void:
 	var migrated = SimWorld.new()
 	_check(migrated.restore_from_save_dict(old_raw) and migrated.casket_count() == 12 and migrated.pending_caskets == 0 and migrated.storage_ring.count("qi") == 101 and migrated.storage_ring.used_slots() == 3, "旧七版存档的独立营造匣余额迁入戒指原物，原库存两堆保留且不双计")
 	var migrated_save: Dictionary = migrated.to_save_dict()
-	_check(int(migrated_save["schema"]) == SimWorld.SAVE_SCHEMA and int(migrated_save["schema"]) == 11 and not migrated_save.has("creation_caskets") and int(migrated_save["storage_ring"][Defs.CASKET_OUTPUT]) == 12, "迁移后再存为新版单一账本")
+	_check(int(migrated_save["schema"]) == SimWorld.SAVE_SCHEMA and int(migrated_save["schema"]) == 12 and not migrated_save.has("creation_caskets") and int(migrated_save["storage_ring"][Defs.CASKET_OUTPUT]) == 12, "迁移后再存为新版单一账本")
 	var reloaded = SimWorld.new()
 	_check(reloaded.restore_from_save_dict(JSON.parse_string(JSON.stringify(migrated_save))) and reloaded.casket_count() == 12 and reloaded.pending_caskets == 0, "迁移结果再次往返仍为十二枚，无重复迁移")
 

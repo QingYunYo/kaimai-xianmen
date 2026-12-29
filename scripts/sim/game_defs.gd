@@ -31,6 +31,10 @@ const ZOOM_WHEEL_FACTOR := 1.15
 const XUANYIN_FIELD_ORIGIN := Vector2i(32, 10)
 const ZIXIA_FIELD_ORIGIN := Vector2i(27, 36)
 const RARE_FIELD_PERIOD_DAYS := 12
+# 初始青芽／赤阳野生田可连根起出；四株同草重种为可再次无损移址的迁植田。
+const TRANSPLANT_FIELD_ITEMS := {"qingya_field": "qingya_cao", "chiyang_field": "chiyang_hua"}
+const FIELD_UPROOT_RETURN := 6
+const TRANSPLANT_PLANT_COST := 4
 const LINGYAN_A_ORIGIN := Vector2i(30, 16)
 const QINGYA_FIELD_ORIGIN := Vector2i(24, 27)
 const LINGYAN_B_ORIGIN := Vector2i(44, 15)

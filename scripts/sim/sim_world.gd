@@ -8,7 +8,8 @@ const CASKET_RING_SCHEMA := 8
 const AUTO_RECRUIT_SCHEMA := 9
 const SITE_FOG_SCHEMA := 10
 const REALM_FOG_SCHEMA := 11
-const SAVE_SCHEMA := REALM_FOG_SCHEMA
+const TRANSPLANT_SCHEMA := 12
+const SAVE_SCHEMA := TRANSPLANT_SCHEMA
 const LEGACY_SAVE_SCHEMA := 2
 const WENDAO_LEGACY_SCHEMA := 3
 const WUXING_LEGACY_SCHEMA := 4
@@ -41,6 +42,7 @@ class Building:
 	var out_cursor: int = 0
 	var rotation_enabled: bool = false
 	var rotation_tier: int = -1
+	var transplanted: bool = false
 
 
 class Disciple:
@@ -86,6 +88,8 @@ var wendao_candidate: Dictionary = {}
 var wendao_stones: int = 0
 var wendao_rng_state: int = Defs.WENDAO_RNG_SEED
 var pending_wendao_refund: int = 0
+# 仅记录已起出的初始田，因此每块初始田最多被替代成一块可反复移址的迁植田。
+var uprooted_wild_fields: Dictionary = {}
 
 
 func _init() -> void:
@@ -140,6 +144,7 @@ func _reset_runtime() -> void:
 	wendao_stones = 0
 	wendao_rng_state = Defs.WENDAO_RNG_SEED
 	pending_wendao_refund = 0
+	uprooted_wild_fields.clear()
 
 
 func _add_fixed(kind: String, origin: Vector2i) -> Building:
@@ -839,6 +844,128 @@ func remove_building_at(origin: Vector2i) -> bool:
 		occupied.erase(cell)
 	buildings.erase(b)
 	return true
+
+
+func is_transplant_field_kind(kind: String) -> bool:
+	return Defs.TRANSPLANT_FIELD_ITEMS.has(kind)
+
+
+func is_original_wild_field(b) -> bool:
+	return b != null and buildings.has(b) and is_transplant_field_kind(str(b.kind)) and not b.transplanted
+
+
+func is_transplanted_wild_field(b) -> bool:
+	return b != null and buildings.has(b) and is_transplant_field_kind(str(b.kind)) and b.transplanted
+
+
+## 仅尚未重种的已起田：每种对应一块迁植名额，不因库存里另有灵草而增加。
+func pending_transplant_kinds() -> Array[String]:
+	var out: Array[String] = []
+	for kind in Defs.TRANSPLANT_FIELD_ITEMS.keys():
+		if uprooted_wild_fields.has(str(kind)) and not has_building_kind(str(kind)):
+			out.append(str(kind))
+	return out
+
+
+## 选中野生田时区分初始田与已迁植田；普通建筑、商铺灵圃和稀有灵圃均返回空串。
+func wild_field_action_at(origin: Vector2i) -> String:
+	var b = building_at(origin)
+	if b == null or not buildings.has(b) or not is_transplant_field_kind(str(b.kind)):
+		return ""
+	return "relocate" if b.transplanted else "uproot"
+
+
+func _wild_field_return_refund(b: Building) -> Dictionary:
+	var kind: String = str(b.kind)
+	var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS.get(kind, ""))
+	if item == "":
+		return {}
+	var refund: Dictionary = {}
+	# 尚未送出的已收获灵草随田一起回收，不把生长中的半轮折现。
+	_add_refund(refund, item, Defs.TRANSPLANT_PLANT_COST if b.transplanted else Defs.FIELD_UPROOT_RETURN)
+	for other in b.output_buf.keys():
+		_add_refund(refund, str(other), int(b.output_buf[other]))
+	return refund
+
+
+func field_uproot_refund(origin: Vector2i) -> Dictionary:
+	var b = building_at(origin)
+	if b == null or not buildings.has(b) or not is_transplant_field_kind(str(b.kind)):
+		return {}
+	return _wild_field_return_refund(b)
+
+
+func wild_field_uproot_block_reason(origin: Vector2i) -> String:
+	var b = building_at(origin)
+	if b == null or not buildings.has(b) or not is_transplant_field_kind(str(b.kind)):
+		return "not_field"
+	if is_realm_fogged(b.origin):
+		return "fogged"
+	if not storage_ring.can_add_many(_wild_field_return_refund(b)):
+		return "ring_full"
+	return ""
+
+
+## 整笔回收 6（初始田）或 4（迁植田）株，以及田内已产出的缓冲；不耗/不返营造匣。
+func uproot_wild_field(origin: Vector2i) -> bool:
+	if wild_field_uproot_block_reason(origin) != "":
+		return false
+	var b: Building = occupied.get(origin, null)
+	var refund: Dictionary = _wild_field_return_refund(b)
+	if not storage_ring.add_many(refund):
+		return false
+	var was_initial: bool = not b.transplanted
+	for cell in footprint_cells(b.kind, b.origin):
+		occupied.erase(cell)
+	buildings.erase(b)
+	if was_initial:
+		uprooted_wild_fields[str(b.kind)] = true
+	return true
+
+
+func can_sow_transplant_kind(kind: String) -> bool:
+	if not is_transplant_field_kind(kind) or not uprooted_wild_fields.has(kind) or has_building_kind(kind):
+		return false
+	return storage_ring.count(str(Defs.TRANSPLANT_FIELD_ITEMS[kind])) >= Defs.TRANSPLANT_PLANT_COST
+
+
+func sow_transplant_block_reason(kind: String, origin: Vector2i) -> String:
+	if not is_transplant_field_kind(kind):
+		return "not_field"
+	if not uprooted_wild_fields.has(kind):
+		return "not_uprooted"
+	if has_building_kind(kind):
+		return "already_planted"
+	if storage_ring.count(str(Defs.TRANSPLANT_FIELD_ITEMS[kind])) < Defs.TRANSPLANT_PLANT_COST:
+		return "need_herbs"
+	for cell in footprint_cells(kind, origin):
+		if not in_bounds(cell) or is_terrain_blocked(cell):
+			return "terrain"
+		if is_realm_fogged(cell):
+			return "fogged"
+		if occupied.has(cell) or belts.has(cell):
+			return "occupied"
+	return ""
+
+
+func can_sow_transplanted_field(kind: String, origin: Vector2i) -> bool:
+	return sow_transplant_block_reason(kind, origin) == ""
+
+
+## 以四株同草在原地种出迁植田；从首刻重新生长，不耗营造匣。
+func sow_transplanted_field(kind: String, origin: Vector2i):
+	if sow_transplant_block_reason(kind, origin) != "":
+		return null
+	var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS[kind])
+	if not storage_ring.take(item, Defs.TRANSPLANT_PLANT_COST):
+		return null
+	var b := _make_building(kind, origin)
+	b.transplanted = true
+	buildings.append(b)
+	for cell in footprint_cells(kind, origin):
+		occupied[cell] = b
+	events.append({"type": "wild_field_transplanted", "kind": kind, "origin": origin, "item": item, "spent": Defs.TRANSPLANT_PLANT_COST})
+	return b
 
 
 func assign_disciple(disciple_index: int, room) -> bool:
@@ -1739,7 +1866,7 @@ func _building_to_dict(b: Building) -> Dictionary:
 		"bonus_units": b.bonus_units,
 		"input_buf": b.input_buf.duplicate(true), "output_buf": b.output_buf.duplicate(true),
 		"total_produced": b.total_produced.duplicate(true), "occupant": b.occupant, "out_cursor": b.out_cursor,
-		"rotation_enabled": b.rotation_enabled, "rotation_tier": b.rotation_tier,
+		"rotation_enabled": b.rotation_enabled, "rotation_tier": b.rotation_tier, "transplanted": b.transplanted,
 	}
 
 
@@ -1767,8 +1894,12 @@ func to_save_dict() -> Dictionary:
 			"progress_ticks": d.progress_ticks, "breakthrough_ticks": d.breakthrough_ticks,
 			"breakthrough_stage": d.breakthrough_stage, "waiting_for_pill": d.waiting_for_pill,
 		})
+	var uprooted_out: Array = []
+	for kind in Defs.TRANSPLANT_FIELD_ITEMS.keys():
+		if uprooted_wild_fields.has(str(kind)):
+			uprooted_out.append(str(kind))
 	return {
-		"schema": SAVE_SCHEMA, "realm_fog_revealed": _rect_to_array(realm_fog_revealed),
+		"schema": SAVE_SCHEMA, "realm_fog_revealed": _rect_to_array(realm_fog_revealed), "uprooted_wild_fields": uprooted_out,
 		"elapsed_ticks": elapsed_ticks, "stats": stats.duplicate(true),
 		"sect_first_reserved": sect_first_reserved, "sect_first_breakthrough_done": sect_first_breakthrough_done,
 		"vein_progress": vein_progress, "vein_awake": vein_awake, "vein_wake_ticks": vein_wake_ticks,
@@ -1785,7 +1916,7 @@ func to_save_dict() -> Dictionary:
 
 func restore_from_save_dict(data: Dictionary) -> bool:
 	var schema: int = int(data.get("schema", -1))
-	if not [REALM_FOG_SCHEMA, SITE_FOG_SCHEMA, AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
+	if not [TRANSPLANT_SCHEMA, REALM_FOG_SCHEMA, SITE_FOG_SCHEMA, AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
 		return false
 	if schema >= WUXING_LEGACY_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
 		return false
@@ -1804,6 +1935,16 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 	var pending_caskets_saved: int = 0
 	var pending_wendao_saved: int = 0
 	var saved_fog_rect: Rect2i = Defs.REALM_FOG_RECTS[0]
+	var saved_uprooted: Array[String] = []
+	if schema >= TRANSPLANT_SCHEMA:
+		var uprooted_raw = data.get("uprooted_wild_fields", null)
+		if typeof(uprooted_raw) != TYPE_ARRAY:
+			return false
+		for raw_kind in uprooted_raw:
+			if typeof(raw_kind) != TYPE_STRING or not is_transplant_field_kind(str(raw_kind)) or saved_uprooted.has(str(raw_kind)):
+				_restore_failed()
+				return false
+			saved_uprooted.append(str(raw_kind))
 	if schema >= REALM_FOG_SCHEMA:
 		var fog_raw = data.get("realm_fog_revealed", null)
 		if typeof(fog_raw) != TYPE_ARRAY or fog_raw.size() != 4:
@@ -1864,6 +2005,8 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		_restore_failed()
 		return false
 	_reset_runtime()
+	for field_kind in saved_uprooted:
+		uprooted_wild_fields[field_kind] = true
 	if schema >= MANUAL_RECIPE_SCHEMA:
 		storage_ring.restore(data["storage_ring"], schema >= CASKET_RING_SCHEMA, ring_overcap)
 		if schema < CASKET_RING_SCHEMA:
@@ -2032,10 +2175,21 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		if legacy_added_fixed.has("__failed__"):
 			_restore_failed()
 			return false
-	for fixed_kind in ["lingyan_a", "lingyan_b", "quanyan", "qingya_field", "chiyang_field", "xuanyin_field", "zixia_field"]:
+	for fixed_kind in ["lingyan_a", "lingyan_b", "quanyan", "xuanyin_field", "zixia_field"]:
 		if not has_building_kind(fixed_kind):
 			_restore_failed()
 			return false
+	# 初始田未被起出时必须仍是那块初始田；起出后最多有一块替代它的迁植田（也可暂未重种）。
+	for field_kind in Defs.TRANSPLANT_FIELD_ITEMS.keys():
+		if not uprooted_wild_fields.has(str(field_kind)):
+			var found_initial: bool = false
+			for b in buildings:
+				if b.kind == str(field_kind) and not b.transplanted:
+					found_initial = true
+					break
+			if not found_initial:
+				_restore_failed()
+				return false
 	# 弟子：旧档固定两位；schema 4 起，名册可含从问道台入册的新弟子。
 	var fixed_count: int = Defs.DISCIPLE_DEFS.size()
 	var raw_disciples: Array = data["disciples"]
@@ -2190,28 +2344,41 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 
 func _restore_building(kind: String, origin: Vector2i, raw: Dictionary, schema: int) -> bool:
 	var def: Dictionary = Defs.BUILDING_KINDS[kind]
+	var transplanted: bool = false
+	if is_transplant_field_kind(kind) and schema >= TRANSPLANT_SCHEMA:
+		if typeof(raw.get("transplanted", null)) != TYPE_BOOL:
+			return false
+		transplanted = bool(raw["transplanted"])
+		if transplanted != uprooted_wild_fields.has(kind):
+			return false
 	if bool(def.get("fixed", false)):
 		if has_building_kind(kind):
 			return false
-		var canonical := Vector2i(-1, -1)
-		match kind:
-			"lingyan_a": canonical = Defs.LINGYAN_A_ORIGIN
-			"lingyan_b": canonical = Defs.LINGYAN_B_ORIGIN
-			"quanyan": canonical = Defs.VEIN_ORIGIN
-			"qingya_field": canonical = Defs.QINGYA_FIELD_ORIGIN
-			"chiyang_field": canonical = Defs.CHIYANG_FIELD_ORIGIN
-			"xuanyin_field": canonical = Defs.XUANYIN_FIELD_ORIGIN
-			"zixia_field": canonical = Defs.ZIXIA_FIELD_ORIGIN
-		var allowed: bool = origin == canonical
-		if Defs.LEGACY_FIXED_ORIGINS.has(kind):
-			allowed = allowed or origin == Vector2i(Defs.LEGACY_FIXED_ORIGINS[kind])
-		if not allowed:
-			return false
+		if transplanted:
+			# 迁植田可在任意合法已揭示的空地；后续通用校验负责边界、雾、地形和占格。
+			if schema < TRANSPLANT_SCHEMA:
+				return false
+		else:
+			var canonical := Vector2i(-1, -1)
+			match kind:
+				"lingyan_a": canonical = Defs.LINGYAN_A_ORIGIN
+				"lingyan_b": canonical = Defs.LINGYAN_B_ORIGIN
+				"quanyan": canonical = Defs.VEIN_ORIGIN
+				"qingya_field": canonical = Defs.QINGYA_FIELD_ORIGIN
+				"chiyang_field": canonical = Defs.CHIYANG_FIELD_ORIGIN
+				"xuanyin_field": canonical = Defs.XUANYIN_FIELD_ORIGIN
+				"zixia_field": canonical = Defs.ZIXIA_FIELD_ORIGIN
+			var allowed: bool = origin == canonical
+			if Defs.LEGACY_FIXED_ORIGINS.has(kind):
+				allowed = allowed or origin == Defs.LEGACY_FIXED_ORIGINS[kind]
+			if not allowed:
+				return false
 	elif not can_build(kind) and not (kind == "julingshi" and sect_first_breakthrough_done):
 		return false
 	if kind == "julingshi" and not sect_first_breakthrough_done:
 		return false
 	var b := _make_building(kind, origin)
+	b.transplanted = transplanted
 	for cell in footprint_cells(kind, origin):
 		if not in_bounds(cell) or is_terrain_blocked(cell) or occupied.has(cell) or belts.has(cell):
 			return false

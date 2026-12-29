@@ -627,3 +627,20 @@ hint.wendao_capacity_unpaid,问道台候补%s（%s）正候缘，但炼气名额
 hud.ring.pending_refund,另有 %d 枚问道旧档退款灵石待入；腾出一格后会自动收入储物戒。
 toast.wendao_refund_waiting,旧档问道保底已退回 %d 枚灵石；储物戒已满，待腾出空位后自动入戒。
 hud.ring.used_pending_refund,已用 %d/%d 格，待入 %d 灵石
+hud.wild.uproot_button,起出并备种（回收 %d 株）
+hud.wild.relocate_button,起出换位（回收 %d 株）
+hud.wild.pending_button,待重种·%s（戒内 %d 株，耗 %d）
+hud.wild.pending_tip,为已起出的原田另选可见空地重种，耗 %s×%d；不耗营造匣。
+hud.desc.wild_initial,初始野生田：可起出，基础回收 %d 株%s（未送出的已收缓冲一并入戒；未成熟进度不折现），并获一块同草迁植名额，可耗 %d 株同草另址重种。
+hud.desc.wild_transplanted,迁植田：可再次起出换位，回收 %s×%d（含已收缓冲）；在可见空地重种耗 %d 株同草，生长从头开始。
+hud.desc.wild_rule,迁植田保持野生田的生长周期与产出上限，不享受木灵根气运或驻派加速，不耗营造匣。
+hint.transplant_site,正在为%s选新址：在已揭示的空地左键种下，耗 %d 株同草；右键可取消，之后可从底部待重种栏继续。
+toast.wild_field_uprooted,已起出%s：%s×%d 已收入储物戒（含已收缓冲）；请耗 4 株同草在可见空地重种。
+toast.wild_field_sowed,已在所选空地耗 %d 株%s重种%s，生长从头开始；迁植田可再次起出换位。
+toast.wild_uproot_ring_full,储物戒已满，无法起出灵田；田块、生长进度与产出均未改变。请先腾出至少一格。
+toast.wild_sow_occupied,此处已有建筑或灵渠，不能种下；四株同草未扣除。
+toast.wild_sow_terrain,此处是不可种植的地形，四株同草未扣除。
+toast.wild_sow_fogged,墨雾未散，不能在此重种；四株同草未扣除。
+toast.wild_sow_need_herbs,储物戒中的%s不足 %d 株，未种下；普通库存或未起出的原田不能凭空增加迁植田。
+toast.wild_no_pending,%s没有待重种的迁植名额；未起出原田不能直接迁植。
+toast.wild_use_panel,野生灵田不能直接拆除。请左键选中灵田，再用右侧的起出或换位按钮；原田需耗四株同草另址重种。

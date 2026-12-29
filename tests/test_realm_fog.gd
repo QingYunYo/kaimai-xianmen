@@ -107,7 +107,7 @@ func _jindan_breakthrough(w, room) -> bool:
 
 func _test_opening_domain() -> void:
 	var w = SimWorld.new()
-	_check(SimWorld.REALM_FOG_SCHEMA == 11 and SimWorld.SAVE_SCHEMA == 11 and SimWorld.SITE_FOG_SCHEMA == 10, "whole-world fog advances current saves to schema 11 and keeps schema 10 as a legacy reader")
+	_check(SimWorld.REALM_FOG_SCHEMA == 11 and SimWorld.SAVE_SCHEMA == 12 and SimWorld.SITE_FOG_SCHEMA == 10, "whole-world fog uses schema 11 and keeps schema 10 as a legacy reader; transplant advances current saves to 12")
 	for i in 3:
 		_check(Defs.REALM_FOG_RECTS[i] == [START, MID, WHOLE][i], "stage %d has its configured concentric extent" % i)
 	var rect: Rect2i = w.realm_fog_rect()
@@ -168,7 +168,7 @@ func _test_opening_domain() -> void:
 		var b = w.building_at(_origin(HIDDEN[i]))
 		_check(b.progress_ticks == int(hidden_progress[i][0]) and not b.crafting and b.total_produced == hidden_progress[i][2] and b.output_buf == hidden_progress[i][3] and b.input_buf == hidden_progress[i][4], "fogged %s does not advance production or silently collect inputs" % HIDDEN[i])
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved["schema"]) == 11 and saved["realm_fog_revealed"] == [22, 14, 20, 20] and not saved.has("sealed_fields"), "opening save explicitly records semantic revealed rectangle")
+	_check(int(saved["schema"]) == 12 and saved["realm_fog_revealed"] == [22, 14, 20, 20] and not saved.has("sealed_fields"), "opening save explicitly records semantic revealed rectangle")
 	var loaded = SimWorld.new()
 	_check(loaded.restore_from_save_dict(saved) and loaded.realm_fog_rect() == START and loaded.realm_fog_rank() == 0, "opening rectangle round-trips through strict schema 11")
 
@@ -333,7 +333,7 @@ func _test_legacy_migration() -> void:
 	_check(xu != null and zi != null and migrated.is_realm_fogged(xu.origin) and migrated.is_realm_fogged(zi.origin), "missing rare fields are added for future reveal but remain under fog before foundation")
 	_check(not START.has_point(xu.origin) and not START.has_point(zi.origin) and xu.origin != zi.origin, "migration reserves missing fields outside the opening domain without overlap")
 	var upgraded: Dictionary = migrated.to_save_dict()
-	_check(int(upgraded["schema"]) == 11 and upgraded["realm_fog_revealed"] == [17, 14, 32, 20] and not upgraded.has("sealed_fields"), "migrated old world writes explicit schema 11 rectangle and drops site-only fog fields")
+	_check(int(upgraded["schema"]) == 12 and upgraded["realm_fog_revealed"] == [17, 14, 32, 20] and not upgraded.has("sealed_fields"), "migrated old world writes explicit schema 12 rectangle and drops site-only fog fields")
 	var loaded = SimWorld.new()
 	_check(loaded.restore_from_save_dict(upgraded) and loaded.realm_fog_rect() == LEGACY_RECT and loaded.belts.has(old_belt) and loaded.building_at(xu.origin) != null and loaded.building_at(zi.origin) != null, "migrated layout survives a second save/load without moving or duplicating fields")
 	var room = _first_breakthrough(migrated)

@@ -20,6 +20,8 @@ const TestCasketLedger := preload("res://tests/test_casket_ledger.gd")
 const TestCalendar := preload("res://tests/test_calendar.gd")
 const TestWendaoAuto := preload("res://tests/test_wendao_auto.gd")
 const TestRealmFog := preload("res://tests/test_realm_fog.gd")
+const TestTransplant := preload("res://tests/test_transplant.gd")
+const TestTransplantUI := preload("res://tests/test_transplant_ui.gd")
 
 
 func _initialize() -> void:
@@ -47,6 +49,8 @@ func _run() -> void:
 	suites.append(TestCalendar.new())
 	suites.append(TestWendaoAuto.new())
 	suites.append(TestRealmFog.new())
+	suites.append(TestTransplant.new())
+	suites.append(TestTransplantUI.new())
 	var failed: int = 0
 	var total_passed: int = 0
 	var selected: PackedStringArray = OS.get_environment("KAISHAN_TEST_SUITES").split(",", false)

@@ -79,6 +79,7 @@ var _ui_scale_root: Control = null
 var _applying_art_pack: bool = false
 
 var tool_id: String = ""
+var transplant_kind: String = ""
 var selected = null
 var paused: bool = false
 var speed: int = 1
@@ -148,6 +149,8 @@ func _ready() -> void:
 	hud.station_requested.connect(_on_hud_station)
 	hud.rotation_requested.connect(_on_hud_rotation)
 	hud.ring_return_requested.connect(_on_hud_ring_return)
+	hud.wild_field_action_requested.connect(_on_hud_wild_field_action)
+	hud.transplant_resume_requested.connect(_on_hud_transplant_resume)
 	hud.card_acknowledged.connect(_on_card_acknowledged)
 	hud.overview_requested.connect(_toggle_overview)
 	hud.overview_exit_requested.connect(_on_overview_exit_requested)
@@ -438,6 +441,7 @@ func _notify_save_failure() -> void:
 
 func _reset_interaction_state() -> void:
 	tool_id = ""
+	transplant_kind = ""
 	selected = null
 	_dragging_belt = false
 	_drag_prev_tile = Vector2i(-1, -1)
@@ -455,6 +459,7 @@ func _reset_interaction_state() -> void:
 		hud.set_overview_active(false)
 	if view != null:
 		view.tool_id = ""
+		view.transplant_kind = ""
 		view.hover_tile = Vector2i(-1, -1)
 		view.selected = null
 		view.demolish_mode = false
@@ -696,6 +701,7 @@ func _hide_gameplay() -> void:
 	if view != null:
 		view.visible = false
 		view.tool_id = ""
+		view.transplant_kind = ""
 		view.hover_tile = Vector2i(-1, -1)
 		view.demolish_mode = false
 		view.demolish_box = Rect2i()
@@ -1092,7 +1098,7 @@ func _refresh_hud() -> void:
 	if selected != null and not world.buildings.has(selected):
 		selected = null
 	_sync_locale()
-	hud.refresh(world, selected, _compute_hint(), tool_id, 0 if paused else speed)
+	hud.refresh(world, selected, _compute_hint(), tool_id, 0 if paused else speed, transplant_kind)
 
 
 ## 游戏内 F9：墨青包重载到临时实例；失败保留旧画面并提示，不进入错误页、不碰其他美术包。
@@ -1114,6 +1120,8 @@ func _reload_art() -> bool:
 func _compute_hint() -> String:
 	if world == null:
 		return ""
+	if transplant_kind != "":
+		return Loc.tf("hint.transplant_site", [Defs.building_name(transplant_kind), Defs.TRANSPLANT_PLANT_COST])
 	for d in world.disciples:
 		if d.phase == "breaking":
 			var next_realm: String = str(Defs.cultivation_rule(d.realm_tier).get("next_realm", ""))
@@ -1309,7 +1317,7 @@ func _handle_key(key: InputEventKey) -> void:
 		elif flow == Flow.PLAYING:
 			if hud.close_active_book():
 				pass
-			elif _demolish_mode or tool_id != "" or selected != null or _demolish_press_active:
+			elif _demolish_mode or tool_id != "" or transplant_kind != "" or selected != null or _demolish_press_active:
 				_cancel_mouse_mode()
 			else:
 				_open_pause_menu()
@@ -1363,6 +1371,9 @@ func _set_tool(id: String) -> void:
 	if _demolish_mode:
 		_exit_demolish_mode()
 	tool_id = id
+	transplant_kind = ""
+	if view != null:
+		view.transplant_kind = ""
 	_dragging_belt = false
 	_drag_prev_tile = Vector2i(-1, -1)
 	_last_placed_belt_tile = Vector2i(-1, -1)
@@ -1388,6 +1399,25 @@ func _on_left_click_tile(tile: Vector2i) -> void:
 	if hb != null and world.is_building_locked(hb):
 		selected = null
 		hud.show_toast(_locked_hint_for(str(hb.kind)))
+		return
+	if transplant_kind != "":
+		if hb != null:
+			hud.show_toast(Loc.t("toast.wild_sow_occupied"))
+			return
+		var sow_reason: String = world.sow_transplant_block_reason(transplant_kind, tile)
+		if sow_reason != "":
+			hud.show_toast(_transplant_block_text(transplant_kind, sow_reason))
+			return
+		var sowed = world.sow_transplanted_field(transplant_kind, tile)
+		if sowed != null:
+			var sowed_kind: String = transplant_kind
+			transplant_kind = ""
+			if view != null:
+				view.transplant_kind = ""
+				view._spawn_fx("tap", Vector2(tile) * Defs.TILE + Vector2(8, 8))
+			selected = sowed
+			hud.show_toast(Loc.tf("toast.wild_field_sowed", [Defs.TRANSPLANT_PLANT_COST, Defs.item_name(str(Defs.TRANSPLANT_FIELD_ITEMS[sowed_kind])), Defs.building_name(sowed_kind)]))
+			_refresh_hud()
 		return
 	if tool_id == "":
 		selected = hb
@@ -1434,6 +1464,7 @@ func _handle_right_click() -> void:
 func _cancel_mouse_mode() -> void:
 	_exit_demolish_mode()
 	tool_id = ""
+	transplant_kind = ""
 	selected = null
 	_dragging_belt = false
 	_drag_prev_tile = Vector2i(-1, -1)
@@ -1441,6 +1472,7 @@ func _cancel_mouse_mode() -> void:
 	_pan_dragging = false
 	if view != null:
 		view.tool_id = ""
+		view.transplant_kind = ""
 		view.selected = null
 
 
@@ -1468,12 +1500,14 @@ func _toggle_demolish_mode() -> void:
 	_demolish_start_tile = Vector2i(-1, -1)
 	_demolish_current_tile = Vector2i(-1, -1)
 	tool_id = ""
+	transplant_kind = ""
 	selected = null
 	_dragging_belt = false
 	_drag_prev_tile = Vector2i(-1, -1)
 	_last_placed_belt_tile = Vector2i(-1, -1)
 	if view != null:
 		view.tool_id = ""
+		view.transplant_kind = ""
 		view.selected = null
 		view.demolish_mode = true
 		view.demolish_box = Rect2i()
@@ -1582,6 +1616,10 @@ func _demolish_single_tile(tile: Vector2i) -> bool:
 		return false
 	var hb = world.building_at(tile)
 	if hb != null:
+		if world.wild_field_action_at(tile) != "":
+			if hud != null:
+				hud.show_toast(Loc.t("toast.wild_use_panel"))
+			return false
 		if world.is_building_locked(hb):
 			if hud != null:
 				hud.show_toast(_locked_hint_for(str(hb.kind)))
@@ -1893,9 +1931,13 @@ func _update_hover() -> void:
 	_hover_tile = tt
 	view.hover_tile = tt
 	view.tool_id = tool_id if is_world_interactive() else ""
+	view.transplant_kind = transplant_kind if is_world_interactive() else ""
 	view.selected = selected
 	if tt != Vector2i(-1, -1):
-		view.hover_footprint = Vector2i(Defs.BUILDING_KINDS[tool_id]["size"]) if tool_id != "" and tool_id != "belt" and Defs.BUILDING_KINDS.has(tool_id) else Vector2i.ONE
+		if transplant_kind != "" and Defs.BUILDING_KINDS.has(transplant_kind):
+			view.hover_footprint = Vector2i(Defs.BUILDING_KINDS[transplant_kind]["size"])
+		else:
+			view.hover_footprint = Vector2i(Defs.BUILDING_KINDS[tool_id]["size"]) if tool_id != "" and tool_id != "belt" and Defs.BUILDING_KINDS.has(tool_id) else Vector2i.ONE
 	else:
 		view.hover_footprint = Vector2i.ONE
 
@@ -1910,6 +1952,69 @@ func _on_hud_tool_selected(tid: String) -> void:
 		_set_tool("")
 	else:
 		_set_tool(tid)
+
+
+func _begin_transplant(kind: String) -> void:
+	if not is_world_interactive() or world == null:
+		return
+	if not world.can_sow_transplant_kind(kind):
+		hud.show_toast(_transplant_block_text(kind, "need_herbs"))
+		return
+	if _demolish_mode:
+		_exit_demolish_mode()
+	tool_id = ""
+	transplant_kind = kind
+	selected = null
+	_dragging_belt = false
+	_drag_prev_tile = Vector2i(-1, -1)
+	_last_placed_belt_tile = Vector2i(-1, -1)
+	if view != null:
+		view.tool_id = ""
+		view.transplant_kind = kind
+		view.selected = null
+	_refresh_hud()
+
+
+func _transplant_block_text(kind: String, reason: String) -> String:
+	var building: String = Defs.building_name(kind)
+	var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS.get(kind, ""))
+	match reason:
+		"need_herbs":
+			return Loc.tf("toast.wild_sow_need_herbs", [Defs.item_name(item), Defs.TRANSPLANT_PLANT_COST])
+		"occupied":
+			return Loc.t("toast.wild_sow_occupied")
+		"terrain":
+			return Loc.t("toast.wild_sow_terrain")
+		"fogged":
+			return _fog_hint()
+		"already_planted", "not_uprooted", "not_field":
+			return Loc.tf("toast.wild_no_pending", [building])
+		_:
+			return Loc.t("toast.wild_uproot_ring_full")
+
+
+func _on_hud_wild_field_action(kind: String, origin: Vector2i, action: String) -> void:
+	if not is_world_interactive() or world == null:
+		return
+	var field = world.building_at(origin)
+	if field == null or str(field.kind) != kind or world.wild_field_action_at(origin) != action:
+		return
+	var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS.get(kind, ""))
+	var before: Dictionary = world.field_uproot_refund(origin)
+	var returned: int = int(before.get(item, 0))
+	if not world.uproot_wild_field(origin):
+		hud.show_toast(_transplant_block_text(kind, world.wild_field_uproot_block_reason(origin)))
+		return
+	if selected == field:
+		selected = null
+	if view != null:
+		view._spawn_fx("remove", Vector2(origin) * Defs.TILE + Vector2(8, 8))
+	hud.show_toast(Loc.tf("toast.wild_field_uprooted", [Defs.building_name(kind), Defs.item_name(item), returned]))
+	_begin_transplant(kind)
+
+
+func _on_hud_transplant_resume(kind: String) -> void:
+	_begin_transplant(kind)
 
 
 func _on_hud_speed_selected(s: int) -> void:

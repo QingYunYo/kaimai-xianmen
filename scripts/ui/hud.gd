@@ -14,6 +14,8 @@ signal card_acknowledged(card_id: String)
 signal overview_requested()
 signal overview_exit_requested()
 signal ring_return_requested(item_id: String)
+signal wild_field_action_requested(kind: String, origin: Vector2i, action: String)
+signal transplant_resume_requested(kind: String)
 
 const Defs := preload("res://scripts/sim/game_defs.gd")
 const Loc := preload("res://scripts/i18n.gd")
@@ -80,6 +82,12 @@ var _wendao_box: VBoxContainer
 var _wendao_candidate_label: Label
 var _wendao_stones_label: Label
 var _wendao_note: Label
+var _wild_box: VBoxContainer
+var _wild_action_button: Button
+var _wild_note: Label
+var _transplant_toolbar: HBoxContainer
+var _transplant_buttons: Dictionary = {}
+var _transplant_active_kind: String = ""
 var _rotation_box: VBoxContainer
 var _rotation_title: Label
 var _rotation_targets: HBoxContainer
@@ -212,6 +220,8 @@ func _fit_guide_scroll() -> void:
 	var max_height: float = maxf(40.0, _root.size.y - 56.0)
 	if _toolbar != null and _toolbar.visible:
 		var toolbar_top: float = _toolbar.get_global_rect().position.y
+		if _transplant_toolbar != null and _transplant_toolbar.visible:
+			toolbar_top = minf(toolbar_top, _transplant_toolbar.get_global_rect().position.y)
 		var book_top: float = _guide_book.get_global_rect().position.y
 		var above_toolbar: float = (toolbar_top - GUIDE_TOOLBAR_GAP - book_top) / _ui_scale - GUIDE_BOOK_PAD_V * 2.0
 		max_height = minf(max_height, maxf(40.0, above_toolbar))
@@ -489,6 +499,27 @@ func _build_toolbar() -> void:
 		hbox.add_child(btn)
 		_tool_buttons[str(tid)] = btn
 		idx += 1
+	_transplant_toolbar = HBoxContainer.new()
+	_transplant_toolbar.name = "TransplantBar"
+	_root.add_child(_transplant_toolbar)
+	_transplant_toolbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_transplant_toolbar.offset_left = -180.0
+	_transplant_toolbar.offset_right = 180.0
+	_transplant_toolbar.offset_top = -69.0
+	_transplant_toolbar.offset_bottom = -43.0
+	_transplant_toolbar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_transplant_toolbar.add_theme_constant_override("separation", 4)
+	_transplant_toolbar.visible = false
+	for kind in Defs.TRANSPLANT_FIELD_ITEMS.keys():
+		var tb := Button.new()
+		tb.name = "Transplant_" + str(kind)
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.custom_minimum_size = Vector2(172.0, 24.0)
+		tb.add_theme_font_size_override("font_size", 10)
+		tb.pressed.connect(_on_transplant_resume_pressed.bind(str(kind)))
+		_transplant_toolbar.add_child(tb)
+		_transplant_buttons[str(kind)] = tb
+
 	_layout_toolbar()
 
 
@@ -719,6 +750,28 @@ func _build_selection_panel() -> void:
 	_wendao_note.add_theme_color_override("font_color", Defs.COL_TEXT_DIM)
 	_wendao_note.text = Loc.t("hud.wendao.note")
 	_wendao_box.add_child(_wendao_note)
+
+	_wild_box = VBoxContainer.new()
+	_wild_box.name = "WildFieldActions"
+	_wild_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wild_box.add_theme_constant_override("separation", 4)
+	_wild_box.visible = false
+	vbox.add_child(_wild_box)
+	_wild_action_button = Button.new()
+	_wild_action_button.name = "WildActionButton"
+	_wild_action_button.focus_mode = Control.FOCUS_NONE
+	_wild_action_button.custom_minimum_size = Vector2(190.0, 26.0)
+	_wild_action_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wild_action_button.add_theme_font_size_override("font_size", 11)
+	_wild_action_button.pressed.connect(_on_wild_action_pressed)
+	_wild_box.add_child(_wild_action_button)
+	_wild_note = Label.new()
+	_wild_note.name = "WildActionNote"
+	_wild_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wild_note.custom_minimum_size = Vector2(190.0, 0.0)
+	_wild_note.add_theme_font_size_override("font_size", 10)
+	_wild_note.add_theme_color_override("font_color", Defs.COL_GOLD)
+	_wild_box.add_child(_wild_note)
 
 	_wuxing_box = VBoxContainer.new()
 	_wuxing_box.name = "WuxingActions"
@@ -1174,10 +1227,21 @@ func _apply_static_texts() -> void:
 func _layout_toast() -> void:
 	if _toast == null or _root == null:
 		return
-	# 贴在右侧地图上方，不压住左侧展开的手札；宽度固定让长回执可预期换行。
+	# 默认贴右上方且让开手札；两侧面板都开着时收拢到其间的地图上部，不盖住按钮或状态。
 	var width: float = minf(TOAST_MAX_WIDTH, maxf(120.0, _root.size.x - TOAST_EDGE_MARGIN * 2.0))
-	_toast.offset_left = -(width + TOAST_EDGE_MARGIN)
-	_toast.offset_right = -TOAST_EDGE_MARGIN
+	var right_offset: float = -TOAST_EDGE_MARGIN
+	if _sel_panel != null and _sel_scroll != null and _sel_panel.is_visible_in_tree() and _sel_scroll.is_visible_in_tree():
+		var root_left: float = _root.get_global_rect().position.x
+		var sel_left: float = (_sel_scroll.get_global_rect().position.x - root_left) / _ui_scale
+		var gap_width: float = sel_left - TOAST_EDGE_MARGIN * 2.0
+		if _guide_book != null and _guide_book.is_visible_in_tree():
+			var guide_right: float = (_guide_book.get_global_rect().end.x - root_left) / _ui_scale
+			gap_width = sel_left - TOAST_EDGE_MARGIN - maxf(TOAST_EDGE_MARGIN, guide_right + TOAST_EDGE_MARGIN)
+		if gap_width >= 120.0:
+			width = minf(width, gap_width)
+			right_offset = sel_left - TOAST_EDGE_MARGIN - _root.size.x
+	_toast.offset_left = right_offset - width
+	_toast.offset_right = right_offset
 	_toast.offset_top = TOAST_TOP_OFFSET
 	var font: Font = _toast.get_theme_font("font")
 	var font_size: int = _toast.get_theme_font_size("font_size")
@@ -1207,6 +1271,7 @@ func toggle_guide() -> void:
 			_codex_panel.visible = false
 			close_ring_panel()
 	_sync_book_controls()
+	_layout_toast()
 
 
 func _on_overview_pressed() -> void:
@@ -1288,9 +1353,10 @@ func _guide_context_key() -> String:
 	return "%s:%s" % [str(world.get_instance_id()), _guide_goal_id]
 
 
-func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) -> void:
+func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int, transplant_kind: String = "") -> void:
 	world = w
 	_speed_state = speed_state
+	_transplant_active_kind = transplant_kind
 	if _locale_cache != Loc.get_locale():
 		_apply_static_texts()
 	_guide_hint = hint_text
@@ -1314,7 +1380,9 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		_actions_note.visible = false
 		_building_actions.visible = false
 		_wendao_box.visible = false
+		_wild_box.visible = false
 		_wuxing_box.visible = false
+		_transplant_toolbar.visible = false
 		_ring_selected = null
 		if _ring_panel != null:
 			_ring_panel.visible = false
@@ -1323,6 +1391,7 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		if _card_panel != null:
 			_card_panel.visible = false
 		_sync_book_controls()
+		_layout_toast()
 		return
 	_casket_label.text = Loc.tf("hud.caskets", [w.casket_count()])
 	_casket_label.tooltip_text = Loc.t("hud.caskets_hint")
@@ -1370,6 +1439,7 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		tb.visible = w.can_build(str(tid))
 		tb.modulate = Color(1.0, 0.86, 0.55) if str(tid) == current_tool else Color(1.0, 1.0, 1.0)
 	_layout_toolbar()
+	_refresh_transplant_bar(w)
 	var g: Dictionary = w.current_guide()
 	if g.is_empty():
 		_guide_goal_id = ""
@@ -1431,7 +1501,9 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 		_building_actions.visible = false
 		_rotation_box.visible = false
 		_wendao_box.visible = false
+		_wild_box.visible = false
 		_wuxing_box.visible = false
+		_layout_toast()
 		return
 	_sel_panel.visible = true
 	_sel_scroll.visible = true
@@ -1539,10 +1611,62 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int) 
 	_wendao_box.visible = sel.kind == Defs.WENDAO_KIND
 	if _wendao_box.visible:
 		_refresh_wendao_panel(w, sel)
+	_refresh_wild_field_panel(w, sel)
 	_wuxing_box.visible = w.wuxing_unlocked() and _wuxing_applies(sel)
 	if _wuxing_box.visible:
 		_refresh_wuxing_panel(w, sel)
 	_queue_sel_scroll_fit()
+	_layout_toast()
+
+
+func _refresh_transplant_bar(w) -> void:
+	var any_pending: bool = false
+	for kind in Defs.TRANSPLANT_FIELD_ITEMS.keys():
+		var tb: Button = _transplant_buttons.get(str(kind), null)
+		if tb == null:
+			continue
+		var pending: bool = w.pending_transplant_kinds().has(str(kind))
+		tb.visible = pending
+		any_pending = any_pending or pending
+		if not pending:
+			continue
+		var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS[kind])
+		tb.text = Loc.tf("hud.wild.pending_button", [Defs.building_name(str(kind)), w.storage_ring.count(item), Defs.TRANSPLANT_PLANT_COST])
+		tb.modulate = Color(1.0, 0.86, 0.55) if _transplant_active_kind == str(kind) else Color(1.0, 1.0, 1.0)
+		tb.tooltip_text = Loc.tf("hud.wild.pending_tip", [Defs.item_name(item), Defs.TRANSPLANT_PLANT_COST])
+	_transplant_toolbar.visible = any_pending
+
+
+func _refresh_wild_field_panel(w, sel) -> void:
+	var action: String = w.wild_field_action_at(sel.origin)
+	_wild_box.visible = action != ""
+	if not _wild_box.visible:
+		return
+	var kind: String = str(sel.kind)
+	var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS[kind])
+	var base_return: int = Defs.TRANSPLANT_PLANT_COST if bool(sel.transplanted) else Defs.FIELD_UPROOT_RETURN
+	_wild_action_button.disabled = false
+	_wild_action_button.modulate = Color(1.0, 0.86, 0.55)
+	if action == "relocate":
+		_wild_action_button.text = Loc.tf("hud.wild.relocate_button", [base_return])
+		_wild_note.text = Loc.tf("hud.desc.wild_transplanted", [Defs.item_name(item), base_return, Defs.TRANSPLANT_PLANT_COST])
+	else:
+		_wild_action_button.text = Loc.tf("hud.wild.uproot_button", [base_return])
+		_wild_note.text = Loc.tf("hud.desc.wild_initial", [base_return, Defs.item_name(item), Defs.TRANSPLANT_PLANT_COST])
+	_wild_action_button.tooltip_text = _wild_note.text
+
+
+func _on_wild_action_pressed() -> void:
+	if world == null or _ring_selected == null:
+		return
+	var action: String = world.wild_field_action_at(_ring_selected.origin)
+	if action == "":
+		return
+	wild_field_action_requested.emit(str(_ring_selected.kind), _ring_selected.origin, action)
+
+
+func _on_transplant_resume_pressed(kind: String) -> void:
+	transplant_resume_requested.emit(kind)
 
 
 func _refresh_rotation_panel(w, sel) -> void:
@@ -2019,6 +2143,8 @@ func _describe(b, w) -> Dictionary:
 		status = Loc.tf("hud.desc.wild_progress", [mini(grow_pct, 100), Defs.item_name(out_id), int(b.output_buf.get(out_id, 0))])
 		lines.append(Loc.tf("hud.desc.wild_buffer", [Defs.item_name(out_id), int(b.output_buf.get(out_id, 0)), Defs.OUTPUT_BUFFER_CAP]))
 		lines.append(Loc.tf("hud.desc.wild_total", [Defs.item_name(out_id), int(b.total_produced.get(out_id, 0))]))
+		if Defs.TRANSPLANT_FIELD_ITEMS.has(str(b.kind)):
+			lines.append(Loc.t("hud.desc.wild_rule"))
 		color = Defs.COL_OK
 	elif cat == "machine":
 		var rid: String = str(b.active_recipe_id) if b.crafting and str(b.active_recipe_id) != "" else str(b.recipe_id)

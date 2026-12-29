@@ -101,6 +101,20 @@ func take_one(item: String) -> bool:
 	return true
 
 
+## 重种整笔消耗；库存不足时不改戒指。
+func take(item: String, amount: int) -> bool:
+	if amount <= 0:
+		return false
+	var have: int = count(item)
+	if have < amount:
+		return false
+	if have == amount:
+		items.erase(item)
+	else:
+		items[item] = have - amount
+	return true
+
+
 func to_save() -> Dictionary:
 	return items.duplicate(true)
 
