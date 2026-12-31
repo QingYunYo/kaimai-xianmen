@@ -331,7 +331,7 @@ func _test_second_disciple() -> void:
 	_check(room2 != null and int(_w.casket_count()) == 10, "第二室再扣一匣")
 	var d = _w.disciples[1]
 	_check(_w.assign_disciple(1, room2), "次徒入第二室")
-	_w.place_belt(Vector2i(37, 21), Vector2i.RIGHT)
+	_w.place_belt(Vector2i(37, 21), Vector2i.UP)
 	room2.input_buf["juqi_dan"] = 12
 	guard = 0
 	while d.cultivation < 100 and guard < 1500:
@@ -383,9 +383,15 @@ func _test_full_playthrough() -> void:
 		routes[Vector2i(x, 22)] = Vector2i.LEFT
 	for y in range(24, 27):
 		routes[Vector2i(34, y)] = Vector2i.DOWN
+	var turns: Dictionary = {
+		Vector2i(34, 16): "left", Vector2i(34, 18): "right",
+		Vector2i(35, 21): "left", Vector2i(34, 21): "right",
+		Vector2i(25, 29): "right", Vector2i(32, 29): "right", Vector2i(32, 23): "left",
+		Vector2i(40, 28): "right", Vector2i(40, 22): "right",
+	}
 	var laid: int = 0
 	for tile in routes.keys():
-		if _w.place_belt(tile, routes[tile]):
+		if _w.place_belt(tile, routes[tile], str(turns.get(tile, "straight"))):
 			laid += 1
 	_check(laid == 39 and _w.belts.size() == 39 and _w.casket_count() == 3, "开局只在20×20内铺好三十九格灵渠，不耗营造匣: %d" % laid)
 	_check(_w.assign_disciple(0, room), "首位弟子入室，掌门遗丹尚待修为圆满")
@@ -806,7 +812,7 @@ func _test_m3_alpha() -> void:
 	zhuji_d.buffer_level = 0
 	zhuji_d.progress_ticks = 0
 	var belt_cell := Vector2i(37, 21)
-	_check(_w.place_belt(belt_cell, Vector2i.RIGHT), "修炼室旁铺一段灵渠可送入筑基丹药")
+	_check(_w.place_belt(belt_cell, Vector2i.UP), "修炼室旁铺一段灵渠可送入筑基丹药")
 	room.input_buf["juqi_dan"] = 2
 	var delivered := 0
 	var guard := 0
@@ -869,7 +875,7 @@ func _test_m3_alpha() -> void:
 	_check(zhuji_d.waiting_for_pill and zhuji_d.phase == "idle" and int(_w.stats.get("ningjin_dan_consumed", 0)) == 0, "筑基圆满但无凝金丹时只标记候丹，不偷结丹")
 	var wait_before := JSON.stringify(_w.to_save_dict())
 	_check(Advisor.diagnose(_w, room).get("code", "") == "cultivation_needs_breakthrough" and JSON.stringify(_w.to_save_dict()) == wait_before, "候丹诊断只读，不改修为或破境丹槽")
-	_check(_w.place_belt(Vector2i(37, 21), Vector2i.RIGHT), "候丹场景铺设送丹邻渠")
+	_check(_w.place_belt(Vector2i(37, 21), Vector2i.UP), "候丹场景铺设送丹邻渠")
 	_w.belts[Vector2i(37, 21)].item = "ningjin_dan"
 	_tick()
 	_check(zhuji_d.phase == "breaking" and not zhuji_d.waiting_for_pill and int(room.input_buf.get("ningjin_dan", 0)) == 0, "邻渠送入的凝金丹被专用槽接收并在同息用于启动结丹")

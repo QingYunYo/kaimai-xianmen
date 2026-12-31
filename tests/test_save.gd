@@ -164,7 +164,7 @@ func _test_roundtrip_rich_world() -> void:
 	_check(r.pending_cards.size() == 1 and str(r.pending_cards[0]["id"]) == "honor:second:1", "pending honor card survives save")
 	_check(r.vein_progress == 7 and not r.vein_awake and r.zhuji_stock == 0, "vein progress persists")
 	_check(SaveSystem.read_slot(TEST_DIR, "manual_2")["world"].has("schema"), "read_slot returns a schema-tagged world snapshot")
-	_check(int(info["world"]["schema"]) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 13, "world schema matches current definition 13")
+	_check(int(info["world"]["schema"]) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 14, "world schema matches current definition 14")
 	_check(before.has("realm_fog_revealed") and before["realm_fog_revealed"] == [12, 8, 40, 32] and not before.has("sealed_fields") and not after.has("sealed_fields"),
 		"schema 11 roundtrip stores realm_fog_revealed rectangle without site-only sealed_fields")
 	_check(r.acknowledge_card("honor:second:1") and r.pending_cards.is_empty(), "restored pending card can be acknowledged")
@@ -425,11 +425,11 @@ func _test_m3_persistence() -> void:
 		_check(kept_legacy, "旧档旧坐标的四座固定地标保持原址，不迁到新址也不复制")
 		var old_rare_upgraded: Dictionary = JSON.parse_string(JSON.stringify(legacy_sites_world.to_save_dict()))
 		var old_rare_again = WorldScript.new()
-		_check(int(old_rare_upgraded["schema"]) == 13 and old_rare_upgraded.has("realm_fog_revealed") and not old_rare_upgraded.has("sealed_fields")
+		_check(int(old_rare_upgraded["schema"]) == 14 and old_rare_upgraded.has("realm_fog_revealed") and not old_rare_upgraded.has("sealed_fields")
 			and old_rare_again.restore_from_save_dict(old_rare_upgraded) and old_rare_again.buildings.size() == 7
 			and old_rare_again.building_at(Defs.LEGACY_FIXED_ORIGINS["xuanyin_field"]) != null and old_rare_again.building_at(Defs.XUANYIN_FIELD_ORIGIN) == null
 			and old_rare_again.building_at(Defs.LEGACY_FIXED_ORIGINS["zixia_field"]) != null and old_rare_again.building_at(Defs.ZIXIA_FIELD_ORIGIN) == null,
-			"旧十版迁后升存为 schema 13，仍保留旧址两稀圃且重读不迁址、不复制")
+			"旧十版迁后升存为 schema 14，仍保留旧址两稀圃且重读不迁址、不复制")
 	var old_fresh: Dictionary = WorldScript.new().to_save_dict()
 	old_fresh["schema"] = 2
 	old_fresh["creation_caskets"] = 6
@@ -624,8 +624,8 @@ func _test_wendao_persistence() -> void:
 		and not mid_candidate.has("guaranteed_root"),
 		"第二轮问灵重新测出在册之外、与原候补不同的候选，不沿用旧保底")
 	var before: Dictionary = w.to_save_dict()
-	_check(int(before.get("schema", -1)) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 13 and WorldScript.REALM_FOG_SCHEMA == 11 and WorldScript.TRANSPLANT_SCHEMA == 12 and before["disciples"].size() == 4,
-		"问道台、扩展名册、仓库、整图境界雾与田园迁植保留各自历史版本，灵泉产出使用当前 schema 13")
+	_check(int(before.get("schema", -1)) == WorldScript.SAVE_SCHEMA and WorldScript.SAVE_SCHEMA == 14 and WorldScript.REALM_FOG_SCHEMA == 11 and WorldScript.TRANSPLANT_SCHEMA == 12 and before["disciples"].size() == 4,
+		"问道台、扩展名册、仓库、整图境界雾与田园迁植保留各自历史版本，灵渠形状使用当前 schema 14")
 	_check(before.has("realm_fog_revealed") and before["realm_fog_revealed"] == [12, 8, 40, 32] and not before.has("sealed_fields"),
 		"schema 11 仅以顶层 realm_fog_revealed 保存筑基开放矩形，不再写 sealed_fields")
 	_check(before.has("wendao") and not before["wendao"].has("guaranteed_root") and not before["stats"].has("wendao_targets_set"),

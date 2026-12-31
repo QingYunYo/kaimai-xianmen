@@ -57,7 +57,7 @@ func _test_definition_and_hidden() -> void:
 	_check(str(Defs.BUILDING_KINDS["quanyan"]["output"]) == "lingye" and Defs.OUTPUT_BUFFER_CAP == 4, "灵泉产物为灵液，沿用四份缓冲上限")
 	var w = SimWorld.new()
 	var vein = w.building_at(Defs.VEIN_ORIGIN)
-	_check(vein != null and str(vein.kind) == "quanyan" and w.SPRING_SCHEMA == 13 and w.SAVE_SCHEMA == 13 and w.REALM_FOG_SCHEMA == 11, "新局保留泉眼固定地标，当前存档升至十三版而整图雾版本独立")
+	_check(vein != null and str(vein.kind) == "quanyan" and w.SPRING_SCHEMA == 13 and w.SAVE_SCHEMA == 14 and w.REALM_FOG_SCHEMA == 11, "新局保留泉眼固定地标，当前存档升至十四版而整图雾版本独立")
 	_check(int(vein.output_buf.get("lingye", -1)) == 0 and int(vein.total_produced.get("lingye", -1)) == 0 and vein.progress_ticks == 0, "未醒泉眼有零值灵液缓冲和累计产出，不从炼液配方挪用")
 	_check(w.is_building_locked(vein) and not w.is_building_revealed(vein) and w.building_bonus_percent(vein) == 0, "开局泉眼仍在雾下且不享受五行加速")
 	for _i in 100:
@@ -164,10 +164,10 @@ func _test_save_and_old_awake() -> void:
 		w.step_tick()
 	_check(int(vein.output_buf["lingye"]) == 2 and int(vein.total_produced["lingye"]) == 2 and vein.progress_ticks == 17 and int(w.stats["lingye"]) == 2, "存读前处于第二轮后的未满进度：缓冲二、累计二、当前进度十七")
 	var raw: Dictionary = _json(w.to_save_dict())
-	_check(int(raw["schema"]) == 13 and typeof(raw["vein_awake"]) == TYPE_BOOL and bool(raw["vein_awake"]), "存档使用十三版并保存醒泉状态")
+	_check(int(raw["schema"]) == 14 and typeof(raw["vein_awake"]) == TYPE_BOOL and bool(raw["vein_awake"]), "存档使用十四版并保存醒泉状态")
 	_check(raw.has("vein_wake_ticks") and _spring_raw(raw).has("output_buf") and _spring_raw(raw)["output_buf"].has("lingye") and _spring_raw(raw)["total_produced"].has("lingye"), "存读写入灵泉的独立生产进度、缓冲与累计产出")
 	var r = SimWorld.new()
-	_check(r.restore_from_save_dict(_json(raw)), "十三版醒泉半轮存档经真实 JSON 往返可恢复")
+	_check(r.restore_from_save_dict(_json(raw)), "十四版醒泉半轮存档经真实 JSON 往返可恢复")
 	var rv = r.building_at(Defs.VEIN_ORIGIN)
 	_check(r.vein_awake and r.is_building_revealed(rv) and rv.progress_ticks == 17 and int(rv.output_buf["lingye"]) == 2 and int(rv.total_produced["lingye"]) == 2 and int(r.stats["lingye"]) == 2, "读回后醒泉身份、进度、缓冲、累计与统计逐项保持")
 	for _i in 22:
@@ -228,7 +228,7 @@ func _test_schema_validation() -> void:
 		_check(_reject_building(base, "progress_ticks", bad), "拒绝灵泉非法进度 %s（仅允许零至四十的整数）" % str(bad))
 	var missing_progress: Dictionary = _json(base)
 	_spring_raw(missing_progress).erase("progress_ticks")
-	_check(not SimWorld.new().restore_from_save_dict(missing_progress), "十三版灵泉缺少进度字段拒绝")
+	_check(not SimWorld.new().restore_from_save_dict(missing_progress), "当前版灵泉缺少进度字段拒绝")
 	for bad in [-1, 5, 1.5, true, "1", null, []]:
 		_check(_reject_building(base, "output_buf", bad), "拒绝灵泉非字典缓冲 %s" % str(bad))
 		_check(_reject_building(base, "total_produced", bad), "拒绝灵泉非字典累计产出 %s" % str(bad))
@@ -252,20 +252,20 @@ func _test_schema_validation() -> void:
 		for bad in ["juqi_dan", "lingye", 1, null]:
 			_check(_reject_building(base, key, bad), "灵泉不接受机器配方字段 %s=%s" % [key, str(bad)])
 	for bad in [0, 1, "true", null, []]:
-		_check(_reject_top(base, "vein_awake", bad), "十三版 vein_awake 必须是布尔，拒绝 %s" % str(bad))
+		_check(_reject_top(base, "vein_awake", bad), "当前版 vein_awake 必须是布尔，拒绝 %s" % str(bad))
 	for bad in [-1, 21, 1.5, "20", true, null, []]:
-		_check(_reject_top(base, "vein_progress", bad), "十三版 vein_progress 只允许零至二十的整数，拒绝 %s" % str(bad))
+		_check(_reject_top(base, "vein_progress", bad), "当前版 vein_progress 只允许零至二十的整数，拒绝 %s" % str(bad))
 	for bad in [-1, 51, 1.5, "50", true, null, []]:
-		_check(_reject_top(base, "vein_wake_ticks", bad), "十三版 vein_wake_ticks 只允许零至二十五的整数，拒绝 %s" % str(bad))
+		_check(_reject_top(base, "vein_wake_ticks", bad), "当前版 vein_wake_ticks 只允许零至二十五的整数，拒绝 %s" % str(bad))
 
 	var sleep_raw: Dictionary = _json(SimWorld.new().to_save_dict())
-	_check(SimWorld.new().restore_from_save_dict(_json(sleep_raw)), "十三版未醒基线存档可正常恢复")
+	_check(SimWorld.new().restore_from_save_dict(_json(sleep_raw)), "当前版未醒基线存档可正常恢复")
 	for key in ["progress_ticks", "output_buf", "total_produced"]:
 		for bad in ([1] if key == "progress_ticks" else [{"lingye": 1}]):
 			_check(_reject_building(sleep_raw, key, bad), "未醒灵泉不得预先存有成长或缓冲：%s=%s" % [key, str(bad)])
 	var wrong_schema: Dictionary = _json(base)
-	wrong_schema["schema"] = 14
-	_check(not SimWorld.new().restore_from_save_dict(wrong_schema), "尚未存在的高于十三版伪档拒绝，不向前兼容猜测")
+	wrong_schema["schema"] = 15
+	_check(not SimWorld.new().restore_from_save_dict(wrong_schema), "尚未存在的高于十四版伪档拒绝，不向前兼容猜测")
 
 
 func _without_key(base: Dictionary, key: String) -> Dictionary:

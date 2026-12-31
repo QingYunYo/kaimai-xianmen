@@ -262,7 +262,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(hud._wendao_candidate_label.text == _candidate_label_text(w) and hud._wendao_candidate_label.text.contains(candidate_name) and hud._wendao_candidate_label.text.contains(candidate_root) and hud._wendao_candidate_label.text.contains(str(candidate_cult)) and hud._wendao_candidate_label.get_theme_color("font_color") == Defs.COL_GOLD, "候选 Label 显示实际姓名、灵根与入门修为，保持金色")
 	_check(hud._wendao_stones_label.text == Loc.tf("hud.wendao.stones", [0, 4]) and hud._wendao_stones_label.text.contains("0 / 4") and hud._wendao_stones_label.get_theme_color("font_color") == UITheme.COL_TEXT, "无灵石时显示寄存 0/4、告知满四自动结缘，未满保持常规文字色")
 	var note_text: String = Loc.t("hud.wendao.note")
-	_check(hud._wendao_note.text == note_text and note_text == "供奉仅收相邻灵渠灵石；不设定向或保底。" and hud._detail_label.text.contains("自动扣 4 枚灵石结缘，并重新计时"), "note 常显供奉仅由相邻灵渠送入且无定向保底，详情规则行说明满供奉的自动扣石与重新计时")
+	_check(hud._wendao_note.text == note_text and note_text == "供奉仅收出口正对台位的相邻灵渠送来的灵石；不设招募定向或保底。" and hud._detail_label.text.contains("自动扣 4 枚灵石结缘，并重新计时"), "note 常显供奉仅由出口正对台位的相邻灵渠送达且无招募定向与保底，详情规则行说明满供奉的自动扣石与重新计时")
 	_check(hud._wendao_note.get_theme_color("font_color") == Defs.COL_TEXT_DIM, "非满额时规则以暗色常显")
 	_check(hud._detail_label.text == _expected_detail(w, true) and hud._detail_label.text.contains("30 天") and hud._detail_label.text.contains("自动扣 4 枚灵石"), "详情规则行单列每 30 天问灵、自动扣 4 枚结缘并重新计时")
 	_check(hud._status_label.text == Loc.t("hud.desc.wendao_needs_stones") and hud._status_label.get_theme_color("font_color") == Defs.COL_GOLD, "needs_stones 状态显示供奉尚缺并用提示金色")

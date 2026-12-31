@@ -224,7 +224,7 @@ func _redraw_belts(force: bool = false) -> void:
 		if world.belts[c].item != "":
 			_animated_belts[c] = true
 		var d: Vector2i = world.belts[c].dir
-		dir_hash += (c.x * 73856093) ^ (c.y * 19349663) ^ (d.x * 83492791) ^ (d.y * 9746341)
+		dir_hash = (dir_hash * 131 + hash(str(world.belts[c].shape))) ^ (c.x * 73856093) ^ (c.y * 19349663) ^ (d.x * 83492791) ^ (d.y * 9746341)
 	if not force and dir_hash == _belt_revision:
 		return
 	_belt_revision = dir_hash
@@ -236,9 +236,10 @@ func _redraw_belts(force: bool = false) -> void:
 		var x: int = c.x * 16
 		var y: int = c.y * 16
 		var dir_name: String = _dir_name(world.belts[c].dir)
-		var tile_img: Image = art.belt_images.get(dir_name, null)
+		var belt_key: String = ArtLibrary.belt_art_key(str(world.belts[c].shape), dir_name)
+		var tile_img: Image = art.belt_images.get(belt_key, null)
 		if tile_img == null:
-			push_error("ArtLibrary: missing belt tile '%s' in pack '%s'" % [dir_name, art.active_pack])
+			push_error("ArtLibrary: missing belt tile '%s' in pack '%s'" % [belt_key, art.active_pack])
 			continue
 		_belts_layer.blit_rect(tile_img, Rect2i(0, 0, 16, 16), Vector2i(x, y))
 	_textures["belts"] = ImageTexture.create_from_image(_belts_layer)

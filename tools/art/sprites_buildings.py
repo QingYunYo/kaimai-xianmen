@@ -1235,6 +1235,53 @@ def draw_belt_up() -> Art:
     return _rotated(draw_belt_right(), Image.Transpose.ROTATE_90)
 
 
+def _belt_corner_base() -> Art:
+    """右弯角砖基形：自上方入、向右出；另一基形取其水平镜像。"""
+    a = Art(*BELT_SIZE)
+    a.rect(0, 0, 15, 15, "night")
+    for y, c in [(0, "slate_d"), (1, "slate"), (2, "gold_d"), (3, "stone_d"),
+                 (12, "stone_d"), (13, "gold_d"), (14, "slate_d"), (15, "ink")]:
+        a.hline(0, 15, y, c)
+    for x, c in [(0, "slate_d"), (15, "ink")]:
+        a.vline(x, 0, 15, c)
+    for x, y in [(1, 1), (14, 1), (1, 14), (14, 14)]:
+        a.px(x, y, "stone_l")
+        a.px(x, y + 1, "gold_d")
+    for y in range(16):
+        for x in range(16):
+            # 圆接宽笔：竖臂 x=8、横臂 y=7，肘部在 (8, 7)。
+            d = min(
+                abs(x - 8) if y <= 7 else ((x - 8) ** 2 + (y - 7) ** 2) ** 0.5,
+                abs(y - 7) if x >= 8 else ((x - 8) ** 2 + (y - 7) ** 2) ** 0.5,
+            )
+            if d > 4.8:
+                continue
+            if d > 3.2:
+                a.px(x, y, "gold_d" if d > 4.15 else "stone_d")
+            elif d <= 0.35:
+                a.px(x, y, "teal_l")
+            elif d <= 1.05:
+                a.px(x, y, "teal")
+            elif d <= 2.05:
+                a.px(x, y, "jade")
+            else:
+                a.px(x, y, "jade_d")
+    # 出口方向箭纹：白亮折线自渠心指向右方。
+    for i, c in enumerate(("teal_l", "foam", "ice", "ice")):
+        a.px(10 + i, 4 + i, c)
+        a.px(10 + i, 10 - i, c)
+    a.px(14, 7, "ice")
+    return a
+
+
+def draw_belt_corner_right() -> Art:
+    return _belt_corner_base()
+
+
+def draw_belt_corner_left() -> Art:
+    return _rotated(_belt_corner_base(), Image.Transpose.FLIP_LEFT_RIGHT)
+
+
 DRAWERS = {
     "lingyan_a": draw_lingyan_a,
     "julingzhen": draw_julingzhen,
@@ -1251,4 +1298,12 @@ DRAWERS = {
     "belt_down": draw_belt_down,
     "belt_left": draw_belt_left,
     "belt_up": draw_belt_up,
+    "belt_right_right": draw_belt_corner_right,
+    "belt_right_down": lambda: _rotated(draw_belt_corner_right(), Image.Transpose.ROTATE_270),
+    "belt_right_left": lambda: _rotated(draw_belt_corner_right(), Image.Transpose.ROTATE_180),
+    "belt_right_up": lambda: _rotated(draw_belt_corner_right(), Image.Transpose.ROTATE_90),
+    "belt_left_left": draw_belt_corner_left,
+    "belt_left_right": lambda: _rotated(draw_belt_corner_left(), Image.Transpose.ROTATE_180),
+    "belt_left_down": lambda: _rotated(draw_belt_corner_left(), Image.Transpose.ROTATE_90),
+    "belt_left_up": lambda: _rotated(draw_belt_corner_left(), Image.Transpose.ROTATE_270),
 }

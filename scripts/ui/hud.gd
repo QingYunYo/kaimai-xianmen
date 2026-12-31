@@ -3,6 +3,7 @@ extends CanvasLayer
 ## 右上速度、底部建造栏、右侧选中面板、突破卡与提示条各司其职。
 
 signal tool_selected(tool_id: String)
+signal belt_shape_selected(shape: String)
 signal speed_selected(speed: int)
 signal skip_requested()
 signal assign_requested(disciple_index: int)
@@ -75,6 +76,10 @@ var _advice_label: Label
 var _belt_guide_panel: PanelContainer
 var _belt_guide_title: Label
 var _belt_guide_body: Label
+var _belt_shape_buttons: Dictionary = {}
+var _belt_state_label: Label
+var _belt_shape: String = "straight"
+var _belt_dir: Vector2i = Vector2i.RIGHT
 var _recipe_hint: Label
 var _building_actions: VBoxContainer
 var _actions_note: Label
@@ -808,6 +813,28 @@ func _build_selection_panel() -> void:
 	_belt_guide_body.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	_belt_guide_body.add_theme_constant_override("line_spacing", 2)
 	guide_box.add_child(_belt_guide_body)
+	var shape_row := HBoxContainer.new()
+	shape_row.name = "BeltShapeRow"
+	shape_row.add_theme_constant_override("separation", 4)
+	guide_box.add_child(shape_row)
+	for shape in Defs.BELT_SHAPES:
+		var shape_btn := Button.new()
+		shape_btn.name = "BeltShape_" + str(shape)
+		shape_btn.focus_mode = Control.FOCUS_NONE
+		shape_btn.toggle_mode = true
+		shape_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		shape_btn.custom_minimum_size = Vector2(0.0, 26.0)
+		shape_btn.add_theme_font_size_override("font_size", 10)
+		shape_btn.pressed.connect(_on_belt_shape_pressed.bind(str(shape)))
+		shape_row.add_child(shape_btn)
+		_belt_shape_buttons[str(shape)] = shape_btn
+	_belt_state_label = Label.new()
+	_belt_state_label.name = "BeltStateHint"
+	_belt_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_belt_state_label.custom_minimum_size = Vector2(190.0, 0.0)
+	_belt_state_label.add_theme_font_size_override("font_size", 10)
+	_belt_state_label.add_theme_color_override("font_color", UITheme.COL_GOLD)
+	guide_box.add_child(_belt_state_label)
 
 
 # ---------------------------------------------------------------------
@@ -1175,6 +1202,9 @@ func _apply_static_texts() -> void:
 			"· " + Loc.t("hud.belt_guide.tap"),
 			"· " + Loc.t("hud.belt_guide.flow"),
 		])
+		for shape in _belt_shape_buttons:
+			(_belt_shape_buttons[shape] as Button).text = Loc.t("hud.belt_guide.shape." + str(shape))
+		_refresh_belt_controls()
 	if _recipe_hint != null:
 		_recipe_hint.text = Loc.t("hud.recipe.hint")
 	for i in range(mini(_recipe_buttons.size(), DANLU_RECIPE_ORDER.size())):
@@ -1353,12 +1383,15 @@ func _guide_context_key() -> String:
 	return "%s:%s" % [str(world.get_instance_id()), _guide_goal_id]
 
 
-func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int, transplant_kind: String = "") -> void:
+func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int, transplant_kind: String = "", belt_shape: String = "straight", belt_dir: Vector2i = Vector2i.RIGHT) -> void:
 	world = w
 	_speed_state = speed_state
 	_transplant_active_kind = transplant_kind
+	_belt_shape = belt_shape
+	_belt_dir = belt_dir
 	if _locale_cache != Loc.get_locale():
 		_apply_static_texts()
+	_refresh_belt_controls()
 	_guide_hint = hint_text
 	_hint_label.text = hint_text
 	var selection_visible: bool = w != null and sel != null and w.buildings.has(sel) and not is_codex_open() and not _overview_active
@@ -2276,6 +2309,26 @@ func _describe(b, w) -> Dictionary:
 				if d.cultivation >= int(rule["cap"]):
 					lines.append(Loc.tf("hud.desc.breakthrough_buffer", [Defs.item_name(special), int(b.input_buf.get(special, 0)), Defs.PILL_CAP]))
 	return {"state": status, "detail": lines, "color": color}
+
+
+func _refresh_belt_controls() -> void:
+	for shape in _belt_shape_buttons:
+		var btn: Button = _belt_shape_buttons[shape]
+		btn.set_pressed_no_signal(str(shape) == _belt_shape)
+		btn.modulate = Color(1.0, 0.86, 0.55) if str(shape) == _belt_shape else Color(1.0, 1.0, 1.0)
+	if _belt_state_label != null:
+		var dir_name: String = "right"
+		if _belt_dir == Vector2i.DOWN:
+			dir_name = "down"
+		elif _belt_dir == Vector2i.LEFT:
+			dir_name = "left"
+		elif _belt_dir == Vector2i.UP:
+			dir_name = "up"
+		_belt_state_label.text = Loc.tf("hud.belt_guide.state", [Loc.t("hud.belt_guide.shape." + _belt_shape), Loc.t("hud.belt_guide.dir." + dir_name)])
+
+
+func _on_belt_shape_pressed(shape: String) -> void:
+	belt_shape_selected.emit(shape)
 
 
 func _on_tool_pressed(tid: String) -> void:

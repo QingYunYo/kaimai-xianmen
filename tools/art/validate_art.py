@@ -40,11 +40,33 @@ EXPECTED_STRUCTURES = [
     ("tiangong_ge", 38, 48), ("qingya_lingpu", 38, 48), ("chiyang_lingpu", 38, 48),
 ]
 EXPECTED_BELTS = ["belt_right", "belt_down", "belt_left", "belt_up"]
+R16_CORNER_BELTS = {
+    "belt_right_right": ("灵渠·右弯（出口右）", "right", "right"),
+    "belt_right_down": ("灵渠·右弯（出口下）", "down", "right"),
+    "belt_right_left": ("灵渠·右弯（出口左）", "left", "right"),
+    "belt_right_up": ("灵渠·右弯（出口上）", "up", "right"),
+    "belt_left_right": ("灵渠·左弯（出口右）", "right", "left"),
+    "belt_left_down": ("灵渠·左弯（出口下）", "down", "left"),
+    "belt_left_left": ("灵渠·左弯（出口左）", "left", "left"),
+    "belt_left_up": ("灵渠·左弯（出口上）", "up", "left"),
+}
+R16_CORNER_ORDER = list(R16_CORNER_BELTS)
+EXPECTED_BELTS += R16_CORNER_ORDER
+R16_STRAIGHT_META = {
+    "belt_right": ("灵渠·右", "right"), "belt_down": ("灵渠·下", "down"),
+    "belt_left": ("灵渠·左", "left"), "belt_up": ("灵渠·上", "up"),
+}
+R16_OPEN_SIDES = {
+    "belt_right_right": {"top", "right"}, "belt_right_down": {"right", "bottom"},
+    "belt_right_left": {"bottom", "left"}, "belt_right_up": {"left", "top"},
+    "belt_left_right": {"bottom", "right"}, "belt_left_down": {"left", "bottom"},
+    "belt_left_left": {"top", "left"}, "belt_left_up": {"right", "top"},
+}
 EXPECTED_ITEMS = [
     "qi", "lingye", "qingya_cao", "chiyang_hua", "juqi_dan", "lingshi", "zhuji_dan",
     "peiyuan_dan", "xuanyin_shen", "zixia_zhi", "ningjin_dan",
 ]
-EXPECTED_COUNTS = {"structures": 17, "belts": 4, "items": 11, "terrain_tiles": 16}
+EXPECTED_COUNTS = {"structures": 17, "belts": 12, "items": 11, "terrain_tiles": 16}
 M3_NEW_STRUCTURES = {"xuanyin_field": "玄阴圃", "zixia_field": "紫霞圃"}
 M3_NEW_ITEMS = {"peiyuan_dan": "培元丹", "xuanyin_shen": "玄阴参", "zixia_zhi": "紫霞芝", "ningjin_dan": "凝金丹"}
 R15_NEW_STRUCTURES = {"tiangong_ge": "天工阁", "qingya_lingpu": "青芽灵圃", "chiyang_lingpu": "赤阳灵圃"}
@@ -54,8 +76,9 @@ WENDAO_SIZE = (38, 48)
 WENDAO_ANCHOR = [19, 48]
 WENDAO_PREVIEW = "previews/wendao-r13.png"
 R15_PREVIEW = "previews/wuxing-r15.png"
-EXPECTED_VERSION = "1.5.0"
-EXPECTED_STATUS = "m3-alpha-art-r15"
+R16_PREVIEW = "previews/belts-r16.png"
+EXPECTED_VERSION = "1.6.0"
+EXPECTED_STATUS = "m3-alpha-art-r16"
 XUANYIN_REDRAW_PLANTS = ((10, 17), (27, 16), (11, 31), (28, 30), (10, 44), (27, 43))
 EXPECTED_TILE_ORDER = [
     "meadow_a", "meadow_b", "meadow_c", "rocky_a", "rocky_b", "path_a", "cliff_top",
@@ -70,6 +93,7 @@ EXPECTED_PREVIEWS = {
     "previews/m3-alpha.png": (1280, 1000),
     WENDAO_PREVIEW: (1280, 920),
     R15_PREVIEW: (1440, 1280),
+    R16_PREVIEW: (1040, 744),
 }
 
 
@@ -323,6 +347,74 @@ def _check_sprite(c: Checker, pack_dir: Path, ent: dict, role: str, exp_size: tu
         c.check(ratio >= min_opaque_ratio, f"{label} opaque ratio too low: {ratio:.2f}")
 
 
+def _check_belts_r16(c: Checker, pack_dir: Path, belts: list) -> None:
+    """r16：四直砖保留旧向；八弯砖自上方入、出口随 direction，左弯为其镜像，箭纹指向出口。"""
+    by_id = {e.get("id"): e for e in belts}
+    for bid, (name, direction) in R16_STRAIGHT_META.items():
+        ent = by_id.get(bid, {})
+        c.check(ent.get("name_zh") == name and ent.get("direction") == direction,
+                f"r16 straight {bid}: expected {name}/{direction}, got {ent.get('name_zh')}/{ent.get('direction')}")
+        c.check("shape" not in ent, f"r16 straight {bid}: must not declare a corner shape")
+        c.check(ent.get("path") == f"sprites/belts/{bid}.png", f"r16 straight {bid}: path unexpected")
+    for bid, (name, direction, shape) in R16_CORNER_BELTS.items():
+        ent = by_id.get(bid, {})
+        c.check(ent.get("name_zh") == name and ent.get("direction") == direction and ent.get("shape") == shape,
+                f"r16 corner {bid}: expected {name}/{direction}/{shape}, got "
+                f"{ent.get('name_zh')}/{ent.get('direction')}/{ent.get('shape')}")
+        c.check(ent.get("path") == f"sprites/belts/{bid}.png", f"r16 corner {bid}: path unexpected")
+    images = {}
+    for bid in EXPECTED_BELTS:
+        p = pack_dir / f"sprites/belts/{bid}.png"
+        if not p.is_file():
+            return
+        with Image.open(p) as im:
+            images[bid] = im.convert("RGBA")
+    transforms = [
+        ("belt_down", "belt_right", Image.Transpose.ROTATE_270),
+        ("belt_left", "belt_right", Image.Transpose.ROTATE_180),
+        ("belt_up", "belt_right", Image.Transpose.ROTATE_90),
+        ("belt_right_down", "belt_right_right", Image.Transpose.ROTATE_270),
+        ("belt_right_left", "belt_right_right", Image.Transpose.ROTATE_180),
+        ("belt_right_up", "belt_right_right", Image.Transpose.ROTATE_90),
+        ("belt_left_left", "belt_right_right", Image.Transpose.FLIP_LEFT_RIGHT),
+        ("belt_left_right", "belt_left_left", Image.Transpose.ROTATE_180),
+        ("belt_left_down", "belt_left_left", Image.Transpose.ROTATE_90),
+        ("belt_left_up", "belt_left_left", Image.Transpose.ROTATE_270),
+    ]
+    for target, base, op in transforms:
+        expected = images[base].transpose(op)
+        c.check(images[target].tobytes() == expected.tobytes(),
+                f"r16 belt {target}: pixels are not {op.name} of {base}")
+    c.check(len({im.tobytes() for im in images.values()}) == 12, "r16 belts: all twelve tiles must be visually distinct")
+
+    channel_tones = {tuple(PALETTE[n]) for n in ("jade", "jade_d", "teal", "teal_l", "foam", "ice")}
+    ice = tuple(PALETTE["ice"])
+    for bid in R16_CORNER_ORDER:
+        im = images[bid]
+        edges = {
+            "top": [(x, 0) for x in range(16)],
+            "bottom": [(x, 15) for x in range(16)],
+            "left": [(0, y) for y in range(16)],
+            "right": [(15, y) for y in range(16)],
+        }
+        for side, coords in edges.items():
+            tone_count = sum(im.getpixel(xy)[3] == 255 and im.getpixel(xy)[:3] in channel_tones for xy in coords)
+            want_open = side in R16_OPEN_SIDES[bid]
+            c.check(tone_count == 7 if want_open else tone_count == 0,
+                    f"r16 corner {bid}: {side} edge channel coverage {tone_count}, expected {'7 (open)' if want_open else '0 (walled)'}")
+        direction = R16_CORNER_BELTS[bid][1]
+        toward_exit = {
+            "right": lambda x, y: x > 7, "down": lambda x, y: y > 7,
+            "left": lambda x, y: x < 8, "up": lambda x, y: y < 8,
+        }[direction]
+        ice_toward = sum(im.getpixel((x, y))[:3] == ice and toward_exit(x, y)
+                         for x in range(16) for y in range(16))
+        ice_away = sum(im.getpixel((x, y))[:3] == ice and not toward_exit(x, y)
+                       for x in range(16) for y in range(16))
+        c.check(ice_toward == 4 and ice_away == 0,
+                f"r16 corner {bid}: white-hot arrow must point to {direction} exit (toward={ice_toward}, away={ice_away})")
+
+
 def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
     c = Checker()
     palette = _palette_values()
@@ -365,8 +457,10 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
     c.check(isinstance(integration, dict) and integration.get("status") == EXPECTED_STATUS,
             f"integration.status must be {EXPECTED_STATUS}; got {integration.get('status') if isinstance(integration, dict) else integration}")
     note = integration.get("note", "") if isinstance(integration, dict) else ""
-    c.check(all(tag in str(note) for tag in ("r15", "r14", "r13", "r12", "r11", "r10")),
-            "integration.note must document r15 additions, r14 redraw and retained r13/r12/r11/r10 art")
+    c.check(all(tag in str(note) for tag in ("r16", "r15", "r14", "r13", "r12", "r11", "r10")),
+            "integration.note must document r16 additions, r15/r14 changes and retained r13/r12/r11/r10 art")
+    c.check(all(tag in str(note) for tag in ("shape=right", "shape=left", "弯砖", "指向出口的白亮折线", "R 旋转")),
+            "integration.note must document r16 corner shapes, exit arrows and rotation")
     c.check(all(tag in str(note) for tag in ("wendaotai", "问道台", "凡阶营造匣")),
             "integration.note must document wendaotai and its mortal-tier rack consumption")
     c.check(all(tag in str(note) for tag in ("五行司职", "tiangong_ge", "天工阁", "玄铁八齿", "营造匣",
@@ -387,7 +481,7 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
             f"manifest counts {counts_m} != {EXPECTED_COUNTS}")
     c.check(len(structures) == EXPECTED_COUNTS["structures"] and len(belts) == EXPECTED_COUNTS["belts"]
             and len(items) == EXPECTED_COUNTS["items"] and terrain.get("tile_count") == EXPECTED_COUNTS["terrain_tiles"],
-            "manifest asset arrays disagree with declared r15 counts")
+            "manifest asset arrays disagree with declared r16 counts")
     for ent in structures:
         exp = next((w, h) for i, w, h in EXPECTED_STRUCTURES if i == ent.get("id"))
         is_new = ent.get("id") in M3_NEW_STRUCTURES
@@ -415,6 +509,7 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
             _check_wuxing(c, pack_dir, ent)
     for ent in belts:
         _check_sprite(c, pack_dir, ent, "belts", (16, 16), palette, allow_transparent=False, full_opaque=True)
+    _check_belts_r16(c, pack_dir, belts)
     for ent in items:
         is_new = ent.get("id") in M3_NEW_ITEMS
         if is_new:
@@ -530,12 +625,12 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
             continue
         im = Image.open(p)
         c.check(im.format == "PNG" and im.size == exp_size, f"preview {rel} expected PNG {exp_size}, got {im.format}/{im.size}")
-        min_colors = 24 if rel in ("previews/contact_sheet.png", "previews/m3-alpha.png", WENDAO_PREVIEW, R15_PREVIEW) else 12
+        min_colors = 24 if rel in ("previews/contact_sheet.png", "previews/m3-alpha.png", WENDAO_PREVIEW, R15_PREVIEW, R16_PREVIEW) else 12
         c.check(len(set(_px(im.convert("RGB")))) >= min_colors, f"preview {rel} looks blank/flat")
     c.check(len(previews) == len(EXPECTED_PREVIEWS) and len(set(previews)) == len(previews),
-            "manifest previews list must contain each r15 preview exactly once")
-    c.check("previews/wendao-r13.png" in previews and "previews/wuxing-r15.png" in previews,
-            "r13 and r15 dedicated previews must both remain listed")
+            "manifest previews list must contain each r16 preview exactly once")
+    c.check("previews/wendao-r13.png" in previews and "previews/wuxing-r15.png" in previews and R16_PREVIEW in previews,
+            "r13, r15 and r16 dedicated previews must all remain listed")
 
     # ---- 逐文件校验和 + 清单完整性 ----
     files = m.get("files", [])
@@ -582,7 +677,7 @@ def main() -> int:
     manifest = json.loads((pack_dir / "pack.json").read_text(encoding="utf-8"))
     print(f"  release={manifest.get('integration', {}).get('status')} version={manifest.get('version')} counts={manifest.get('counts')}; manifest_files={len(manifest.get('files', []))}")
     final_counts = manifest.get("counts", {})
-    print(f"  structures={final_counts.get('structures')} (all 38x48, incl. wendaotai + r15 tiangong_ge/qingya_lingpu/chiyang_lingpu) belts={final_counts.get('belts')} items={final_counts.get('items')} terrain_tiles={final_counts.get('terrain_tiles')}; atlas=128x32; map=64x48; previews={len(manifest.get('previews', []))}; checksums+palette+alpha+Wuxing/Wendao motives+layout invariants OK")
+    print(f"  structures={final_counts.get('structures')} (all 38x48, incl. wendaotai + r15 tiangong_ge/qingya_lingpu/chiyang_lingpu) belts={final_counts.get('belts')} (4 straight + 8 r16 corners) items={final_counts.get('items')} terrain_tiles={final_counts.get('terrain_tiles')}; atlas=128x32; map=64x48; previews={len(manifest.get('previews', []))}; checksums+palette+alpha+Wuxing/Wendao motives+r16 corner rotation/mirror/open-edge/arrow+layout invariants OK")
     return 0
 
 

@@ -273,7 +273,7 @@ func _test_rotation_save_roundtrip() -> void:
 	first.phase = "serving"
 	_check(w.set_room_rotation(room, true, 1), "在室修炼且开启筑基轮值的状态用于存读验证")
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 13, "启用轮值后的新档写当前schema13")
+	_check(int(saved["schema"]) == SimWorld.SAVE_SCHEMA and int(saved["schema"]) == 14, "启用轮值后的新档写当前schema14")
 	var raw_room: Dictionary = {}
 	for raw in saved["buildings"]:
 		if str(raw["kind"]) == "xiulian":
@@ -353,7 +353,7 @@ func _test_legacy_and_invalid_rotation_data() -> void:
 				old_room = b
 		_check(old_room != null and old_room.occupant == first.index and not old_room.rotation_enabled and old_room.rotation_tier == -1, "schema%d 忽略新轮值字段，旧在室弟子继续正常修炼" % legacy)
 		var old_saved: Dictionary = w_old.to_save_dict()
-		_check(int(old_saved["schema"]) == SimWorld.SAVE_SCHEMA and int(old_saved["schema"]) == 13 and not bool(old_saved["buildings"][0].get("rotation_enabled", true)) and int(old_saved["buildings"][0].get("rotation_tier", 0)) == -1, "旧档再存升级 schema13，不凭空启用自动轮值")
+		_check(int(old_saved["schema"]) == SimWorld.SAVE_SCHEMA and int(old_saved["schema"]) == 14 and not bool(old_saved["buildings"][0].get("rotation_enabled", true)) and int(old_saved["buildings"][0].get("rotation_tier", 0)) == -1, "旧档再存升级 schema14，不凭空启用自动轮值")
 		w_old.unassign_disciple(first.index)
 		for i in range(3):
 			w_old.step_tick()

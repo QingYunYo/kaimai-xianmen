@@ -10,7 +10,8 @@ const SITE_FOG_SCHEMA := 10
 const REALM_FOG_SCHEMA := 11
 const TRANSPLANT_SCHEMA := 12
 const SPRING_SCHEMA := 13
-const SAVE_SCHEMA := SPRING_SCHEMA
+const BELT_SHAPES_SCHEMA := 14
+const SAVE_SCHEMA := BELT_SHAPES_SCHEMA
 const LEGACY_SAVE_SCHEMA := 2
 const WENDAO_LEGACY_SCHEMA := 3
 const WUXING_LEGACY_SCHEMA := 4
@@ -24,6 +25,7 @@ const CARD_SECOND := "second_breakthrough"
 class BeltCell:
 	var item: String = ""
 	var dir: Vector2i = Vector2i.RIGHT
+	var shape: String = "straight"
 	var steps: int = 0
 	var bonus_units: int = 0
 
@@ -525,6 +527,8 @@ func _step_wendao(_b: Building) -> void:
 		return
 	if wendao_stones < Defs.WENDAO_STONE_CAP:
 		for tile in _adjacent_belt_tiles(_b):
+			if not _is_inbound_for(tile, _b):
+				continue
 			var belt: BeltCell = belts[tile]
 			if belt.item != "lingshi":
 				continue
@@ -738,15 +742,17 @@ func can_place_belt(tile: Vector2i) -> bool:
 	return true
 
 
-func place_belt(tile: Vector2i, dir: Vector2i) -> bool:
-	if not can_place_belt(tile) or not Defs.is_cardinal(dir):
+func place_belt(tile: Vector2i, dir: Vector2i, shape: String = "straight") -> bool:
+	if not can_place_belt(tile) or not Defs.is_cardinal(dir) or not Defs.is_belt_shape(shape):
 		return false
 	if belts.has(tile):
 		var existing: BeltCell = belts[tile]
 		existing.dir = dir
+		existing.shape = shape
 		return true
 	var cell := BeltCell.new()
 	cell.dir = dir
+	cell.shape = shape
 	belts[tile] = cell
 	return true
 
@@ -1230,7 +1236,7 @@ func _adjacent_belt_tiles(b: Building) -> Array[Vector2i]:
 func outflow_belt_count(b: Building) -> int:
 	var count: int = 0
 	for tile in _adjacent_belt_tiles(b):
-		if not _is_inbound_for(tile, b):
+		if _is_outbound_from(tile, b):
 			count += 1
 	return count
 
@@ -1240,6 +1246,8 @@ func _pull_items(b: Building) -> void:
 	if accepted.is_empty():
 		return
 	for tile in _adjacent_belt_tiles(b):
+		if not _is_inbound_for(tile, b):
+			continue
 		var belt: BeltCell = belts[tile]
 		if belt.item == "" or not accepted.has(belt.item):
 			continue
@@ -1340,6 +1348,18 @@ func _is_inbound_for(tile: Vector2i, b: Building) -> bool:
 	return false
 
 
+## 机器只能从灵渠入口边的正对面出货：入口边必须紧贴机器占地。
+func _is_outbound_from(tile: Vector2i, b: Building) -> bool:
+	if not belts.has(tile):
+		return false
+	var belt: BeltCell = belts[tile]
+	var entry_neighbor: Vector2i = tile + Defs.belt_entry_dir(belt.dir, belt.shape)
+	for cell in footprint_cells(b.kind, b.origin):
+		if cell == entry_neighbor:
+			return true
+	return false
+
+
 func _push_outputs(b: Building) -> void:
 	var adjacent: Array[Vector2i] = _adjacent_belt_tiles(b)
 	if adjacent.is_empty():
@@ -1351,7 +1371,7 @@ func _push_outputs(b: Building) -> void:
 			var slot: int = (b.out_cursor + offset) % adjacent.size()
 			var tile: Vector2i = adjacent[slot]
 			var belt: BeltCell = belts[tile]
-			if belt.item != "" or _is_inbound_for(tile, b):
+			if belt.item != "" or not _is_outbound_from(tile, b):
 				continue
 			belt.item = str(item)
 			belt.steps = 0
@@ -1444,6 +1464,8 @@ func _step_vein(b: Building) -> void:
 		_push_outputs(b)
 		return
 	for tile in _adjacent_belt_tiles(b):
+		if not _is_inbound_for(tile, b):
+			continue
 		var belt: BeltCell = belts[tile]
 		if belt.item != "lingshi":
 			continue
@@ -1478,6 +1500,8 @@ func _step_cultivation(b: Building) -> void:
 	var special: String = str(rule["breakthrough_item"])
 	var cap: int = int(rule["cap"])
 	for tile in _adjacent_belt_tiles(b):
+		if not _is_inbound_for(tile, b):
+			continue
 		var belt: BeltCell = belts[tile]
 		if belt.item == daily and int(b.input_buf.get(daily, 0)) < Defs.INPUT_BUFFER_CAP:
 			b.input_buf[daily] = int(b.input_buf.get(daily, 0)) + 1
@@ -1524,6 +1548,8 @@ func _step_cultivation(b: Building) -> void:
 
 func _pull_special(b: Building, item: String) -> void:
 	for tile in _adjacent_belt_tiles(b):
+		if not _is_inbound_for(tile, b):
+			continue
 		var belt: BeltCell = belts[tile]
 		if belt.item != item:
 			continue
@@ -1686,7 +1712,7 @@ func _step_belts() -> void:
 		if not belts.has(nxt):
 			continue
 		var target: BeltCell = belts[nxt]
-		if target.item != "":
+		if target.item != "" or target.dir == -belt.dir:
 			continue
 		belt.steps += 1
 		var water_bonus: int = belt_bonus_percent()
@@ -1897,7 +1923,7 @@ func to_save_dict() -> Dictionary:
 	var belts_out: Array = []
 	for tile in belts.keys():
 		var belt: BeltCell = belts[tile]
-		belts_out.append({"cell": [tile.x, tile.y], "dir": _dir_to_array(belt.dir), "item": belt.item, "steps": belt.steps, "bonus_units": belt.bonus_units})
+		belts_out.append({"cell": [tile.x, tile.y], "dir": _dir_to_array(belt.dir), "shape": belt.shape, "item": belt.item, "steps": belt.steps, "bonus_units": belt.bonus_units})
 	var buildings_out: Array = []
 	for b in buildings:
 		buildings_out.append(_building_to_dict(b))
@@ -1939,7 +1965,7 @@ func to_save_dict() -> Dictionary:
 
 func restore_from_save_dict(data: Dictionary) -> bool:
 	var schema: int = int(data.get("schema", -1))
-	if not [SPRING_SCHEMA, TRANSPLANT_SCHEMA, REALM_FOG_SCHEMA, SITE_FOG_SCHEMA, AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
+	if not [BELT_SHAPES_SCHEMA, SPRING_SCHEMA, TRANSPLANT_SCHEMA, REALM_FOG_SCHEMA, SITE_FOG_SCHEMA, AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
 		return false
 	if schema >= WUXING_LEGACY_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
 		return false
@@ -2170,8 +2196,15 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 		if belts.has(cell):
 			_restore_failed()
 			return false
+		var shape: String = "straight"
+		if schema >= BELT_SHAPES_SCHEMA:
+			if typeof(raw.get("shape", null)) != TYPE_STRING or not Defs.is_belt_shape(str(raw["shape"])):
+				_restore_failed()
+				return false
+			shape = str(raw["shape"])
 		var belt := BeltCell.new()
 		belt.dir = dir
+		belt.shape = shape
 		belt.item = item
 		belt.steps = steps
 		belt.bonus_units = bonus_units

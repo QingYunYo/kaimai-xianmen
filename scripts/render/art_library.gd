@@ -202,6 +202,20 @@ static func required_belt_dirs() -> Array[String]:
 	return ["right", "down", "left", "up"]
 
 
+static func belt_art_key(shape: String, direction: String) -> String:
+	if shape == "straight" or shape == "":
+		return direction
+	return shape + "_" + direction
+
+
+static func required_belt_keys() -> Array[String]:
+	var out: Array[String] = []
+	for shape in ["straight", "left", "right"]:
+		for direction in required_belt_dirs():
+			out.append(belt_art_key(shape, direction))
+	return out
+
+
 static func required_item_ids() -> Array[String]:
 	var out: Array[String] = []
 	for item_id in Defs.ITEMS.keys():
@@ -252,9 +266,9 @@ func _load_pack(dir_path: String) -> bool:
 	for sid in required_structure_ids():
 		if not structures.has(sid):
 			_issue("asset:structures:" + sid + ":missing_entry")
-	for direction in required_belt_dirs():
-		if not belts.has(direction):
-			_issue("asset:belts:" + direction + ":missing_entry")
+	for belt_key in required_belt_keys():
+		if not belts.has(belt_key):
+			_issue("asset:belts:" + belt_key + ":missing_entry")
 	for iid in required_item_ids():
 		if not items.has(iid):
 			_issue("asset:items:" + iid + ":missing_entry")
@@ -313,14 +327,19 @@ func _load_belts(dir_path: String, defs: Variant) -> void:
 		if not required_belt_dirs().has(direction):
 			_issue("asset:belts:" + direction + ":unknown_direction")
 			continue
-		if belts.has(direction):
+		var shape := str(entry.get("shape", "straight"))
+		if shape != "straight" and shape != "left" and shape != "right":
+			_issue("asset:belts:" + direction + ":unknown_shape")
+			continue
+		var belt_key: String = belt_art_key(shape, direction)
+		if belts.has(belt_key):
 			_issue("asset:belts:" + direction + ":duplicate_direction")
 			continue
-		var loaded := _load_png_entry(dir_path, entry, "asset:belts:" + direction)
+		var loaded := _load_png_entry(dir_path, entry, "asset:belts:" + belt_key)
 		if loaded["image"] == null:
 			continue
-		belts[direction] = loaded["texture"]
-		belt_images[direction] = loaded["image"]
+		belts[belt_key] = loaded["texture"]
+		belt_images[belt_key] = loaded["image"]
 
 
 func _load_items(dir_path: String, defs: Variant) -> void:

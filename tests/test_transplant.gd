@@ -1,5 +1,5 @@
 extends RefCounted
-## 野生田迁植：起出回收、余草仍可炼丹、四株重种、再次移址、满戒拒绝与 schema 12 校验；当前存档已由灵泉推进到 schema 13。
+## 野生田迁植：起出回收、余草仍可炼丹、四株重种、再次移址、满戒拒绝与 schema 12 校验；当前存档由灵渠形状推进到 schema 14。
 
 const SimWorld := preload("res://scripts/sim/sim_world.gd")
 const Defs := preload("res://scripts/sim/game_defs.gd")
@@ -70,7 +70,7 @@ func _replace_field(raw: Dictionary, kind: String, source: Dictionary) -> void:
 
 func _test_opening_and_limits() -> void:
 	var w = SimWorld.new()
-	_check(w.buildings.size() == 7 and w.SAVE_SCHEMA == 13 and w.SPRING_SCHEMA == 13 and w.TRANSPLANT_SCHEMA == 12, "新局七处固定地标、schema 12 是迁植版本，当前存档为 schema 13")
+	_check(w.buildings.size() == 7 and w.SAVE_SCHEMA == 14 and w.BELT_SHAPES_SCHEMA == 14 and w.SPRING_SCHEMA == 13 and w.TRANSPLANT_SCHEMA == 12, "新局七处固定地标、schema 12 是迁植版本，当前存档为 schema 14")
 	for pair in [["qingya_field", "qingya_cao"], ["chiyang_field", "chiyang_hua"]]:
 		var b = w.building_at(Defs.QINGYA_FIELD_ORIGIN if str(pair[0]) == "qingya_field" else Defs.CHIYANG_FIELD_ORIGIN)
 		_check(b != null and str(b.kind) == str(pair[0]) and not b.transplanted and w.wild_field_action_at(b.origin) == "uproot", "初始%s不是迁植田，面板动作是起出并备种" % str(pair[0]))
@@ -124,7 +124,7 @@ func _test_sow_relocate_and_growth() -> void:
 	_check(w.sow_transplant_block_reason("qingya_field", old_origin) == "" and w.sow_transplant_block_reason("qingya_field", Vector2i(-1, 0)) == "terrain" and w.sow_transplant_block_reason("xuanyin_field", first) == "not_field", "重种校验区分合法起出地、越界和非目标田种")
 	var caskets_before: int = w.casket_count()
 	var belt_pos: Vector2i = first + Vector2i(0, 2)
-	_check(w.place_belt(belt_pos, Vector2i.RIGHT) and w.sow_transplant_block_reason("qingya_field", first) == "" and w.sow_transplant_block_reason("qingya_field", belt_pos) == "occupied", "迁植田下缘紧邻一截既有灵渠，邻接不妨碍落田而覆盖渠道会被拒绝")
+	_check(w.place_belt(belt_pos, Vector2i.RIGHT, "right") and w.sow_transplant_block_reason("qingya_field", first) == "" and w.sow_transplant_block_reason("qingya_field", belt_pos) == "occupied", "迁植田下缘紧邻一截朝上接田的弯灵渠，邻接不妨碍落田而覆盖渠道会被拒绝")
 	var b = w.sow_transplanted_field("qingya_field", first)
 	_check(b != null and b.transplanted and str(b.kind) == "qingya_field" and b.origin == first, "四株同草在首次选择的合法空地种成新的迁植田")
 	_check(w.storage_ring.count("qingya_cao") == 2 and w.casket_count() == caskets_before and w.pending_transplant_kinds().is_empty(), "重种实扣四株、余二株留戒，不耗匣，不再等待种回")
@@ -164,7 +164,7 @@ func _test_both_kinds_and_pending_save() -> void:
 	_check(w.storage_ring.count("qingya_cao") == 6 and w.storage_ring.count("chiyang_hua") == 6 and w.pending_transplant_kinds() == ["qingya_field", "chiyang_field"], "两种田各自回收六株且互不串料，两个迁植名额分别待种")
 	_check(w.buildings.size() == 5 and w.stats["qingya_cao"] == 0 and w.stats["chiyang_hua"] == 0, "两块初始田暂起后无假田、无虚假收获，固定五处仍在")
 	var saved: Dictionary = _json_roundtrip(w.to_save_dict())
-	_check(int(saved["schema"]) == 13 and saved["uprooted_wild_fields"] == ["qingya_field", "chiyang_field"] and saved["buildings"].size() == 5, "两份待重种标记显式写入当前 schema 13，不存伪建筑")
+	_check(int(saved["schema"]) == 14 and saved["uprooted_wild_fields"] == ["qingya_field", "chiyang_field"] and saved["buildings"].size() == 5, "两份待重种标记显式写入当前 schema 14，不存伪建筑")
 	var pending = SimWorld.new()
 	_check(pending.restore_from_save_dict(saved) and pending.buildings.size() == 5 and pending.pending_transplant_kinds() == ["qingya_field", "chiyang_field"] and pending.storage_ring.count("qingya_cao") == 6 and pending.storage_ring.count("chiyang_hua") == 6, "全待重种档往返后仍各六株、各等一次，不复制也不以初始田补齐")
 	_check(pending.uproot_wild_field(Defs.QINGYA_FIELD_ORIGIN) == false and pending.storage_ring.count("qingya_cao") == 6, "读档后的待种状态不能再次冒领六株")

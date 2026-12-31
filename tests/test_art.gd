@@ -147,15 +147,16 @@ func _test_manifest_integrity() -> void:
 	var counts: Dictionary = manifest.get("counts", {})
 	_check(int(counts.get("structures", -1)) == 17, "seventeen structure sprites counted")
 	_check(int(counts.get("items", -1)) == 11, "eleven item icons counted")
-	_check(int(counts.get("belts", -1)) == 4 and int(counts.get("terrain_tiles", -1)) == 16, "belt and terrain counts")
+	_check(int(counts.get("belts", -1)) == 12 and int(counts.get("terrain_tiles", -1)) == 16, "belt and terrain counts")
 	var files: Array = manifest.get("files", [])
-	_check(files.size() == 42, "file inventory includes seventeen structures, eleven items, belts, terrain and seven previews")
+	_check(files.size() == 51, "file inventory includes seventeen structures, eleven items, twelve belts, terrain and eight previews")
 	var previews: Array = manifest.get("previews", [])
 	_check(previews.has("previews/gardens.png") and FileAccess.file_exists(dir + "/previews/gardens.png"), "paired ground-garden inspection sheet is part of the pack")
 	_check(previews.has("previews/m3-alpha.png") and FileAccess.file_exists(dir + "/previews/m3-alpha.png"), "M3-alpha new-item and new-field inspection sheet is part of the pack")
 	_check(previews.has("previews/wendao-r13.png") and FileAccess.file_exists(dir + "/previews/wendao-r13.png"), "wendao inspection sheet is part of the r13 pack")
-	_check(str(manifest.get("integration", {}).get("status", "")) == "m3-alpha-art-r15" and str(manifest.get("version", "")) == "1.5.0", "manifest identifies r15 with the three wuxing structures")
+	_check(str(manifest.get("integration", {}).get("status", "")) == "m3-alpha-art-r16" and str(manifest.get("version", "")) == "1.6.0", "manifest identifies r16 with the twelve belt tiles")
 	_check(previews.has("previews/wuxing-r15.png") and FileAccess.file_exists(dir + "/previews/wuxing-r15.png"), "wuxing workshop and garden inspection sheet is part of the r15 pack")
+	_check(previews.has("previews/belts-r16.png") and FileAccess.file_exists(dir + "/previews/belts-r16.png"), "straight and corner belt inspection sheet is part of the r16 pack")
 	var checked: int = 0
 	var bad_hash: Array = []
 	var bad_size: Array = []
@@ -318,9 +319,13 @@ func _test_sprites() -> void:
 					opaque_on_line += 1
 			lower_two.append(opaque_on_line)
 		_check(lower_two[0] < 24 and lower_two[1] < 16, "%s tapers into sparse, irregular ground contact instead of a wide pot rim: %s" % [str(pair[0]), str(lower_two)])
-	for direction in ["right", "down", "left", "up"]:
-		_check(art.belts.has(direction) and art.belt_images.has(direction), "belt art: " + direction)
-		_check((art.belt_images[direction] as Image).get_size() == Vector2i(16, 16), "belt RGBA 16x16: " + direction)
+	var keys: Array = ArtLibrary.required_belt_keys()
+	_check(keys.size() == 12, "belt art requires four straight tiles and eight corner tiles")
+	_check(ArtLibrary.belt_art_key("", "right") == "right" and ArtLibrary.belt_art_key("straight", "up") == "up", "straight and legacy belt art keys stay direction-only")
+	_check(ArtLibrary.belt_art_key("left", "down") == "left_down" and ArtLibrary.belt_art_key("right", "up") == "right_up", "corner belt art keys combine shape and exit direction")
+	for key in keys:
+		_check(art.belts.has(key) and art.belt_images.has(key), "belt art: " + str(key))
+		_check((art.belt_images[key] as Image).get_size() == Vector2i(16, 16), "belt RGBA 16x16: " + str(key))
 
 
 func _test_terrain() -> void:

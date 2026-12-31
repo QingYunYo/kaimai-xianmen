@@ -189,7 +189,7 @@ func _phase_sleeping(tree: SceneTree, m, w, spring) -> void:
 	var advice0: String = Loc.tf("hud.advice.vein_needs_lingshi", [20])
 	_check(hud._advice_panel.visible and hud._advice_label.text == advice0, "未醒建议条显示还差 20 灵石")
 	_check(hud._advice_label.text.contains("还差 20") and not hud._advice_label.text.contains("%d"), "未醒建议条无残留占位符")
-	_check(hud._detail_label.text.contains("每 4 天凝成 1 份灵液") and hud._detail_label.text.contains("仅经相邻朝外的灵渠外运") and hud._detail_label.text.contains("不享灵眼加速") and not hud._detail_label.text.contains("刻"), "未醒明细用天数说明产液规则，不暴露内部时刻")
+	_check(hud._detail_label.text.contains("每 4 天凝成 1 份灵液") and hud._detail_label.text.contains("仅经入口正对灵泉的相邻灵渠外运") and hud._detail_label.text.contains("不享灵眼加速") and not hud._detail_label.text.contains("刻"), "未醒明细用天数说明产液规则，不暴露内部时刻")
 	var before: Dictionary = _snap(w, spring)
 	for i in 3:
 		m._refresh_hud()

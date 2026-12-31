@@ -103,9 +103,9 @@ func _legacy_raw(schema: int, guarantee: String, full_ring: bool = false) -> Dic
 
 func _test_schema9_roundtrip() -> void:
 	var w = _new_active()
-	_check(SimWorld.SAVE_SCHEMA == 13 and SimWorld.SPRING_SCHEMA == 13 and SimWorld.REALM_FOG_SCHEMA == 11 and SimWorld.TRANSPLANT_SCHEMA == 12 and SimWorld.AUTO_RECRUIT_SCHEMA == 9, "当前存档已升到十三版，自动结缘字段沿用九版契约")
+	_check(SimWorld.SAVE_SCHEMA == 14 and SimWorld.BELT_SHAPES_SCHEMA == 14 and SimWorld.SPRING_SCHEMA == 13 and SimWorld.REALM_FOG_SCHEMA == 11 and SimWorld.TRANSPLANT_SCHEMA == 12 and SimWorld.AUTO_RECRUIT_SCHEMA == 9, "当前存档已升到十四版，自动结缘字段沿用九版契约")
 	var raw: Dictionary = _json_roundtrip(w.to_save_dict())
-	_check(int(raw["schema"]) == 13 and raw.has("pending_wendao_refund") and int(raw["pending_wendao_refund"]) == 0, "新档明确保存待入戒的问道退款数，正常为零")
+	_check(int(raw["schema"]) == 14 and raw.has("pending_wendao_refund") and int(raw["pending_wendao_refund"]) == 0, "新档明确保存待入戒的问道退款数，正常为零")
 	var fog: Variant = raw.get("realm_fog_revealed")
 	_check(fog is Array and fog.size() == 4 and [int(fog[0]), int(fog[1]), int(fog[2]), int(fog[3])] == [12, 8, 40, 32] and not raw.has("sealed_fields"),
 		"十一版新档保存顶层境界雾矩形且不再写三处封存字段")
@@ -185,8 +185,8 @@ func _test_legacy_preserves_rng_and_refunds() -> void:
 			var deposited: Array = mig.events.filter(func(ev): return str(ev.get("type", "")) == "wendao_refund_deposited")
 			_check(deposited.size() == refund and int(mig.stats.get("wendao_refunded", 0)) == 0, "旧%d版有格时只发出一次实际入戒回执，不凭事件重复计钱（%s）" % [schema, guarantee])
 			var upgraded: Dictionary = _json_roundtrip(mig.to_save_dict())
-			_check(int(upgraded["schema"]) == 13 and int(upgraded["pending_wendao_refund"]) == 0 and not upgraded["wendao"].has("guaranteed_root") and not upgraded.has("creation_caskets")
-				and upgraded.has("realm_fog_revealed") and not upgraded.has("sealed_fields"), "旧%d版迁后保存为当前十三版，带整图境界雾矩形且不再带旧保底或匣库（%s）" % [schema, guarantee])
+			_check(int(upgraded["schema"]) == 14 and int(upgraded["pending_wendao_refund"]) == 0 and not upgraded["wendao"].has("guaranteed_root") and not upgraded.has("creation_caskets")
+				and upgraded.has("realm_fog_revealed") and not upgraded.has("sealed_fields"), "旧%d版迁后保存为当前十四版，带整图境界雾矩形且不再带旧保底或匣库（%s）" % [schema, guarantee])
 			var reloaded = SimWorld.new()
 			var ok2: bool = reloaded.restore_from_save_dict(upgraded)
 			_check(ok2 and reloaded.wendao_candidate == _typed_candidate(legacy) and reloaded.wendao_phase_ticks == 13 and reloaded.wendao_stones == 3 and reloaded.wendao_rng_state == int(legacy["rng_state"]), "旧%d版迁后再次读取仍保留同样候补、供奉、周期与RNG（%s）" % [schema, guarantee])
@@ -216,7 +216,7 @@ func _test_full_ring_keeps_refund_pending() -> void:
 		_check(mig.wendao_phase_ticks == 13 and mig.wendao_stones == 3 and mig.wendao_candidate == _typed_candidate(legacy) and mig.wendao_rng_state == int(legacy["rng_state"]) and mig.disciples.size() == 2, "旧%d版即使退款延迟，台内寄存、候补与RNG也完整保留" % schema)
 		_check(mig.events.filter(func(ev): return str(ev.get("type", "")) == "wendao_refund_deposited").is_empty(), "旧%d版无格时没有假装已退入戒的回执" % schema)
 		var pending_save: Dictionary = _json_roundtrip(mig.to_save_dict())
-		_check(int(pending_save["schema"]) == 13 and int(pending_save["pending_wendao_refund"]) == 1, "旧%d版退款待入显式写入十三版" % schema)
+		_check(int(pending_save["schema"]) == 14 and int(pending_save["pending_wendao_refund"]) == 1, "旧%d版退款待入显式写入十四版" % schema)
 		var reloaded = SimWorld.new()
 		_check(reloaded.restore_from_save_dict(pending_save) and reloaded.pending_wendao_refund == 1 and int(reloaded.storage_ring.count("lingshi")) == 200 and reloaded.wendao_phase_ticks == 13 and reloaded.wendao_candidate == _typed_candidate(legacy) and reloaded.wendao_rng_state == int(legacy["rng_state"]), "旧%d版退款仍待入时多次存读只保留一笔，候补与RNG不漂移" % schema)
 		_check(bool(pending_save["ring_overcap"]) == (schema < SimWorld.CASKET_RING_SCHEMA), "旧%d版迁移过渡标记准确表达是否仍超格" % schema)

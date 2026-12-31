@@ -24,6 +24,8 @@ const TestTransplant := preload("res://tests/test_transplant.gd")
 const TestTransplantUI := preload("res://tests/test_transplant_ui.gd")
 const TestSpring := preload("res://tests/test_spring.gd")
 const TestSpringUI := preload("res://tests/test_spring_ui.gd")
+const TestBeltFlow := preload("res://tests/test_belt_flow.gd")
+const TestBeltUI := preload("res://tests/test_belt_ui.gd")
 
 
 func _initialize() -> void:
@@ -55,6 +57,8 @@ func _run() -> void:
 	suites.append(TestTransplantUI.new())
 	suites.append(TestSpring.new())
 	suites.append(TestSpringUI.new())
+	suites.append(TestBeltFlow.new())
+	suites.append(TestBeltUI.new())
 	var failed: int = 0
 	var total_passed: int = 0
 	var selected: PackedStringArray = OS.get_environment("KAISHAN_TEST_SUITES").split(",", false)

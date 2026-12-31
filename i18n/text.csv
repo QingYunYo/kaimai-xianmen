@@ -49,19 +49,19 @@ building.julingshi.short,聚灵石
 building.julingshi.desc,将灵液凝为灵石：灵液×2 → 灵石×1（8 天）。首位弟子筑基后解锁。
 building.quanyan.name,地脉·灵泉
 building.quanyan.short,灵泉
-building.quanyan.desc,向沉睡的地脉投入灵石；集齐 20 份后永久唤醒，全图灵眼产出 +25%。苏醒后每 4 天凝成 1 份灵液，仅经相邻朝外的灵渠外运，不享灵眼加速。
+building.quanyan.desc,向沉睡的地脉投入灵石；集齐 20 份后永久唤醒，全图灵眼产出 +25%。苏醒后每 4 天凝成 1 份灵液，仅经入口正对灵泉的相邻灵渠外运，不享灵眼加速。
 building.qingya_field.name,青芽草野生灵田
 building.qingya_field.short,青芽田
-building.qingya_field.desc,固定野生灵田，每 6 天生长青芽草×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.qingya_field.desc,固定野生灵田，每 6 天生长青芽草×1。需由入口正对田位的相邻空渠输出；不耗营造匣，不可建造或拆除。
 building.chiyang_field.name,赤阳花野生灵田
 building.chiyang_field.short,赤阳田
-building.chiyang_field.desc,固定野生灵田，每 8 天开花产出赤阳花×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.chiyang_field.desc,固定野生灵田，每 8 天开花产出赤阳花×1。需由入口正对田位的相邻空渠输出；不耗营造匣，不可建造或拆除。
 building.xuanyin_field.name,玄阴参引种药圃
 building.xuanyin_field.short,玄阴圃
-building.xuanyin_field.desc,位于筑基环的固定引种药圃。首位弟子筑基后随外圈显形，开放后每 12 天产出玄阴参×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.xuanyin_field.desc,位于筑基环的固定引种药圃。首位弟子筑基后随外圈显形，开放后每 12 天产出玄阴参×1。需由入口正对田位的相邻空渠输出；不耗营造匣，不可建造或拆除。
 building.zixia_field.name,紫霞芝引种药圃
 building.zixia_field.short,紫霞圃
-building.zixia_field.desc,位于筑基环的固定引种药圃。首位弟子筑基后随外圈显形，开放后每 12 天产出紫霞芝×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
+building.zixia_field.desc,位于筑基环的固定引种药圃。首位弟子筑基后随外圈显形，开放后每 12 天产出紫霞芝×1。需由入口正对田位的相邻空渠输出；不耗营造匣，不可建造或拆除。
 disciple.qinglan.name,青岚
 disciple.qinglan.spirit_root,木灵根
 disciple.yanzhou.name,砚舟
@@ -158,7 +158,7 @@ hud.recipe.zhuji_dan,炼制筑基丹：灵液×3 + 青芽草×2 + 赤阳花×1
 hud.recipe.peiyuan_dan,炼制培元丹：青芽草×1 + 赤阳花×1 + 灵液×2
 hud.recipe.ningjin_dan,炼制凝金丹：玄阴参×1 + 紫霞芝×1 + 赤阳花×2 + 灵液×4
 hud.desc.vein,地脉进度：%d/%d 灵石
-hud.desc.vein_sleeping,状态：沉睡（将灵石送入相邻灵渠）
+hud.desc.vein_sleeping,状态：沉睡（将灵石经出口正对泉位的相邻灵渠送入）
 hud.desc.vein_awake,状态：已苏醒（全图灵眼产出 +25%）
 hud.guide.toggle.expand,展开手札
 hud.guide.toggle.collapse,合上手札
@@ -235,7 +235,7 @@ card.first.line.landmark,地标苏醒：灵眼·乙重现青玉灵光
 card.first.line.casket,首位筑基礼匣：凡阶营造匣 ×6
 card.second.title,双璧同辉，问道台开启
 card.second.line.honor,宗门雅号：双璧。一门双璧，道脉相承。
-card.second.line.wendao,建筑解锁：问道台。落成即测灵一位候补，此后每 30 天更新；新徒自炼气起步。若要结缘，须由相邻灵渠实际送入 4 枚灵石，且炼气名额有空缺。
+card.second.line.wendao,建筑解锁：问道台。落成即测灵一位候补，此后每 30 天更新；新徒自炼气起步。若要结缘，须由出口正对台位的相邻灵渠实际送入 4 枚灵石，且炼气名额有空缺。
 card.second.line.guide,问道台耗凡阶营造匣×1，落成后自动测灵。邻接灵渠送入 4 枚灵石、且炼气名额有空缺时自动结缘，无须手动选择或定向。整座拆除返还营造匣×1与未花灵石。
 card.second.lore,双璧之誉归于宗门；问道台则在此后承接新的缘分。
 card.dismiss,收入宗门志
@@ -408,12 +408,12 @@ save.note.error_manual,无法读取。此手动档可删除，或在手动存档
 save.note.error_auto,无法读取。此自动档不可在此删除或覆盖。
 hud.advice.title,运转提示
 hud.advice.source_dormant,灵眼尚在沉睡：先助首位弟子突破筑基，苏醒后再把灵气接入灵渠。
-hud.advice.output_full,产物积存已满，已暂时停下：%s %d/%d。请另接一条朝外的灵渠，把产物送走。
+hud.advice.output_full,产物积存已满，已暂时停下：%s %d/%d。请另接一条入口正对自身的空渠，把产物送走。
 hud.advice.vein_needs_lingshi,蕴泉还差 %d 份灵石。请让聚灵石阵炼出灵石，再经灵渠送到灵泉旁。
 hud.advice.machine_ready,原料齐备后会自动开工。
 hud.advice.machine_missing,暂不能开工：%s。请把所需原料沿灵渠送到设施旁。
 hud.advice.missing_item,%s还差 %d 份
-hud.advice.machine_output_full,成品积压：%s 已存 %d/%d，收不下下一炉。请从设施旁接一条朝外的灵渠，把成品送走。
+hud.advice.machine_output_full,成品积压：%s 已存 %d/%d，收不下下一炉。请从设施旁接一条入口正对设施的空渠，把成品送走。
 hud.advice.cultivation_vacant,此室尚无弟子。请从下方选择一名可修行的弟子入驻。
 hud.advice.cultivation_needs_juqi,室内没有聚气丹。请把丹炉炼成的聚气丹经灵渠送到修炼室旁。
 hud.advice.cultivation_pills_waiting,室内已有 %d 份聚气丹待服，将自动开始炼化。
@@ -424,12 +424,20 @@ hud.advice.cultivation_daily_waiting,室内已有 %d 份%s待服，将自动开�
 hud.advice.cultivation_needs_breakthrough,修为已满，室内尚无%s。请让丹炉炼成%s后，经灵渠送到修炼室旁。
 hud.advice.cultivation_breakthrough_ready,破境丹药%s已送入修炼室，随后便会开始冲关。
 hud.belt_guide.title,灵渠引导
-hud.belt_guide.drag,按住左键拖动可连续铺渠，转弯会自动转向。
-hud.belt_guide.tap,单击空地铺一段，默认朝右；右键取消。
-hud.belt_guide.flow,灵眼经渠送灵；设施从旁边灵渠收原料，成品也要另接出渠。
+hud.belt_guide.drag,按住左键拖动可连续铺渠；尾格邻接设施会自动转弯。
+hud.belt_guide.tap,单击空地按所选砖形铺一段；按 R 旋转，右键取消。
+hud.belt_guide.flow,机器只向入口正对自身的空渠送货，只从出口正对自身的灵渠取料；渠间仅目标格的出口侧不能灌入。
+hud.belt_guide.shape.straight,直行
+hud.belt_guide.shape.left,左转
+hud.belt_guide.shape.right,右转
+hud.belt_guide.dir.right,朝右
+hud.belt_guide.dir.down,朝下
+hud.belt_guide.dir.left,朝左
+hud.belt_guide.dir.up,朝上
+hud.belt_guide.state,待铺：%s，%s
 building.wendaotai.name,问道台
 building.wendaotai.short,问道台
-building.wendaotai.desc,第二位弟子筑基后解锁。耗凡阶营造匣×1落成；每 30 天问灵一位候补，候补保留至结缘或期满。相邻灵渠送入的灵石在台内寄存至多 4 枚；已有候补、寄存满 4 枚且炼气名额有空缺时，自动扣 4 枚灵石结缘并重新计时。拆除返还营造匣×1与未花灵石。
+building.wendaotai.desc,第二位弟子筑基后解锁。耗凡阶营造匣×1落成；每 30 天问灵一位候补，候补保留至结缘或期满。出口正对台位的相邻灵渠送来的灵石在台内寄存至多 4 枚；已有候补、寄存满 4 枚且炼气名额有空缺时，自动扣 4 枚灵石结缘并重新计时。拆除返还营造匣×1与未花灵石。
 wendao.root.metal,金灵根
 wendao.root.wood,木灵根
 wendao.root.water,水灵根
@@ -457,9 +465,9 @@ hud.wendao.candidate_detail,灵根：%s　入门修为：%d / %d
 hud.wendao.candidate_none,本轮候补：尚未测灵
 hud.wendao.candidate_none_detail,下一轮问灵将有新的实名候补。
 hud.wendao.stones,寄存灵石：%d / %d（满 4 枚自动结缘）
-hud.wendao.note,供奉仅收相邻灵渠灵石；不设定向或保底。
+hud.wendao.note,供奉仅收出口正对台位的相邻灵渠送来的灵石；不设招募定向或保底。
 hud.advice.wendao_full,%s（%s）正在候缘，但炼气名额已满（%d / %d）。灵石与候补会保留；让一位炼气弟子筑基腾出名额后会自动结缘。
-hud.advice.wendao_needs_stones,%d / %d 枚供奉尚不足。请让聚灵石阵炼出灵石，经相邻灵渠送入问道台；候补与轮换照常。
+hud.advice.wendao_needs_stones,%d / %d 枚供奉尚不足。请让聚灵石阵炼出灵石，经出口正对台位的相邻灵渠送入问道台；候补与轮换照常。
 hud.desc.wendao_waiting,状态：等候问灵与供奉
 hud.desc.wendao_full,状态：名额已满，候补与供奉暂存
 hud.desc.wendao_next,下一轮问灵：约 %d 天后
@@ -468,10 +476,10 @@ hud.desc.wendao_rule,每 %d 天更新候补；集齐供奉且名额有空缺时�
 guide.wendao_built.title,落成问道台
 guide.wendao_built.desc,第二位弟子筑基后，按 6 择一块 2×2 空地落成问道台，耗凡阶营造匣×1。落成时便有第一位候补接受测灵。
 guide.wendao_recruited.title,结缘首位新弟子
-guide.wendao_recruited.desc,选中问道台可查看本轮候补的灵根与修为。聚灵石阵炼出的灵石须经相邻灵渠实际送入台内，寄存满 4 枚且炼气名额有空缺时，会自动结缘当前候补；新弟子自炼气起步，无须手动招收或定向。
-hint.wendao_candidate,问道台候补%s（%s，入门修为 %d / %d）正候结缘。台内已有灵石 %d / %d 枚，经相邻灵渠送满后会自动结缘，无须点击。
+guide.wendao_recruited.desc,选中问道台可查看本轮候补的灵根与修为。聚灵石阵炼出的灵石须经出口正对台位的相邻灵渠实际送入台内，寄存满 4 枚且炼气名额有空缺时，会自动结缘当前候补；新弟子自炼气起步，无须手动招收或定向。
+hint.wendao_candidate,问道台候补%s（%s，入门修为 %d / %d）正候结缘。台内已有灵石 %d / %d 枚，经出口正对台位的相邻灵渠送满后会自动结缘，无须点击。
 hint.wendao_capacity,问道台候补%s（%s）正候缘，但炼气名额已满（%d / %d）。台内寄存灵石 %d / %d 枚会保留；让一位炼气弟子筑基腾出名额后自动结缘。
-hint.wendao_no_candidate,问道台正在等候下一轮问灵，约 %d 天后到来；已有候补时会保留至结缘或期满。可先让聚灵石阵炼出灵石，经相邻灵渠送入台内，集齐 %d 枚即具备结缘供奉。
+hint.wendao_no_candidate,问道台正在等候下一轮问灵，约 %d 天后到来；已有候补时会保留至结缘或期满。可先让聚灵石阵炼出灵石，经出口正对台位的相邻灵渠送入台内，集齐 %d 枚即具备结缘供奉。
 hint.wendao_rebuild,问道台已拆除，本步需重建后才能继续结缘。按 6 择空地重新落台即可，已测得的候补、轮换进度与下次问灵时间都会沿用。
 toast.wendao_built,问道台落成，耗凡阶营造匣×1；第一位候补的测灵结果已经显现。
 toast.wendao_recruited,%s（%s）已拜入宗门，问道台自动扣 %d 枚灵石并重新计时。
@@ -645,22 +653,22 @@ toast.wild_sow_need_herbs,储物戒中的%s不足 %d 株，未种下；普通库
 toast.wild_no_pending,%s没有待重种的迁植名额；未起出原田不能直接迁植。
 toast.wild_use_panel,野生灵田不能直接拆除。请左键选中灵田，再用右侧的起出或换位按钮；原田需耗四株同草另址重种。
 hud.desc.vein_remaining,唤醒还差 %d 份灵石（集齐 %d 份即醒）。
-hud.desc.vein_wake_rule,灵石经相邻灵渠送入灵泉；唤醒后每 %d 天凝成 1 份灵液，仅经相邻朝外的灵渠外运，不享灵眼加速。
+hud.desc.vein_wake_rule,灵石经出口正对灵泉的相邻灵渠送入灵泉；唤醒后每 %d 天凝成 1 份灵液，仅经入口正对灵泉的相邻灵渠外运，不享灵眼加速。
 hud.desc.vein_awake_rate,已苏醒：每 %d 天凝成 1 份%s。
-hud.desc.vein_rule,外运规则：%s只经相邻朝外的灵渠送往下一设施，不直接入戒，不享灵眼 +25%% 加速。
+hud.desc.vein_rule,外运规则：%s只经入口正对灵泉的相邻灵渠送往下一设施，不直接入戒，不享灵眼 +25%% 加速。
 hud.desc.vein_progress,凝成进度：%d%%。
 hud.desc.vein_progress_full,凝成进度：%d%%；缓冲已满，暂停产出新灵液，待外运腾位后继续。
 hud.desc.vein_buffer,灵液缓冲：%s %d/%d（满则暂停凝成，须外运腾位）。
-hud.desc.vein_warn_no_outflow,提示：尚未接通外运。请紧邻灵泉接一条不朝向灵泉的灵渠；入向渠不算外运。
-hud.desc.vein_warn_no_outflow_full,提示：缓冲已满且未接通外运，已暂停产出新灵液。请紧邻灵泉接一条不朝向灵泉的灵渠；入向渠不算外运。
-hud.desc.vein_warn_full,提示：缓冲已满，暂停产出新灵液。请疏通朝外的灵渠，把灵液运往下一设施。
+hud.desc.vein_warn_no_outflow,提示：尚未接通外运。请紧邻灵泉接一条入口正对灵泉的灵渠；出口指向灵泉的入向渠不算外运。
+hud.desc.vein_warn_no_outflow_full,提示：缓冲已满且未接通外运，已暂停产出新灵液。请紧邻灵泉接一条入口正对灵泉的灵渠；出口指向灵泉的入向渠不算外运。
+hud.desc.vein_warn_full,提示：缓冲已满，暂停产出新灵液。请疏通入口正对灵泉的灵渠，把灵液运往下一设施。
 hud.desc.vein_state_producing,已苏醒，凝液中 %d%%
 hud.desc.vein_state_no_outflow,已苏醒，未接外运
 hud.desc.vein_state_full,已苏醒，灵液已满
-hud.advice.vein_no_outflow,%s没有朝外的邻近灵渠，无法外运（当前缓冲 %d/%d）。请紧邻灵泉接一条不朝向灵泉的灵渠；入向渠不算外运。
-hud.advice.vein_no_outflow_full,%s缓冲已满（%d/%d），且没有朝外的邻近灵渠，已暂停产出新灵液。请紧邻灵泉接一条不朝向灵泉的灵渠，把灵液运走。
-hud.advice.vein_output_full,%s缓冲已满（%d/%d），已暂停产出新灵液：请疏通朝外的灵渠腾出空位，把灵液运往下一设施。
-hint.vein_no_outflow,灵泉尚未接通外运：灵液缓冲 %d/%d。请紧邻灵泉接一条不朝向灵泉的灵渠；入向渠不算外运。
-hint.vein_no_outflow_full,灵泉缓冲已满（%d/%d），且未接通外运，已暂停产出新灵液。请紧邻灵泉接一条不朝向灵泉的灵渠，把灵液运走。
-hint.vein_output_full,灵泉缓冲已满（%d/%d），已暂停产出新灵液：请疏通朝外的灵渠，把灵液运往下一设施。
-hint.vein_producing,灵泉凝液中：%d%%，灵液缓冲 %d/%d；每 %d 天凝成 1 份，仅经相邻朝外的灵渠外运，不享灵眼加速。
+hud.advice.vein_no_outflow,%s没有入口正对灵泉的邻近空渠，无法外运（当前缓冲 %d/%d）。请紧邻灵泉接一条入口正对灵泉的灵渠；出口指向灵泉的入向渠不算外运。
+hud.advice.vein_no_outflow_full,%s缓冲已满（%d/%d），且没有入口正对灵泉的邻近空渠，已暂停产出新灵液。请紧邻灵泉接一条入口正对灵泉的灵渠，把灵液运走。
+hud.advice.vein_output_full,%s缓冲已满（%d/%d），已暂停产出新灵液：请疏通入口正对灵泉的灵渠腾出空位，把灵液运往下一设施。
+hint.vein_no_outflow,灵泉尚未接通外运：灵液缓冲 %d/%d。请紧邻灵泉接一条入口正对灵泉的灵渠；出口指向灵泉的入向渠不算外运。
+hint.vein_no_outflow_full,灵泉缓冲已满（%d/%d），且未接通外运，已暂停产出新灵液。请紧邻灵泉接一条入口正对灵泉的灵渠，把灵液运走。
+hint.vein_output_full,灵泉缓冲已满（%d/%d），已暂停产出新灵液：请疏通入口正对灵泉的灵渠，把灵液运往下一设施。
+hint.vein_producing,灵泉凝液中：%d%%，灵液缓冲 %d/%d；每 %d 天凝成 1 份，仅经入口正对灵泉的相邻灵渠外运，不享灵眼加速。

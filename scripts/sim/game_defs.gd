@@ -321,6 +321,39 @@ static func is_cardinal(dir: Vector2i) -> bool:
 	return absi(dir.x) + absi(dir.y) == 1
 
 
+const BELT_SHAPES := ["straight", "left", "right"]
+
+
+static func is_belt_shape(shape: String) -> bool:
+	return BELT_SHAPES.has(shape)
+
+
+static func rotate_dir_cw(dir: Vector2i) -> Vector2i:
+	return Vector2i(-dir.y, dir.x)
+
+
+## 入口边相对格心的方向；直行在出口正后方，左/右弯按画面方向命名。
+static func belt_entry_dir(dir: Vector2i, shape: String) -> Vector2i:
+	match shape:
+		"left":
+			return Vector2i(-dir.y, dir.x)
+		"right":
+			return Vector2i(dir.y, -dir.x)
+	return -dir
+
+
+static func belt_shape_for(entry_dir: Vector2i, exit_dir: Vector2i) -> String:
+	if not is_cardinal(entry_dir) or not is_cardinal(exit_dir):
+		return ""
+	if exit_dir == -entry_dir:
+		return "straight"
+	if belt_entry_dir(exit_dir, "left") == entry_dir:
+		return "left"
+	if belt_entry_dir(exit_dir, "right") == entry_dir:
+		return "right"
+	return ""
+
+
 static func belt_ticks(_rate: float = 1.0) -> int:
 	return STEPS_PER_TILE
 

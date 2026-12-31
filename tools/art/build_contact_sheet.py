@@ -595,6 +595,56 @@ def _draw_wuxing_preview(pack_dir: Path, manifest: dict) -> Path:
     return out_path
 
 
+def _draw_belt_r16_preview(pack_dir: Path) -> Path:
+    """r16 灵渠三砖：直行、右弯、左弯各四向，按 6× 最近邻展示。"""
+    W, H = 1040, 744
+    sheet = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(sheet)
+    f_title = _font(30, bold=True)
+    f_sub = _font(14)
+    f_tag = _font(14, bold=True)
+    f_label = _font(15, bold=True)
+    f_note = _font(13)
+    d.text((40, 24), "灵渠三砖 · r16 新材检视", font=f_title, fill=TITLE)
+    d.text((42, 68), "12 枚 16×16 像素 · 最近邻 6× 放大 · 4 直行 + 4 右弯 + 4 左弯", font=f_sub, fill=TEXT)
+    tag = "M3-alpha r16 · 墨青灵脉"
+    d.text((W - 40 - _tw(f_tag, tag), 40), tag, font=f_tag, fill=GOLD)
+    d.line((40, 96, W - 40, 96), fill=BORDER)
+
+    rows = [
+        ("直行", [
+            ("belt_right", "直行 · 朝右"), ("belt_down", "直行 · 朝下"),
+            ("belt_left", "直行 · 朝左"), ("belt_up", "直行 · 朝上"),
+        ]),
+        ("右弯", [
+            ("belt_right_right", "右弯 · 出口右"), ("belt_right_down", "右弯 · 出口下"),
+            ("belt_right_left", "右弯 · 出口左"), ("belt_right_up", "右弯 · 出口上"),
+        ]),
+        ("左弯", [
+            ("belt_left_right", "左弯 · 出口右"), ("belt_left_down", "左弯 · 出口下"),
+            ("belt_left_left", "左弯 · 出口左"), ("belt_left_up", "左弯 · 出口上"),
+        ]),
+    ]
+    card_w, card_h, gap = 220, 160, 25
+    y0, row_gap = 118, 18
+    for r, (_group, items) in enumerate(rows):
+        cy = y0 + r * (card_h + row_gap)
+        for c, (key, label) in enumerate(items):
+            cx = 40 + c * (card_w + gap)
+            accent = ACCENT if r == 0 else (GOLD if r == 1 else DIM)
+            d.rounded_rectangle((cx, cy, cx + card_w - 1, cy + card_h - 1), radius=10, fill=PANEL, outline=BORDER, width=1)
+            d.rounded_rectangle((cx, cy, cx + 5, cy + card_h - 1), radius=2, fill=accent)
+            src = pack_dir / "sprites" / "belts" / f"{key}.png"
+            sw, sh = _sprite(sheet, src, cx + (card_w - 96) // 2, cy + 16, 6)
+            _center_text(d, cx + card_w // 2, cy + 16 + sh + 10, label, f_label, TITLE)
+    note = "弯砖：shape=right 自上方入、出口随 direction；shape=left 为镜像基形。四枚直行砖保留原字节。"
+    d.text((42, H - 32), note, font=f_note, fill=DIM)
+    out_path = pack_dir / "previews/belts-r16.png"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_path, format="PNG", optimize=False)
+    return out_path
+
+
 def build_previews(pack_dir: Path, manifest: dict) -> list[str]:
     """生成全部预览，返回已生成的相对路径（posix）。"""
     pack_dir = Path(pack_dir)
@@ -604,7 +654,8 @@ def build_previews(pack_dir: Path, manifest: dict) -> list[str]:
     _draw_m3_preview(pack_dir, manifest)
     _draw_wendao_preview(pack_dir, manifest)
     _draw_wuxing_preview(pack_dir, manifest)
-    return ["previews/contact_sheet.png", "previews/gardens.png", "previews/terrain_map.png", "previews/terrain_map_2x.png", "previews/m3-alpha.png", "previews/wendao-r13.png", "previews/wuxing-r15.png"]
+    _draw_belt_r16_preview(pack_dir)
+    return ["previews/contact_sheet.png", "previews/gardens.png", "previews/terrain_map.png", "previews/terrain_map_2x.png", "previews/m3-alpha.png", "previews/wendao-r13.png", "previews/wuxing-r15.png", "previews/belts-r16.png"]
 
 
 def main() -> int:
