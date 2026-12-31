@@ -49,7 +49,7 @@ building.julingshi.short,聚灵石
 building.julingshi.desc,将灵液凝为灵石：灵液×2 → 灵石×1（8 天）。首位弟子筑基后解锁。
 building.quanyan.name,地脉·灵泉
 building.quanyan.short,灵泉
-building.quanyan.desc,向沉睡的地脉投入灵石；集齐 20 份后永久唤醒，全图灵眼产出 +25%。
+building.quanyan.desc,向沉睡的地脉投入灵石；集齐 20 份后永久唤醒，全图灵眼产出 +25%。苏醒后每 4 天凝成 1 份灵液，仅经相邻朝外的灵渠外运，不享灵眼加速。
 building.qingya_field.name,青芽草野生灵田
 building.qingya_field.short,青芽田
 building.qingya_field.desc,固定野生灵田，每 6 天生长青芽草×1。接通相邻灵渠即可输出；不耗营造匣，不可建造或拆除。
@@ -644,3 +644,23 @@ toast.wild_sow_fogged,墨雾未散，不能在此重种；四株同草未扣除�
 toast.wild_sow_need_herbs,储物戒中的%s不足 %d 株，未种下；普通库存或未起出的原田不能凭空增加迁植田。
 toast.wild_no_pending,%s没有待重种的迁植名额；未起出原田不能直接迁植。
 toast.wild_use_panel,野生灵田不能直接拆除。请左键选中灵田，再用右侧的起出或换位按钮；原田需耗四株同草另址重种。
+hud.desc.vein_remaining,唤醒还差 %d 份灵石（集齐 %d 份即醒）。
+hud.desc.vein_wake_rule,灵石经相邻灵渠送入灵泉；唤醒后每 %d 天凝成 1 份灵液，仅经相邻朝外的灵渠外运，不享灵眼加速。
+hud.desc.vein_awake_rate,已苏醒：每 %d 天凝成 1 份%s。
+hud.desc.vein_rule,外运规则：%s只经相邻朝外的灵渠送往下一设施，不直接入戒，不享灵眼 +25%% 加速。
+hud.desc.vein_progress,凝成进度：%d%%。
+hud.desc.vein_progress_full,凝成进度：%d%%；缓冲已满，暂停产出新灵液，待外运腾位后继续。
+hud.desc.vein_buffer,灵液缓冲：%s %d/%d（满则暂停凝成，须外运腾位）。
+hud.desc.vein_warn_no_outflow,提示：尚未接通外运。请紧邻灵泉接一条不朝向灵泉的灵渠；入向渠不算外运。
+hud.desc.vein_warn_no_outflow_full,提示：缓冲已满且未接通外运，已暂停产出新灵液。请紧邻灵泉接一条不朝向灵泉的灵渠；入向渠不算外运。
+hud.desc.vein_warn_full,提示：缓冲已满，暂停产出新灵液。请疏通朝外的灵渠，把灵液运往下一设施。
+hud.desc.vein_state_producing,已苏醒，凝液中 %d%%
+hud.desc.vein_state_no_outflow,已苏醒，未接外运
+hud.desc.vein_state_full,已苏醒，灵液已满
+hud.advice.vein_no_outflow,%s没有朝外的邻近灵渠，无法外运（当前缓冲 %d/%d）。请紧邻灵泉接一条不朝向灵泉的灵渠；入向渠不算外运。
+hud.advice.vein_no_outflow_full,%s缓冲已满（%d/%d），且没有朝外的邻近灵渠，已暂停产出新灵液。请紧邻灵泉接一条不朝向灵泉的灵渠，把灵液运走。
+hud.advice.vein_output_full,%s缓冲已满（%d/%d），已暂停产出新灵液：请疏通朝外的灵渠腾出空位，把灵液运往下一设施。
+hint.vein_no_outflow,灵泉尚未接通外运：灵液缓冲 %d/%d。请紧邻灵泉接一条不朝向灵泉的灵渠；入向渠不算外运。
+hint.vein_no_outflow_full,灵泉缓冲已满（%d/%d），且未接通外运，已暂停产出新灵液。请紧邻灵泉接一条不朝向灵泉的灵渠，把灵液运走。
+hint.vein_output_full,灵泉缓冲已满（%d/%d），已暂停产出新灵液：请疏通朝外的灵渠，把灵液运往下一设施。
+hint.vein_producing,灵泉凝液中：%d%%，灵液缓冲 %d/%d；每 %d 天凝成 1 份，仅经相邻朝外的灵渠外运，不享灵眼加速。

@@ -9,7 +9,8 @@ const AUTO_RECRUIT_SCHEMA := 9
 const SITE_FOG_SCHEMA := 10
 const REALM_FOG_SCHEMA := 11
 const TRANSPLANT_SCHEMA := 12
-const SAVE_SCHEMA := TRANSPLANT_SCHEMA
+const SPRING_SCHEMA := 13
+const SAVE_SCHEMA := SPRING_SCHEMA
 const LEGACY_SAVE_SCHEMA := 2
 const WENDAO_LEGACY_SCHEMA := 3
 const WUXING_LEGACY_SCHEMA := 4
@@ -164,7 +165,7 @@ func _make_building(kind: String, origin: Vector2i) -> Building:
 	var inputs: Array[String] = []
 	var outputs: Array[String] = []
 	match str(def["category"]):
-		"source":
+		"source", "vein":
 			outputs.append(str(def["output"]))
 		"wild", "garden":
 			outputs.append(str(def["output"]))
@@ -1226,6 +1227,14 @@ func _adjacent_belt_tiles(b: Building) -> Array[Vector2i]:
 	return out
 
 
+func outflow_belt_count(b: Building) -> int:
+	var count: int = 0
+	for tile in _adjacent_belt_tiles(b):
+		if not _is_inbound_for(tile, b):
+			count += 1
+	return count
+
+
 func _pull_items(b: Building) -> void:
 	var accepted: Dictionary = _accepted_for(b)
 	if accepted.is_empty():
@@ -1418,7 +1427,21 @@ func _step_garden(b: Building) -> void:
 
 
 func _step_vein(b: Building) -> void:
-	if vein_awake or not is_building_revealed(b):
+	if not is_building_revealed(b):
+		return
+	if vein_awake:
+		var def: Dictionary = Defs.BUILDING_KINDS[b.kind]
+		var out_item: String = str(def["output"])
+		var period: int = Defs.days_to_ticks(float(def["period_days"]))
+		if b.progress_ticks < period:
+			b.progress_ticks += 1
+		if b.progress_ticks >= period and int(b.output_buf.get(out_item, 0)) < Defs.OUTPUT_BUFFER_CAP:
+			b.progress_ticks = 0
+			b.output_buf[out_item] = int(b.output_buf.get(out_item, 0)) + 1
+			b.total_produced[out_item] = int(b.total_produced.get(out_item, 0)) + 1
+			_inc_stat(out_item)
+			_emit_produced(b, out_item, 1)
+		_push_outputs(b)
 		return
 	for tile in _adjacent_belt_tiles(b):
 		var belt: BeltCell = belts[tile]
@@ -1916,7 +1939,7 @@ func to_save_dict() -> Dictionary:
 
 func restore_from_save_dict(data: Dictionary) -> bool:
 	var schema: int = int(data.get("schema", -1))
-	if not [TRANSPLANT_SCHEMA, REALM_FOG_SCHEMA, SITE_FOG_SCHEMA, AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
+	if not [SPRING_SCHEMA, TRANSPLANT_SCHEMA, REALM_FOG_SCHEMA, SITE_FOG_SCHEMA, AUTO_RECRUIT_SCHEMA, CASKET_RING_SCHEMA, ROTATION_SCHEMA, MANUAL_RECIPE_SCHEMA, WUXING_FIELDS_SCHEMA, WUXING_LEGACY_SCHEMA, WENDAO_LEGACY_SCHEMA, LEGACY_SAVE_SCHEMA].has(schema):
 		return false
 	if schema >= WUXING_LEGACY_SCHEMA and (not data.has("wendao") or typeof(data["wendao"]) != TYPE_DICTIONARY):
 		return false
@@ -1998,9 +2021,18 @@ func restore_from_save_dict(data: Dictionary) -> bool:
 			_restore_failed()
 			return false
 		ring_overcap = bool(data["ring_overcap"])
-	var vp: int = int(data["vein_progress"])
+	var vp_raw = data.get("vein_progress", null)
+	if typeof(vp_raw) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(vp_raw)) or float(vp_raw) != float(int(vp_raw)):
+		return false
+	var vp: int = int(vp_raw)
 	if et < 0 or vp < 0 or vp > Defs.VEIN_GOAL:
 		return false
+	if schema >= SPRING_SCHEMA:
+		var wake_ticks_raw = data.get("vein_wake_ticks", null)
+		if typeof(data.get("vein_awake", null)) != TYPE_BOOL or typeof(wake_ticks_raw) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(wake_ticks_raw)) or float(wake_ticks_raw) != float(int(wake_ticks_raw)):
+			return false
+		if int(wake_ticks_raw) < 0 or int(wake_ticks_raw) > Defs.days_to_ticks(Defs.VEIN_WAKE_DAYS):
+			return false
 	if schema >= MANUAL_RECIPE_SCHEMA and not storage_ring.restore(data.get("storage_ring", null), schema >= CASKET_RING_SCHEMA, ring_overcap):
 		_restore_failed()
 		return false
@@ -2379,6 +2411,40 @@ func _restore_building(kind: String, origin: Vector2i, raw: Dictionary, schema: 
 		return false
 	var b := _make_building(kind, origin)
 	b.transplanted = transplanted
+	if schema >= SPRING_SCHEMA and kind == "quanyan":
+		# JSON 中的整数读回为浮点；只接受整值数字，不能用布尔、字符串或截断小数掩盖坏档。
+		var spring_ticks = raw.get("progress_ticks", null)
+		if typeof(spring_ticks) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(spring_ticks)) or float(spring_ticks) != float(int(spring_ticks)):
+			return false
+		for field in ["input_buf", "output_buf", "total_produced"]:
+			if typeof(raw.get(field, null)) != TYPE_DICTIONARY:
+				return false
+		if not (raw["input_buf"] as Dictionary).is_empty():
+			return false
+		var output_raw: Dictionary = raw["output_buf"]
+		var total_raw: Dictionary = raw["total_produced"]
+		if output_raw.size() != 1 or total_raw.size() != 1 or not output_raw.has("lingye") or not total_raw.has("lingye"):
+			return false
+		for value in [output_raw["lingye"], total_raw["lingye"]]:
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)) or float(value) != float(int(value)):
+				return false
+		var spring_progress: int = int(spring_ticks)
+		var spring_out: int = int(output_raw["lingye"])
+		var spring_total: int = int(total_raw["lingye"])
+		var spring_period: int = Defs.days_to_ticks(float(Defs.BUILDING_KINDS["quanyan"]["period_days"]))
+		if spring_progress < 0 or spring_progress > spring_period or spring_out < 0 or spring_out > Defs.OUTPUT_BUFFER_CAP or spring_total < spring_out:
+			return false
+		if not vein_awake and (spring_progress != 0 or spring_out != 0 or spring_total != 0):
+			return false
+		var raw_bonus = raw.get("bonus_units", null)
+		if typeof(raw_bonus) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(raw_bonus)) or float(raw_bonus) != 0.0:
+			return false
+		if typeof(raw.get("crafting", null)) != TYPE_BOOL or bool(raw["crafting"]):
+			return false
+		if typeof(raw.get("active_recipe_id", null)) != TYPE_STRING or str(raw["active_recipe_id"]) != "":
+			return false
+		if typeof(raw.get("recipe_id", null)) != TYPE_STRING or str(raw["recipe_id"]) != "":
+			return false
 	for cell in footprint_cells(kind, origin):
 		if not in_bounds(cell) or is_terrain_blocked(cell) or occupied.has(cell) or belts.has(cell):
 			return false

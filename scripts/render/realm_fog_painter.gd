@@ -8,6 +8,33 @@ const INK_BLUE := Color(0.055, 0.125, 0.180, 1.0)
 const INK_TEAL := Color(0.070, 0.165, 0.195, 1.0)
 const HAZE := Color(0.24, 0.42, 0.51, 1.0)
 const MIST := Color(0.61, 0.77, 0.80, 1.0)
+const SHOAL := Color(0.116, 0.268, 0.250, 1.0)
+const SHOAL_COOL := Color(0.080, 0.202, 0.244, 1.0)
+const SHOAL_BODY := Color(0.052, 0.132, 0.164, 1.0)
+const SHORE_STRIPS := 5
+# 墨岸岬湾：沿周界排布的非等距墨岬，各有偏斜的肩宽、岬长和尖圆，彼此留出回湾缺口。
+# 每项为 [中心 u, 左肩宽, 右肩宽, 高度 px, 肩部饱满度, 岬尖收束]，不按四边等量分布。
+const SHORE_LOBES := [
+	[0.160, 0.060, 0.080, 61.0, 1.35, 1.15],
+	[0.204, 0.027, 0.024, 21.0, 1.40, 1.24],
+	[0.365, 0.075, 0.105, 51.0, 1.45, 1.18],
+	[0.585, 0.060, 0.085, 72.0, 1.30, 1.08],
+	[0.667, 0.060, 0.065, 29.0, 1.50, 1.20],
+	[0.815, 0.050, 0.085, 47.0, 1.50, 1.15],
+	[0.940, 0.030, 0.040, 31.0, 1.35, 1.20],
+]
+# 回湾缺口：[中心 u, 半宽 u, 下切强度]。顺着大岬向内咬回，把整块凸起分成粗细不一的小岬与深湾。
+const SHORE_NOTCHES := [
+	[0.184, 0.014, 0.94],
+	[0.348, 0.011, 0.93],
+	[0.408, 0.010, 0.62],
+	[0.625, 0.012, 0.94],
+	[0.684, 0.009, 0.82],
+	[0.845, 0.012, 0.93],
+	[0.920, 0.010, 0.86],
+]
+const SHORE_CORNER_SPAN := 36.0
+const SHORE_CORNER_STEPS := 8
 
 var _soft: ImageTexture = null
 
@@ -34,7 +61,7 @@ func draw_world_fog(canvas: CanvasItem, revealed: Rect2, map_size: Vector2, phas
 		return
 	_fill_hidden(canvas, shown, map_size)
 	_draw_ink_sea(canvas, shown, map_size, phase)
-	_draw_boundary_clouds(canvas, shown, map_size, phase)
+	_draw_shore(canvas, shown, map_size, phase)
 	if wave > 0.0:
 		_draw_clear_wave(canvas, shown, phase, wave)
 
@@ -134,56 +161,195 @@ func _clip_outside(shape: PackedVector2Array, boundary: Vector2, inward: Vector2
 	return clipped
 
 
-func _boundary_billow(canvas: CanvasItem, point: Vector2, radius: float, phase: float, seed: float, inward: Vector2) -> void:
-	# 云团只在雾域一侧起伏；裁掉朝开放域膨胀的部分，不以软边或透明度侵入可用格。
-	var tangent := Vector2(-inward.y, inward.x)
-	var drift: float = sin(phase * 0.31 + seed) * 1.8
-	var centre: Vector2 = point - inward * (radius * 0.24) + tangent * (sin(seed * 2.2) * 4.2 + drift)
-	var shape := PackedVector2Array()
-	var lobes: int = 24
-	for i in lobes:
-		var a: float = TAU * float(i) / float(lobes)
-		var swell: float = 1.0 + 0.20 * sin(a * 3.0 + seed * 1.9) + 0.13 * sin(a * 5.0 - seed * 0.83 + phase * 0.07)
-		shape.append(centre + Vector2(cos(a), sin(a)) * radius * swell)
-	var clipped: PackedVector2Array = _clip_outside(shape, point, inward)
-	if clipped.size() < 3:
-		return
-	var tone: Color = Color(0.050, 0.121, 0.169, 1.0) if int(floor(seed * 3.0)) % 2 == 0 else Color(0.053, 0.132, 0.166, 1.0)
-	canvas.draw_colored_polygon(clipped, tone)
+func _periodic_catmull(values: Array, u: float) -> float:
+	var count: int = values.size()
+	var x: float = fposmod(u, 1.0) * float(count)
+	var i: int = int(floor(x))
+	var t: float = x - float(i)
+	var p0: float = float(values[posmod(i - 1, count)])
+	var p1: float = float(values[posmod(i, count)])
+	var p2: float = float(values[posmod(i + 1, count)])
+	var p3: float = float(values[posmod(i + 2, count)])
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t)
 
 
-func _draw_boundary_clouds(canvas: CanvasItem, shown: Rect2, map_size: Vector2, phase: float) -> void:
-	var map_rect := Rect2(Vector2.ZERO, map_size)
-	var edges: Array[Dictionary] = [
-		{"a": Vector2(shown.position.x, shown.position.y), "in": Vector2(0.0, 1.0), "horizontal": true, "len": shown.size.x, "open": shown.position.y > 0.5},
-		{"a": Vector2(shown.position.x, shown.end.y), "in": Vector2(0.0, -1.0), "horizontal": true, "len": shown.size.x, "open": shown.end.y < map_size.y - 0.5},
-		{"a": Vector2(shown.position.x, shown.position.y), "in": Vector2(1.0, 0.0), "horizontal": false, "len": shown.size.y, "open": shown.position.x > 0.5},
-		{"a": Vector2(shown.end.x, shown.position.y), "in": Vector2(-1.0, 0.0), "horizontal": false, "len": shown.size.y, "open": shown.end.x < map_size.x - 0.5},
-	]
-	var edge_index: int = 0
-	for edge in edges:
-		edge_index += 1
-		if not bool(edge["open"]):
+func _loop_hash(cell: int, cells: int, seed: int) -> float:
+	var wrapped: int = posmod(cell, cells)
+	var v: float = sin(float(wrapped + 1) * 12.9898 + float(seed) * 78.233 + float(wrapped * wrapped) * 0.137) * 43758.5453
+	return v - floor(v)
+
+
+func _loop_noise(u: float, cells: int, seed: int) -> float:
+	var x: float = fposmod(u, 1.0) * float(cells)
+	var i: int = int(floor(x))
+	var f: float = x - float(i)
+	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0)
+	return lerpf(_loop_hash(i, cells, seed), _loop_hash(i + 1, cells, seed), f)
+
+
+func _shore_profile(u: float) -> float:
+	var bend: float = u + 0.011 * sin(u * TAU * 3.0 + 1.3) + 0.005 * sin(u * TAU * 7.0 + 0.4)
+	var base: float = 0.0
+	for lobe in SHORE_LOBES:
+		var centre: float = float(lobe[0]) - 0.0
+		var d: float = fposmod(bend - centre + 0.5, 1.0) - 0.5
+		var span: float = float(lobe[1]) if d < 0.0 else float(lobe[2])
+		if absf(d) >= span:
 			continue
-		var a: Vector2 = edge["a"]
-		var inward: Vector2 = edge["in"]
-		var tangent := Vector2(-inward.y, inward.x)
-		var length: float = float(edge["len"])
-		var count: int = maxi(1, int(ceil(length / 13.0)))
-		for i in count + 1:
-			var t: float = float(i) / float(count)
-			var along: float = t * length + sin(float(i) * 2.7 + float(edge_index)) * 5.0
-			var seed: float = float(i) * 1.91 + float(edge_index) * 3.17
-			var point: Vector2 = a + (Vector2(1.0, 0.0) if bool(edge["horizontal"]) else Vector2(0.0, 1.0)) * along
-			var radius: float = clampf(18.0 + 7.0 * sin(seed * 0.73 + phase * 0.26) + 4.0 * sin(seed * 2.3), 11.0, 29.0)
-			if not map_rect.grow(radius * 0.68).has_point(point):
-				continue
-			_boundary_billow(canvas, point, radius, phase, seed, inward)
-			if i % 9 == 3:
-				var from: Vector2 = point + tangent * 4.0 - inward * (radius * 0.48)
-				var wisp_length: float = 27.0 + radius * 0.4
-				if not _wisp_bounds(from, wisp_length).intersects(shown):
-					draw_wisp(canvas, from, wisp_length, seed + 1.4, phase + float(edge_index), 0.42)
+		var q: float = absf(d) / span
+		var shoulder: float = pow(maxf(0.0, 1.0 - pow(q, float(lobe[4]))), float(lobe[5]))
+		base += float(lobe[3]) * shoulder
+	if base <= 0.02:
+		return 0.0
+	# 回湾向内切回，切得深的地方露出原墨海，直到贴岸只剩深墨。
+	var bite: float = 0.0
+	for notch in SHORE_NOTCHES:
+		var nd: float = fposmod(bend - float(notch[0]) + 0.5, 1.0) - 0.5
+		var nspan: float = float(notch[1])
+		if absf(nd) >= nspan:
+			continue
+		var nq: float = absf(nd) / nspan
+		bite = maxf(bite, float(notch[2]) * pow(maxf(0.0, 1.0 - nq * nq), 1.15))
+	base *= 1.0 - bite
+	if base <= 0.02:
+		return 0.0
+	var glow: float = smoothstep(0.0, 8.0, base)
+	var medium: float = _loop_noise(u, 19, 3) * 2.0 - 1.0
+	var fine: float = _loop_noise(u, 43, 7) * 2.0 - 1.0
+	var grain: float = _loop_noise(u, 83, 11) * 2.0 - 1.0
+	return maxf(0.0, base * (1.0 + (0.225 * medium + 0.12 * fine) * glow) + 1.35 * grain * glow)
+
+
+func _shore_limit(at: Vector2, normal: Vector2, map_size: Vector2) -> float:
+	var margin: float = 1.0
+	var limit: float = 1e9
+	if normal.x > 0.0001:
+		limit = minf(limit, (map_size.x - margin - at.x) / normal.x)
+	elif normal.x < -0.0001:
+		limit = minf(limit, (margin - at.x) / normal.x)
+	if normal.y > 0.0001:
+		limit = minf(limit, (map_size.y - margin - at.y) / normal.y)
+	elif normal.y < -0.0001:
+		limit = minf(limit, (margin - at.y) / normal.y)
+	return limit
+
+
+func _shore_points(shown: Rect2, map_size: Vector2) -> Array[Dictionary]:
+	var points: Array[Dictionary] = []
+	var x0: float = shown.position.x
+	var y0: float = shown.position.y
+	var x1: float = shown.end.x
+	var y1: float = shown.end.y
+	var w: float = shown.size.x
+	var h: float = shown.size.y
+	var c: float = SHORE_CORNER_SPAN
+	var total: float = 2.0 * (w + h) + 4.0 * c
+	var top_n: int = maxi(2, int(ceil(w / 10.0)))
+	var side_n: int = maxi(2, int(ceil(h / 10.0)))
+	var corner_n: int = SHORE_CORNER_STEPS
+	for k in top_n:
+		var t: float = float(k) / float(top_n)
+		points.append({"p": Vector2(x0 + t * w, y0 - 0.5), "n": Vector2(0.0, -1.0), "s": t * w})
+	for j in corner_n:
+		var f: float = float(j) / float(corner_n)
+		var angle: float = -PI * 0.5 + PI * 0.5 * f
+		var n := Vector2(cos(angle), sin(angle))
+		points.append({"p": Vector2(x1, y0) + n * 0.5, "n": n, "s": w + c * f})
+	for k in side_n:
+		var t: float = float(k) / float(side_n)
+		points.append({"p": Vector2(x1 + 0.5, y0 + t * h), "n": Vector2(1.0, 0.0), "s": w + c + t * h})
+	for j in corner_n:
+		var f: float = float(j) / float(corner_n)
+		var angle: float = PI * 0.5 * f
+		var n := Vector2(cos(angle), sin(angle))
+		points.append({"p": Vector2(x1, y1) + n * 0.5, "n": n, "s": w + c + h + c * f})
+	for k in top_n:
+		var t: float = float(k) / float(top_n)
+		points.append({"p": Vector2(x1 - t * w, y1 + 0.5), "n": Vector2(0.0, 1.0), "s": w + c + h + c + t * w})
+	for j in corner_n:
+		var f: float = float(j) / float(corner_n)
+		var angle: float = PI * 0.5 + PI * 0.25 * f * 2.0
+		var n := Vector2(cos(angle), sin(angle))
+		points.append({"p": Vector2(x0, y1) + n * 0.5, "n": n, "s": 2.0 * w + h + 2.0 * c + c * f})
+	for k in side_n:
+		var t: float = float(k) / float(side_n)
+		points.append({"p": Vector2(x0 - 0.5, y1 - t * h), "n": Vector2(-1.0, 0.0), "s": 2.0 * w + h + 2.0 * c + c + t * h})
+	for j in corner_n:
+		var f: float = float(j) / float(corner_n)
+		var angle: float = PI + PI * 0.5 * f
+		var n := Vector2(cos(angle), sin(angle))
+		points.append({"p": Vector2(x0, y0) + n * 0.5, "n": n, "s": 2.0 * w + 2.0 * h + 3.0 * c + c * f})
+	for item in points:
+		var u: float = float(item["s"]) / total
+		var limit: float = _shore_limit(item["p"], item["n"], map_size)
+		var coast: float = _shore_profile(u)
+		item["u"] = u
+		item["h"] = clampf(coast, 0.0, maxf(0.0, limit))
+	return points
+
+
+# 一条沿法线向外的水色剖面：贴岸浅色 → 中段较实的墨青水腹 → 外缘融入墨海。
+# 岬角处 h 很小，整套水色随 gate 退净，只剩深墨一直贴到岸线。
+func _shore_wash(u: float, h: float, t: float, phase: float) -> Color:
+	var depth: float = clampf(t, 0.0, 1.0)
+	var lift: float = smoothstep(9.0, 40.0, h)
+	var body_gate: float = smoothstep(5.0, 25.0, h)
+	var drift: float = _loop_noise(u, 7, 29)
+	var gentle: float = _loop_noise(u, 13, 31) * 2.0 - 1.0
+	var tone_mix: float = clampf(drift * 0.72 + gentle * 0.28, 0.0, 1.0)
+	var near: Color = SHOAL.lerp(SHOAL_COOL, tone_mix)
+	var body: Color = SHOAL_BODY.lerp(SHOAL_COOL.darkened(0.26), 0.22 + 0.36 * drift)
+	# 沿水势斜向抚过的干湿笔痕：只改明度，不另起同心轮廓。
+	var flow: float = _loop_noise(u + depth * 0.13, 29, 41) * 2.0 - 1.0
+	var striate: float = _loop_noise(u - depth * 0.07, 57, 43) * 2.0 - 1.0
+	var wash_light: float = 1.0 + (0.14 * flow + 0.055 * striate) * smoothstep(0.06, 0.3, depth) * (1.0 - smoothstep(0.78, 0.96, depth))
+	body = Color(clampf(body.r * wash_light, 0.0, 1.0), clampf(body.g * wash_light, 0.0, 1.0), clampf(body.b * wash_light, 0.0, 1.0), 1.0)
+	var shallow: float = smoothstep(0.0, 0.36, depth)
+	var outer: float = smoothstep(0.79, 1.0, depth)
+	var inner_col: Color = INK_BASE.lerp(near, lift)
+	var body_col: Color = INK_BASE.lerp(body, body_gate)
+	var wash: Color = inner_col.lerp(body_col, shallow)
+	return wash.lerp(INK_BASE, outer)
+
+
+func _shore_break_a(u: float, phase: float) -> float:
+	return 0.035 * sin(u * TAU * 4.0 + phase * 0.17) + 0.022 * sin(u * TAU * 9.0 - phase * 0.11)
+
+
+func _draw_shore(canvas: CanvasItem, shown: Rect2, map_size: Vector2, phase: float) -> void:
+	var points: Array[Dictionary] = _shore_points(shown, map_size)
+	var count: int = points.size()
+	if count < 3:
+		return
+	for i in count:
+		var a: Dictionary = points[i]
+		var b: Dictionary = points[(i + 1) % count]
+		var ha: float = float(a["h"])
+		var hb: float = float(b["h"])
+		if ha < 0.15 or hb < 0.15:
+			continue
+		var pa: Vector2 = a["p"]
+		var pb: Vector2 = b["p"]
+		var na: Vector2 = a["n"]
+		var nb: Vector2 = b["n"]
+		var ua: float = float(a["u"])
+		var ub: float = float(b["u"])
+		var lift_a: float = clampf(1.0 + _shore_break_a(ua, phase), 0.86, 1.14)
+		var lift_b: float = clampf(1.0 + _shore_break_a(ub, phase), 0.86, 1.14)
+		for strip in SHORE_STRIPS:
+			var t0: float = float(strip) / float(SHORE_STRIPS)
+			var t1: float = float(strip + 1) / float(SHORE_STRIPS)
+			var quad := PackedVector2Array()
+			quad.append(pa + na * (ha * t0))
+			quad.append(pa + na * (ha * t1))
+			quad.append(pb + nb * (hb * t1))
+			quad.append(pb + nb * (hb * t0))
+			var colors := PackedColorArray()
+			colors.append(_shore_wash(ua, ha * lift_a, t0, phase))
+			colors.append(_shore_wash(ua, ha * lift_a, t1, phase))
+			colors.append(_shore_wash(ub, hb * lift_b, t1, phase))
+			colors.append(_shore_wash(ub, hb * lift_b, t0, phase))
+			canvas.draw_polygon(quad, colors)
 
 
 func _draw_clear_wave(canvas: CanvasItem, shown: Rect2, phase: float, wave: float) -> void:

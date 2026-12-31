@@ -48,6 +48,7 @@ func run_all(tree: SceneTree) -> int:
 	_test_legacy_migration()
 	_test_fog_schema_guards()
 	_test_painter_edge_guards()
+	_test_ink_shore_guards()
 	await _test_main_feedback(tree)
 	return failed
 
@@ -107,7 +108,7 @@ func _jindan_breakthrough(w, room) -> bool:
 
 func _test_opening_domain() -> void:
 	var w = SimWorld.new()
-	_check(SimWorld.REALM_FOG_SCHEMA == 11 and SimWorld.SAVE_SCHEMA == 12 and SimWorld.SITE_FOG_SCHEMA == 10, "whole-world fog uses schema 11 and keeps schema 10 as a legacy reader; transplant advances current saves to 12")
+	_check(SimWorld.REALM_FOG_SCHEMA == 11 and SimWorld.TRANSPLANT_SCHEMA == 12 and SimWorld.SPRING_SCHEMA == 13 and SimWorld.SAVE_SCHEMA == 13 and SimWorld.SITE_FOG_SCHEMA == 10, "whole-world fog uses schema 11 and keeps schema 10 as a legacy reader; transplant and spring advance through schemas 12 and 13")
 	for i in 3:
 		_check(Defs.REALM_FOG_RECTS[i] == [START, MID, WHOLE][i], "stage %d has its configured concentric extent" % i)
 	var rect: Rect2i = w.realm_fog_rect()
@@ -168,7 +169,7 @@ func _test_opening_domain() -> void:
 		var b = w.building_at(_origin(HIDDEN[i]))
 		_check(b.progress_ticks == int(hidden_progress[i][0]) and not b.crafting and b.total_produced == hidden_progress[i][2] and b.output_buf == hidden_progress[i][3] and b.input_buf == hidden_progress[i][4], "fogged %s does not advance production or silently collect inputs" % HIDDEN[i])
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved["schema"]) == 12 and saved["realm_fog_revealed"] == [22, 14, 20, 20] and not saved.has("sealed_fields"), "opening save explicitly records semantic revealed rectangle")
+	_check(int(saved["schema"]) == 13 and saved["realm_fog_revealed"] == [22, 14, 20, 20] and not saved.has("sealed_fields"), "opening save explicitly records semantic revealed rectangle")
 	var loaded = SimWorld.new()
 	_check(loaded.restore_from_save_dict(saved) and loaded.realm_fog_rect() == START and loaded.realm_fog_rank() == 0, "opening rectangle round-trips through strict schema 11")
 
@@ -333,7 +334,7 @@ func _test_legacy_migration() -> void:
 	_check(xu != null and zi != null and migrated.is_realm_fogged(xu.origin) and migrated.is_realm_fogged(zi.origin), "missing rare fields are added for future reveal but remain under fog before foundation")
 	_check(not START.has_point(xu.origin) and not START.has_point(zi.origin) and xu.origin != zi.origin, "migration reserves missing fields outside the opening domain without overlap")
 	var upgraded: Dictionary = migrated.to_save_dict()
-	_check(int(upgraded["schema"]) == 12 and upgraded["realm_fog_revealed"] == [17, 14, 32, 20] and not upgraded.has("sealed_fields"), "migrated old world writes explicit schema 12 rectangle and drops site-only fog fields")
+	_check(int(upgraded["schema"]) == 13 and upgraded["realm_fog_revealed"] == [17, 14, 32, 20] and not upgraded.has("sealed_fields"), "migrated old world writes explicit schema 13 rectangle and drops site-only fog fields")
 	var loaded = SimWorld.new()
 	_check(loaded.restore_from_save_dict(upgraded) and loaded.realm_fog_rect() == LEGACY_RECT and loaded.belts.has(old_belt) and loaded.building_at(xu.origin) != null and loaded.building_at(zi.origin) != null, "migrated layout survives a second save/load without moving or duplicating fields")
 	var room = _first_breakthrough(migrated)
@@ -508,6 +509,137 @@ func _test_painter_edge_guards() -> void:
 	_check(clouds > 0 and all_outside, "every allowed ink cloud and its secondary bloom stays outside usable world pixels")
 	_check(painter._ink_cloud_bounds(Vector2(480.0, 224.0), 37.0, 25.0).intersects(target) and not painter._ink_cloud_bounds(Vector2(100.0, 100.0), 37.0, 25.0).intersects(target), "cloud bounds reject a soft bloom before it can touch open land")
 	_check(painter._wisp_bounds(Vector2(460.0, 220.0), 70.0).intersects(target) and not painter._wisp_bounds(Vector2(60.0, 60.0), 70.0).intersects(target), "wisp bounds reject strokes that would cross into open land")
+
+
+func _shore_outside(q: Vector2, r: Rect2) -> float:
+	return maxf(maxf(r.position.x - q.x, q.x - r.end.x), maxf(r.position.y - q.y, q.y - r.end.y))
+
+
+func _test_ink_shore_guards() -> void:
+	var painter = RealmFogPainter.new()
+	var map_size := Vector2(Defs.MAP_SIZE) * Defs.TILE
+	var opening_px := Rect2(352.0, 224.0, 320.0, 320.0)
+	var mid_px := Rect2(192.0, 128.0, 640.0, 512.0)
+	var shifted_px := Rect2(112.0, 96.0, 400.0, 272.0)
+	var ink: Color = painter.INK_BASE
+	var phase: float = 7.25
+	for area_value in [opening_px, mid_px, shifted_px]:
+		var area: Rect2 = area_value
+		var pts: Array[Dictionary] = painter._shore_points(area, map_size)
+		var point_count: int = pts.size()
+		var min_clearance: float = INF
+		var min_height: float = INF
+		var max_height: float = 0.0
+		var tall_points: int = 0
+		var unit_normals: bool = true
+		var nonnegative_heights: bool = true
+		var stays_outside: bool = true
+		var inside_world: bool = true
+		var wash_bounded: bool = true
+		var tips_fade_to_ink: bool = true
+		var lifted_wash: bool = false
+		for idx in point_count:
+			var a: Dictionary = pts[idx]
+			var b: Dictionary = pts[(idx + 1) % point_count]
+			var pa: Vector2 = a["p"]
+			var pb: Vector2 = b["p"]
+			var na: Vector2 = a["n"]
+			var nb: Vector2 = b["n"]
+			var ha: float = float(a["h"])
+			var hb: float = float(b["h"])
+			var ua: float = float(a["u"])
+			min_clearance = minf(min_clearance, minf(_shore_outside(pa, area), _shore_outside(pb, area)))
+			min_height = minf(min_height, minf(ha, hb))
+			max_height = maxf(max_height, maxf(ha, hb))
+			if ha >= 20.0:
+				tall_points += 1
+			if not is_equal_approx(na.length(), 1.0) or not is_equal_approx(nb.length(), 1.0):
+				unit_normals = false
+			if ha < 0.0 or hb < 0.0 or ha > 80.0 or hb > 80.0:
+				nonnegative_heights = false
+			# 水色条带只能沿外法线 p + normal*d（0 <= d <= h）铺开；逐条检查采样点及段间线性插值。
+			for fi in [0.0, 0.5, 1.0]:
+				var ff: float = fi
+				for di in [0.0, 0.5, 1.0]:
+					var dd: float = di
+					var q: Vector2 = pa.lerp(pb, ff) + na.lerp(nb, ff).normalized() * lerpf(ha, hb, ff) * dd
+					if _shore_outside(q, area) < 0.35:
+						stays_outside = false
+					if q.x < 0.0 or q.x > map_size.x or q.y < 0.0 or q.y > map_size.y:
+						inside_world = false
+			if ha >= 30.0 and not painter._shore_wash(ua, ha, 0.2, phase).is_equal_approx(ink):
+				lifted_wash = true
+			for tv in [0.0, 0.2, 0.45, 0.8, 1.0]:
+				var tt: float = tv
+				var wc: Color = painter._shore_wash(ua, ha, tt, phase)
+				if not is_equal_approx(wc.a, 1.0) or wc.r < 0.0 or wc.r > 1.0 or wc.g < 0.0 or wc.g > 1.0 or wc.b < 0.0 or wc.b > 1.0:
+					wash_bounded = false
+				if tt == 1.0 and not wc.is_equal_approx(ink):
+					tips_fade_to_ink = false
+		var flat_is_ink: bool = painter._shore_wash(0.3, 0.0, 0.5, phase).is_equal_approx(ink)
+		_check(point_count >= 150 and point_count <= 280, "%s keeps shore strip sampling bounded at %d boundary points per frame" % [str(area), point_count])
+		_check(unit_normals and nonnegative_heights and max_height >= 55.0 and min_height <= 0.05 and tall_points >= point_count / 5, "%s keeps unit normals, nonnegative outward heights, real capes >=55 px and dark inlets" % str(area))
+		_check(stays_outside and inside_world, "%s keeps every interpolated shore strip vertex outside open land (min clearance %.3f px) and inside the map" % [str(area), min_clearance])
+		_check(wash_bounded and lifted_wash and tips_fade_to_ink and flat_is_ink, "%s uses opaque bounded wash that is visible on tall capes, fades to base ink at every outer tip, and is invisible for flat shore" % str(area))
+
+	var sample_n: int = 1000
+	var samples: Array[float] = []
+	var profile_min: float = INF
+	var profile_max: float = 0.0
+	var zero_samples: int = 0
+	for k in sample_n:
+		var h: float = painter._shore_profile((float(k) + 0.5) / float(sample_n))
+		samples.append(h)
+		profile_min = minf(profile_min, h)
+		profile_max = maxf(profile_max, h)
+		if h <= 0.5:
+			zero_samples += 1
+	_check(profile_min <= 0.05 and profile_max >= 55.0, "shore profile has both flat inlets and forward capes (range %.2f..%.2f px)" % [profile_min, profile_max])
+	var zero_fraction: float = float(zero_samples) / float(sample_n)
+	_check(zero_fraction >= 0.10 and zero_fraction <= 0.50, "shore profile alternates ink-free inlets with capes instead of one uniform collar (flat fraction %.3f)" % zero_fraction)
+
+	var peaks: Array = []
+	var coves: int = 0
+	for k in sample_n:
+		var hk: float = samples[k]
+		var prev_h: float = samples[(k + sample_n - 1) % sample_n]
+		var next_h: float = samples[(k + 1) % sample_n]
+		if hk > 5.0 and hk >= prev_h and hk > next_h:
+			if peaks.is_empty() or k - int(peaks[-1][0]) > 4:
+				peaks.append([k, hk])
+			elif hk > float(peaks[-1][1]):
+				peaks[-1] = [k, hk]
+		if k > 0 and k < sample_n - 1 and hk > 0.5 and hk <= 20.0 and hk <= prev_h and hk < next_h:
+			var left_shoulder: float = 0.0
+			var right_shoulder: float = 0.0
+			for d in range(1, 26):
+				left_shoulder = maxf(left_shoulder, samples[maxi(0, k - d)])
+				right_shoulder = maxf(right_shoulder, samples[mini(sample_n - 1, k + d)])
+			if left_shoulder >= 30.0 and right_shoulder >= 30.0:
+				coves += 1
+	var peak_low: float = INF
+	var peak_high: float = 0.0
+	for pk in peaks:
+		peak_low = minf(peak_low, float(pk[1]))
+		peak_high = maxf(peak_high, float(pk[1]))
+	_check(peaks.size() >= 9 and peaks.size() <= 18 and peak_high - peak_low >= 25.0, "shore silhouette is built from mostly unequal headlands (%d peaks, heights %.1f..%.1f px), not repeated equal disks" % [peaks.size(), peak_low, peak_high])
+	var gaps: Array[float] = []
+	var gap_sum: float = 0.0
+	for pi in peaks.size():
+		var at_now: int = int(peaks[pi][0])
+		var at_next: int = int(peaks[(pi + 1) % peaks.size()][0])
+		var gap: float = float(at_next - at_now)
+		if gap <= 0.0:
+			gap += float(sample_n)
+		gaps.append(gap)
+		gap_sum += gap
+	var gap_mean: float = gap_sum / float(gaps.size())
+	var gap_sq: float = 0.0
+	for gv in gaps:
+		gap_sq += (gv - gap_mean) * (gv - gap_mean)
+	var gap_cv: float = sqrt(gap_sq / float(gaps.size())) / gap_mean
+	_check(gap_cv >= 0.25, "headland spacing is irregular rather than a mechanical ripple (gap coefficient of variation %.3f)" % gap_cv)
+	_check(coves >= 2, "at least two recessed coves bite back between taller headlands (%d found)" % coves)
 
 
 func _test_main_feedback(tree: SceneTree) -> void:

@@ -6,6 +6,7 @@ extends Node
 
 const Defs := preload("res://scripts/sim/game_defs.gd")
 const Loc := preload("res://scripts/i18n.gd")
+const ProductionAdvisor := preload("res://scripts/sim/production_advisor.gd")
 const WorldScript := preload("res://scripts/sim/sim_world.gd")
 const ViewScript := preload("res://scripts/render/game_view.gd")
 const ArtLibrary := preload("res://scripts/render/art_library.gd")
@@ -1132,6 +1133,9 @@ func _compute_hint() -> String:
 				return Loc.tf("hint.waiting_first_pill", [world.disciple_name_at(d.index)])
 			var rule: Dictionary = Defs.cultivation_rule(d.realm_tier)
 			return Loc.tf("hint.waiting_pill", [world.disciple_name_at(d.index), Defs.item_name(str(rule.get("breakthrough_item", "zhuji_dan")))])
+	var seen_vein = _focused_spring()
+	if seen_vein != null and world.vein_awake:
+		return _spring_hint(seen_vein)
 	var g: Dictionary = world.current_guide()
 	if g.is_empty():
 		return Loc.t("hint.done")
@@ -1155,11 +1159,12 @@ func _compute_hint() -> String:
 					return Loc.t("hint.room_waiting_cultivation")
 			return Loc.t("hint.room_empty")
 		"quanyan":
+			if world.vein_awake:
+				var spring = _spring_building()
+				return _spring_hint(spring) if spring != null else Loc.t("hint.done")
 			if not world.has_building_kind("julingshi"):
 				return Loc.t("hint.quanyan_build")
-			if world.vein_progress < Defs.VEIN_GOAL:
-				return Loc.tf("hint.quanyan_feed", [int(world.vein_progress), Defs.VEIN_GOAL])
-			return Loc.t("guide.quanyan.desc")
+			return Loc.tf("hint.quanyan_feed", [int(world.vein_progress), Defs.VEIN_GOAL])
 		"zhuji_dan":
 			return Loc.t("hint.zhuji_dan")
 		"second":
@@ -1198,6 +1203,41 @@ func _compute_hint() -> String:
 				return Loc.tf("hint.wendao_capacity_unpaid", [candidate_name, candidate_root, count, cap, int(world.wendao_stones), Defs.WENDAO_RECRUIT_COST])
 			return Loc.tf("hint.wendao_candidate", [candidate_name, candidate_root, int(world.wendao_candidate.get("cultivation", 0)), Defs.WENDAO_CULTIVATION_MAX, int(world.wendao_stones), Defs.WENDAO_RECRUIT_COST])
 	return Loc.t("guide.%s.desc" % gid)
+
+
+func _spring_building():
+	for b in world.buildings:
+		if str(b.kind) == "quanyan":
+			return b
+	return null
+
+
+## 选中的建筑优先；未选中时才看悬停格。
+func _focused_spring():
+	if selected != null and world.buildings.has(selected):
+		return selected if str(selected.kind) == "quanyan" else null
+	if _hover_tile.x >= 0 and _hover_tile.y >= 0:
+		var hovered = world.building_at(_hover_tile)
+		if hovered != null and str(hovered.kind) == "quanyan":
+			return hovered
+	return null
+
+
+func _spring_hint(b) -> String:
+	var def: Dictionary = Defs.BUILDING_KINDS["quanyan"]
+	var period: int = Defs.days_to_ticks(float(def["period_days"]))
+	var days: int = int(round(float(def["period_days"])))
+	var item_id: String = str(def["output"])
+	var cap: int = Defs.OUTPUT_BUFFER_CAP
+	var have: int = int(b.output_buf.get(item_id, 0))
+	var ticks: int = clampi(int(b.progress_ticks), 0, period)
+	match str(ProductionAdvisor.diagnose(world, b).get("code", "")):
+		"vein_no_outflow":
+			return Loc.tf("hint.vein_no_outflow_full" if have >= cap else "hint.vein_no_outflow", [have, cap])
+		"vein_output_full":
+			return Loc.tf("hint.vein_output_full", [have, cap])
+	var pct: int = mini(100, int(100.0 * float(ticks) / float(maxi(1, period))))
+	return Loc.tf("hint.vein_producing", [pct, have, cap, days])
 
 
 func _on_hud_recipe(recipe_id: String) -> void:

@@ -241,7 +241,7 @@ func _test_honor_once_across_reload() -> void:
 	_check(settled.get("became_second", true) == false and settled.get("first", true) == false and settled.get("realm_tier", 0) == 2, "结丹结算同样不误标二破解锁")
 	var d2 = _append(w, "jingxing", "water", 0, 0)
 	var saved: Dictionary = w.to_save_dict()
-	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 12 and saved.has("storage_ring") and int(saved["storage_ring"].get(Defs.CASKET_OUTPUT, 0)) == w.casket_count() and w.casket_count() > 0, "存档使用当前schema12，营造匣与其他物品同存于储物戒")
+	_check(int(saved.schema) == SimWorld.SAVE_SCHEMA and int(saved.schema) == 13 and saved.has("storage_ring") and int(saved["storage_ring"].get(Defs.CASKET_OUTPUT, 0)) == w.casket_count() and w.casket_count() > 0, "存档使用当前schema13，营造匣与其他物品同存于储物戒")
 	var w2 = SimWorld.new()
 	_check(w2.restore_from_save_dict(saved), "仅加载内存保存字典，不读写真实档")
 	_check(int(w2.stats["second_breakthroughs"]) == 1 and w2.wendao_unlocked() and w2.pending_cards.is_empty(), "读档恢复二破历史与已领卡状态，不重塞旧荣誉卡或重置解锁")

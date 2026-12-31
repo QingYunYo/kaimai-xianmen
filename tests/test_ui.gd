@@ -741,7 +741,7 @@ func _check_post_unlock_controls_and_descriptions(m, w, danlu) -> void:
 			_check(hud._status_label.text.contains(Defs.item_name("chiyang_hua")), "wild flower field readout names 赤阳花: got [%s]" % hud._status_label.text)
 			_check(hud._detail_label.text.contains(Loc.tf("hud.desc.wild_buffer", [Defs.item_name("chiyang_hua"), int(b.output_buf.get("chiyang_hua", 0)), Defs.OUTPUT_BUFFER_CAP])), "wild flower bed shows its own buffer and cap")
 		elif b.kind == "quanyan":
-			_check(hud._detail_label.text == Loc.tf("hud.desc.vein", [0, 20]), "quanyan readout uses vein progress")
+			_check(hud._detail_label.text.contains(Loc.tf("hud.desc.vein", [0, 20])) and hud._detail_label.text.contains(Loc.tf("hud.desc.vein_remaining", [20, 20])), "dormant quanyan readout keeps vein progress and remaining lingshi")
 		elif b.kind == "danlu":
 			_check(hud._recipe_buttons[1].visible and hud._recipe_buttons[1].text.contains(Loc.t("hud.recipe.current_mark")), "selected danlu keeps preselect marker across selection changes")
 	m.selected = null

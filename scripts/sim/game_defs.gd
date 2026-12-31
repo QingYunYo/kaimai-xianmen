@@ -54,6 +54,7 @@ const LINGYAN_PERIOD_DAYS := 2.0
 const VEIN_GOAL := 20
 const VEIN_GAIN := 1.25
 const VEIN_WAKE_DAYS := 2.5
+const VEIN_PERIOD_DAYS := 4.0
 const PILL_CAP := 1
 
 # ---- 问道台：第二位弟子筑基后开放；每 30 天问灵一次，台内集齐 4 灵石即自动结缘 ----
@@ -220,7 +221,7 @@ const BUILDING_KINDS := {
 	},
 	"quanyan": {
 		"name_key": "building.quanyan.name", "short_key": "building.quanyan.short",
-		"size": Vector2i(2, 2), "category": "vein", "buildable": false, "fixed": true,
+		"size": Vector2i(2, 2), "category": "vein", "output": "lingye", "period_days": VEIN_PERIOD_DAYS, "buildable": false, "fixed": true,
 		"fill": Color(0.10, 0.22, 0.22), "edge": Color(0.50, 0.72, 0.65), "desc_key": "building.quanyan.desc",
 	},
 	"qingya_field": {

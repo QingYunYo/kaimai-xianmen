@@ -16,7 +16,7 @@ static func diagnose(w, b) -> Dictionary:
 		"wild", "garden":
 			return _diagnose_grower(b, str(def["output"]))
 		"vein":
-			return _diagnose_vein(w)
+			return _diagnose_vein(w, b)
 		"machine":
 			return _diagnose_machine(w, b, def)
 		"cultivation":
@@ -37,15 +37,22 @@ static func _diagnose_grower(b, item: String) -> Dictionary:
 	return {}
 
 
-static func _diagnose_vein(w) -> Dictionary:
-	if w.vein_awake:
-		return {}
-	return {
-		"code": "vein_needs_lingshi",
-		"have": w.vein_progress,
-		"goal": Defs.VEIN_GOAL,
-		"remaining": maxi(0, Defs.VEIN_GOAL - int(w.vein_progress)),
-	}
+static func _diagnose_vein(w, b) -> Dictionary:
+	if not w.vein_awake:
+		return {
+			"code": "vein_needs_lingshi",
+			"have": w.vein_progress,
+			"goal": Defs.VEIN_GOAL,
+			"remaining": maxi(0, Defs.VEIN_GOAL - int(w.vein_progress)),
+		}
+	var item: String = str(Defs.BUILDING_KINDS["quanyan"]["output"])
+	var have: int = int(b.output_buf.get(item, 0))
+	var cap: int = Defs.OUTPUT_BUFFER_CAP
+	if w.outflow_belt_count(b) == 0:
+		return {"code": "vein_no_outflow", "item": item, "have": have, "cap": cap, "full": have >= cap}
+	if have >= cap:
+		return {"code": "vein_output_full", "item": item, "have": have, "cap": cap}
+	return {}
 
 
 static func _diagnose_machine(w, b, def: Dictionary) -> Dictionary:

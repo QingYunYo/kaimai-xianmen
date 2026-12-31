@@ -2045,6 +2045,11 @@ func _format_advice(w, b) -> String:
 			return Loc.tf("hud.advice.output_full", [Defs.item_name(str(advice["item"])), int(advice["have"]), int(advice["cap"])])
 		"vein_needs_lingshi":
 			return Loc.tf("hud.advice.vein_needs_lingshi", [int(advice["remaining"])])
+		"vein_no_outflow":
+			var no_out_key: String = "hud.advice.vein_no_outflow_full" if bool(advice.get("full", false)) else "hud.advice.vein_no_outflow"
+			return Loc.tf(no_out_key, [Defs.item_name(str(advice["item"])), int(advice["have"]), int(advice["cap"])])
+		"vein_output_full":
+			return Loc.tf("hud.advice.vein_output_full", [Defs.item_name(str(advice["item"])), int(advice["have"]), int(advice["cap"])])
 		"machine_ready":
 			return Loc.t("hud.advice.machine_ready")
 		"machine_ring_full":
@@ -2196,9 +2201,43 @@ func _describe(b, w) -> Dictionary:
 		else:
 			lines.append(Loc.tf("hud.desc.storage_ring_items", [w.storage_ring.used_slots(), w.storage_ring.capacity_slots()]))
 	elif cat == "vein":
-		lines.append(Loc.tf("hud.desc.vein", [w.vein_progress, Defs.VEIN_GOAL]))
-		status = Loc.t("hud.desc.vein_awake") if w.vein_awake else Loc.t("hud.desc.vein_sleeping")
-		color = Defs.COL_OK if w.vein_awake else Defs.COL_GOLD
+		var spring_item: String = str(def["output"])
+		var spring_name: String = Defs.item_name(spring_item)
+		var spring_period: int = Defs.days_to_ticks(float(def["period_days"]))
+		var spring_days: int = int(round(float(def["period_days"])))
+		var spring_cap: int = Defs.OUTPUT_BUFFER_CAP
+		if not w.vein_awake:
+			lines.append(Loc.tf("hud.desc.vein", [int(w.vein_progress), Defs.VEIN_GOAL]))
+			lines.append(Loc.tf("hud.desc.vein_remaining", [maxi(0, Defs.VEIN_GOAL - int(w.vein_progress)), Defs.VEIN_GOAL]))
+			lines.append(Loc.tf("hud.desc.vein_wake_rule", [spring_days]))
+			status = Loc.t("hud.desc.vein_sleeping")
+			color = Defs.COL_GOLD
+		else:
+			var spring_advice: Dictionary = ProductionAdvisor.diagnose(w, b)
+			var spring_ticks: int = clampi(int(b.progress_ticks), 0, spring_period)
+			var spring_pct: int = mini(100, int(100.0 * float(spring_ticks) / float(maxi(1, spring_period))))
+			var spring_have: int = int(b.output_buf.get(spring_item, 0))
+			var spring_full: bool = spring_have >= spring_cap
+			lines.append(Loc.tf("hud.desc.vein_awake_rate", [spring_days, spring_name]))
+			lines.append(Loc.tf("hud.desc.vein_rule", [spring_name]))
+			if spring_full:
+				lines.append(Loc.tf("hud.desc.vein_progress_full", [spring_pct]))
+			else:
+				lines.append(Loc.tf("hud.desc.vein_progress", [spring_pct]))
+			lines.append(Loc.tf("hud.desc.vein_buffer", [spring_name, spring_have, spring_cap]))
+			lines.append(Loc.tf("hud.desc.wild_total", [spring_name, int(b.total_produced.get(spring_item, 0))]))
+			match str(spring_advice.get("code", "")):
+				"vein_no_outflow":
+					lines.append(Loc.t("hud.desc.vein_warn_no_outflow_full" if spring_full else "hud.desc.vein_warn_no_outflow"))
+					status = Loc.t("hud.desc.vein_state_full" if spring_full else "hud.desc.vein_state_no_outflow")
+					color = Defs.COL_GOLD
+				"vein_output_full":
+					lines.append(Loc.t("hud.desc.vein_warn_full"))
+					status = Loc.t("hud.desc.vein_state_full")
+					color = Defs.COL_GOLD
+				_:
+					status = Loc.tf("hud.desc.vein_state_producing", [spring_pct])
+					color = Defs.COL_OK
 	elif cat == "cultivation":
 		lines.append(Loc.tf("hud.desc.daily_buffer", [Defs.item_name(Defs.PILL_ITEM), int(b.input_buf.get(Defs.PILL_ITEM, 0)), Defs.PILL_BUFFER_CAP]))
 		if w.sect_first_breakthrough_done:

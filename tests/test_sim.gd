@@ -485,7 +485,8 @@ func _test_production_advisor() -> void:
 	_check(int(Advisor.diagnose(_w, spring)["remaining"]) == 13, "灵石进度推进后剩余需求准确递减")
 	_w.vein_progress = 20
 	_w.vein_awake = true
-	_check(Advisor.diagnose(_w, spring).is_empty(), "泉眼苏醒后不再提示灵石缺口")
+	var awake_vein: Dictionary = Advisor.diagnose(_w, spring)
+	_check(str(awake_vein.get("code", "")) == "vein_no_outflow" and str(awake_vein.get("item", "")) == "lingye" and int(awake_vein.get("have", -1)) == 0 and int(awake_vein.get("cap", -1)) == 4 and not bool(awake_vein.get("full", true)), "泉眼苏醒后不再提示灵石缺口，改为检查灵液是否有朝外灵渠可运")
 
 	eye.output_buf["qi"] = 4
 	eye.progress_ticks = 15
