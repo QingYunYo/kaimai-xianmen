@@ -850,8 +850,8 @@
   "files": [
     {
       "path": "LICENSE.md",
-      "bytes": 2232,
-      "sha256": "f51a41e00decdf1ecba0fe29830531f663b0d8f88c667c082efb864c2e9cefcc"
+      "bytes": 1844,
+      "sha256": "cdaed636ed1dea05e59c3764b1d0a3a714c0568d903102a2b27eebaee38f5cd8"
     },
     {
       "path": "previews/contact_sheet.png",
