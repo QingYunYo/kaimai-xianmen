@@ -48,7 +48,7 @@ func run_all(tree: SceneTree) -> int:
 	_test_legacy_migration()
 	_test_fog_schema_guards()
 	_test_painter_edge_guards()
-	_test_ink_shore_guards()
+	_test_coast_band_guards()
 	await _test_main_feedback(tree)
 	return failed
 
@@ -459,30 +459,6 @@ func _test_fog_schema_guards() -> void:
 func _test_painter_edge_guards() -> void:
 	var painter = RealmFogPainter.new()
 	var target := Rect2(352.0, 224.0, 640.0, 512.0)
-	var edge_cases: Array[Dictionary] = [
-		{"point": Vector2(500.0, 224.0), "inward": Vector2(0.0, 1.0), "name": "top"},
-		{"point": Vector2(500.0, 736.0), "inward": Vector2(0.0, -1.0), "name": "bottom"},
-		{"point": Vector2(352.0, 400.0), "inward": Vector2(1.0, 0.0), "name": "left"},
-		{"point": Vector2(992.0, 400.0), "inward": Vector2(-1.0, 0.0), "name": "right"},
-	]
-	for edge in edge_cases:
-		var point: Vector2 = edge["point"]
-		var inward: Vector2 = edge["inward"]
-		var circle := PackedVector2Array()
-		for i in 24:
-			var angle: float = TAU * float(i) / 24.0
-			circle.append(point - inward * 6.0 + Vector2(cos(angle), sin(angle)) * 29.0)
-		var clipped: PackedVector2Array = painter._clip_outside(circle, point, inward)
-		var outside: bool = clipped.size() >= 3
-		var had_intruding: bool = false
-		for vertex in circle:
-			if (vertex - point).dot(inward) > 0.0:
-				had_intruding = true
-		for vertex in clipped:
-			if (vertex - point).dot(inward) > -0.4999:
-				outside = false
-		_check(outside and had_intruding, "%s boundary clips the intruding billow a half pixel outside usable land" % str(edge["name"]))
-
 	var phase: float = 7.25
 	var map_size := Vector2(Defs.MAP_SIZE) * Defs.TILE
 	var step_x: float = 51.0
@@ -511,135 +487,100 @@ func _test_painter_edge_guards() -> void:
 	_check(painter._wisp_bounds(Vector2(460.0, 220.0), 70.0).intersects(target) and not painter._wisp_bounds(Vector2(60.0, 60.0), 70.0).intersects(target), "wisp bounds reject strokes that would cross into open land")
 
 
-func _shore_outside(q: Vector2, r: Rect2) -> float:
+func _rect_outside(q: Vector2, r: Rect2) -> float:
 	return maxf(maxf(r.position.x - q.x, q.x - r.end.x), maxf(r.position.y - q.y, q.y - r.end.y))
 
 
-func _test_ink_shore_guards() -> void:
+func _test_coast_band_guards() -> void:
 	var painter = RealmFogPainter.new()
 	var map_size := Vector2(Defs.MAP_SIZE) * Defs.TILE
-	var opening_px := Rect2(352.0, 224.0, 320.0, 320.0)
-	var mid_px := Rect2(192.0, 128.0, 640.0, 512.0)
-	var shifted_px := Rect2(112.0, 96.0, 400.0, 272.0)
-	var ink: Color = painter.INK_BASE
-	var phase: float = 7.25
-	for area_value in [opening_px, mid_px, shifted_px]:
+	var third_tile: float = float(Defs.TILE) / 3.0
+	var rim_half: float = painter.COAST_RIM_WIDTH * 0.5
+	_check(painter.COAST_OUTWARD_MAX <= third_tile - 0.5 and painter.COAST_MAX_DEPTH <= painter.COAST_OUTWARD_MAX, "整圈湿缘、墨钩与几何余量收在三分之一格以内（上限 %.1f < %.3f px）" % [painter.COAST_OUTWARD_MAX, third_tile])
+	var areas := [Rect2(352.0, 224.0, 320.0, 320.0), Rect2(192.0, 128.0, 640.0, 512.0), Rect2(112.0, 96.0, 400.0, 272.0), Rect2(4.0, 4.0, 800.0, 600.0)]
+	for area_value in areas:
 		var area: Rect2 = area_value
-		var pts: Array[Dictionary] = painter._shore_points(area, map_size)
-		var point_count: int = pts.size()
-		var min_clearance: float = INF
-		var min_height: float = INF
-		var max_height: float = 0.0
-		var tall_points: int = 0
-		var unit_normals: bool = true
-		var nonnegative_heights: bool = true
-		var stays_outside: bool = true
-		var inside_world: bool = true
-		var wash_bounded: bool = true
-		var tips_fade_to_ink: bool = true
-		var lifted_wash: bool = false
-		for idx in point_count:
-			var a: Dictionary = pts[idx]
-			var b: Dictionary = pts[(idx + 1) % point_count]
-			var pa: Vector2 = a["p"]
-			var pb: Vector2 = b["p"]
-			var na: Vector2 = a["n"]
-			var nb: Vector2 = b["n"]
-			var ha: float = float(a["h"])
-			var hb: float = float(b["h"])
-			var ua: float = float(a["u"])
-			min_clearance = minf(min_clearance, minf(_shore_outside(pa, area), _shore_outside(pb, area)))
-			min_height = minf(min_height, minf(ha, hb))
-			max_height = maxf(max_height, maxf(ha, hb))
-			if ha >= 20.0:
-				tall_points += 1
-			if not is_equal_approx(na.length(), 1.0) or not is_equal_approx(nb.length(), 1.0):
-				unit_normals = false
-			if ha < 0.0 or hb < 0.0 or ha > 80.0 or hb > 80.0:
-				nonnegative_heights = false
-			# 水色条带只能沿外法线 p + normal*d（0 <= d <= h）铺开；逐条检查采样点及段间线性插值。
-			for fi in [0.0, 0.5, 1.0]:
-				var ff: float = fi
-				for di in [0.0, 0.5, 1.0]:
-					var dd: float = di
-					var q: Vector2 = pa.lerp(pb, ff) + na.lerp(nb, ff).normalized() * lerpf(ha, hb, ff) * dd
-					if _shore_outside(q, area) < 0.35:
-						stays_outside = false
-					if q.x < 0.0 or q.x > map_size.x or q.y < 0.0 or q.y > map_size.y:
-						inside_world = false
-			if ha >= 30.0 and not painter._shore_wash(ua, ha, 0.2, phase).is_equal_approx(ink):
-				lifted_wash = true
-			for tv in [0.0, 0.2, 0.45, 0.8, 1.0]:
-				var tt: float = tv
-				var wc: Color = painter._shore_wash(ua, ha, tt, phase)
-				if not is_equal_approx(wc.a, 1.0) or wc.r < 0.0 or wc.r > 1.0 or wc.g < 0.0 or wc.g > 1.0 or wc.b < 0.0 or wc.b > 1.0:
-					wash_bounded = false
-				if tt == 1.0 and not wc.is_equal_approx(ink):
-					tips_fade_to_ink = false
-		var flat_is_ink: bool = painter._shore_wash(0.3, 0.0, 0.5, phase).is_equal_approx(ink)
-		_check(point_count >= 150 and point_count <= 280, "%s keeps shore strip sampling bounded at %d boundary points per frame" % [str(area), point_count])
-		_check(unit_normals and nonnegative_heights and max_height >= 55.0 and min_height <= 0.05 and tall_points >= point_count / 5, "%s keeps unit normals, nonnegative outward heights, real capes >=55 px and dark inlets" % str(area))
-		_check(stays_outside and inside_world, "%s keeps every interpolated shore strip vertex outside open land (min clearance %.3f px) and inside the map" % [str(area), min_clearance])
-		_check(wash_bounded and lifted_wash and tips_fade_to_ink and flat_is_ink, "%s uses opaque bounded wash that is visible on tall capes, fades to base ink at every outer tip, and is invisible for flat shore" % str(area))
+		var pts: Array[Dictionary] = painter._coast_points(area, map_size)
+		var ok_shape: bool = true
+		var ok_envelope: bool = true
+		var ok_inner: bool = true
+		var min_h: float = INF
+		var max_h: float = -INF
+		var min_outer: float = INF
+		var max_outer: float = -INF
+		for a in pts:
+			var p: Vector2 = a["p"]
+			var n: Vector2 = a["n"]
+			var h: float = float(a["h"])
+			min_h = minf(min_h, h)
+			max_h = maxf(max_h, h)
+			if not is_equal_approx(n.length(), 1.0) or area.has_point(p) or _rect_outside(p, area) < -0.0001:
+				ok_shape = false
+			if h < painter.COAST_MIN_DEPTH - 0.001 or h > painter.COAST_MAX_DEPTH + 0.001:
+				ok_shape = false
+			var inner: Vector2 = p - n * painter.COAST_INNER_LAP
+			if _rect_outside(inner, area) > 0.0001:
+				ok_inner = false
+			var outer: Vector2 = p + n * h
+			var d: float = _rect_outside(outer, area)
+			min_outer = minf(min_outer, d)
+			max_outer = maxf(max_outer, d)
+			if d < 0.0 or d > painter.COAST_OUTWARD_MAX or h <= 0.0:
+				ok_envelope = false
+			var tip: Vector2 = outer + n * rim_half
+			if _rect_outside(tip, area) > third_tile:
+				ok_envelope = false
+			if tip.x < 0.0 or tip.x > map_size.x or tip.y < 0.0 or tip.y > map_size.y:
+				ok_envelope = false
+		_check(pts.size() >= 150 and pts.size() <= 520 and ok_shape, "%s 岸线由有界外法线与正向深度构造（%d 个采样，深度 %.2f..%.2f px）" % [str(area), pts.size(), min_h, max_h])
+		_check(ok_envelope and max_outer - min_outer >= 3.0, "%s 真实外轮廓从浅湾 %.2f px 到缓岬 %.2f px，几何、边钩与地图边界全部有界" % [str(area), min_outer, max_outer])
+		_check(ok_inner and min_h <= painter.COAST_MIN_DEPTH + 0.001 and max_h >= painter.COAST_MAX_DEPTH - 0.001, "%s 内接带完全落在原开放矩形内，并有真实的宽窄起伏而非等宽包边" % str(area))
 
-	var sample_n: int = 1000
-	var samples: Array[float] = []
+	var sample_n: int = 2000
 	var profile_min: float = INF
-	var profile_max: float = 0.0
-	var zero_samples: int = 0
-	for k in sample_n:
-		var h: float = painter._shore_profile((float(k) + 0.5) / float(sample_n))
-		samples.append(h)
+	var profile_max: float = -INF
+	var turns: int = 0
+	var last_dir: int = 0
+	var prev: float = painter._coast_profile(0.0)
+	for k in range(1, sample_n + 1):
+		var h: float = painter._coast_profile((float(k) + 0.5) / float(sample_n))
 		profile_min = minf(profile_min, h)
 		profile_max = maxf(profile_max, h)
-		if h <= 0.5:
-			zero_samples += 1
-	_check(profile_min <= 0.05 and profile_max >= 55.0, "shore profile has both flat inlets and forward capes (range %.2f..%.2f px)" % [profile_min, profile_max])
-	var zero_fraction: float = float(zero_samples) / float(sample_n)
-	_check(zero_fraction >= 0.10 and zero_fraction <= 0.50, "shore profile alternates ink-free inlets with capes instead of one uniform collar (flat fraction %.3f)" % zero_fraction)
+		var delta: float = h - prev
+		var direction: int = 0
+		if absf(delta) > 0.0001:
+			direction = 1 if delta > 0.0 else -1
+		if last_dir != 0 and direction != 0 and direction != last_dir:
+			turns += 1
+		if direction != 0:
+			last_dir = direction
+		prev = h
+	_check(profile_min <= 0.45 and profile_max >= 3.5 and profile_max - profile_min >= 3.1, "岸线轮廓从浅收 %.2f 到外伸 %.2f px，起伏不到半格而不是大块陆地" % [profile_min, profile_max])
+	_check(turns >= 20, "轮廓沿周界多次起伏转向（%d 次），不是一整段直边或等距重复圆弧" % turns)
 
-	var peaks: Array = []
-	var coves: int = 0
-	for k in sample_n:
-		var hk: float = samples[k]
-		var prev_h: float = samples[(k + sample_n - 1) % sample_n]
-		var next_h: float = samples[(k + 1) % sample_n]
-		if hk > 5.0 and hk >= prev_h and hk > next_h:
-			if peaks.is_empty() or k - int(peaks[-1][0]) > 4:
-				peaks.append([k, hk])
-			elif hk > float(peaks[-1][1]):
-				peaks[-1] = [k, hk]
-		if k > 0 and k < sample_n - 1 and hk > 0.5 and hk <= 20.0 and hk <= prev_h and hk < next_h:
-			var left_shoulder: float = 0.0
-			var right_shoulder: float = 0.0
-			for d in range(1, 26):
-				left_shoulder = maxf(left_shoulder, samples[maxi(0, k - d)])
-				right_shoulder = maxf(right_shoulder, samples[mini(sample_n - 1, k + d)])
-			if left_shoulder >= 30.0 and right_shoulder >= 30.0:
-				coves += 1
-	var peak_low: float = INF
-	var peak_high: float = 0.0
-	for pk in peaks:
-		peak_low = minf(peak_low, float(pk[1]))
-		peak_high = maxf(peak_high, float(pk[1]))
-	_check(peaks.size() >= 9 and peaks.size() <= 18 and peak_high - peak_low >= 25.0, "shore silhouette is built from mostly unequal headlands (%d peaks, heights %.1f..%.1f px), not repeated equal disks" % [peaks.size(), peak_low, peak_high])
-	var gaps: Array[float] = []
-	var gap_sum: float = 0.0
-	for pi in peaks.size():
-		var at_now: int = int(peaks[pi][0])
-		var at_next: int = int(peaks[(pi + 1) % peaks.size()][0])
-		var gap: float = float(at_next - at_now)
-		if gap <= 0.0:
-			gap += float(sample_n)
-		gaps.append(gap)
-		gap_sum += gap
-	var gap_mean: float = gap_sum / float(gaps.size())
-	var gap_sq: float = 0.0
-	for gv in gaps:
-		gap_sq += (gv - gap_mean) * (gv - gap_mean)
-	var gap_cv: float = sqrt(gap_sq / float(gaps.size())) / gap_mean
-	_check(gap_cv >= 0.25, "headland spacing is irregular rather than a mechanical ripple (gap coefficient of variation %.3f)" % gap_cv)
-	_check(coves >= 2, "at least two recessed coves bite back between taller headlands (%d found)" % coves)
+	var white := Color(1.0, 1.0, 1.0, 1.0)
+	var tint_valid: bool = true
+	var wet_rim: bool = true
+	var clamp_valid: bool = true
+	for depth in [1.0, 2.2, 3.7]:
+		for u in [0.0, 0.13, 0.37, 0.74, 0.91]:
+			for phase in [0.3, 5.6, 13.4]:
+				if not painter._coast_tint(0.0, depth, u, phase).is_equal_approx(white) or not painter._coast_tint(-painter.COAST_INNER_LAP, depth, u, phase).is_equal_approx(white):
+					tint_valid = false
+				var last_lum: float = 1.0
+				for tt in [0.05, 0.22, 0.42, 0.65, 0.84, 1.0]:
+					var c: Color = painter._coast_tint(depth * float(tt), depth, u, phase)
+					if not is_equal_approx(c.a, 1.0) or c.r < 0.0 or c.r > 1.0 or c.g < 0.0 or c.g > 1.0 or c.b < 0.0 or c.b > 1.0:
+						tint_valid = false
+					if c.get_luminance() > last_lum + 0.0001:
+						wet_rim = false
+					last_lum = c.get_luminance()
+				var tip: Color = painter._coast_tint(depth, depth, u, phase)
+				var beyond: Color = painter._coast_tint(depth * 1.8, depth, u, phase)
+				if tip.get_luminance() > 0.84 or not beyond.is_equal_approx(tip):
+					wet_rim = false
+	_check(tint_valid, "原开放矩形内相乘色恒纯白；域外染色逐层向外加深且始终不透明、不越色域")
+	_check(wet_rim, "湿缘在抵达深度时明显变暗并 clamp 于最外色调，不会无限变黑或反向提亮")
 
 
 func _test_main_feedback(tree: SceneTree) -> void:

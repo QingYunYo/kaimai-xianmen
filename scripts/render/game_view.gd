@@ -87,9 +87,9 @@ func _draw() -> void:
 	draw_texture_rect(_texture, Rect2(0.0, 0.0, ts * Defs.MAP_SIZE.x, ts * Defs.MAP_SIZE.y), false)
 	if _terrain_mask != null:
 		draw_texture_rect(_terrain_mask, Rect2(0.0, 0.0, ts * Defs.MAP_SIZE.x, ts * Defs.MAP_SIZE.y), false)
+	_draw_realm_fog()
 	_draw_belts(ts)
 	_draw_objects(ts)
-	_draw_realm_fog()
 	_draw_fx(ts)
 	_draw_breakthrough_fx(ts)
 	_draw_ghost_and_cursor(ts)
@@ -408,7 +408,7 @@ func _draw_realm_fog() -> void:
 	var wave: float = 0.0
 	if not _fog_transition.is_empty():
 		wave = clampf(float(_fog_transition["age"]) / float(_fog_transition["duration"]), 0.0, 1.0)
-	_fog_painter.draw_world_fog(self, _current_fog_rect(), Vector2(Defs.MAP_SIZE) * Defs.TILE, _time, wave)
+	_fog_painter.draw_world_fog(self, _current_fog_rect(), Vector2(Defs.MAP_SIZE) * Defs.TILE, _time, wave, _texture)
 
 
 func _spawn_fx(type: String, pos: Vector2, text: String = "") -> void:
