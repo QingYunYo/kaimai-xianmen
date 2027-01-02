@@ -389,20 +389,22 @@ def _check_belts_r16(c: Checker, pack_dir: Path, belts: list) -> None:
 
     channel_tones = {tuple(PALETTE[n]) for n in ("jade", "jade_d", "teal", "teal_l", "foam", "ice")}
     ice = tuple(PALETTE["ice"])
-    for bid in R16_CORNER_ORDER:
-        im = images[bid]
+    for bid, im in images.items():
         edges = {
             "top": [(x, 0) for x in range(16)],
             "bottom": [(x, 15) for x in range(16)],
             "left": [(0, y) for y in range(16)],
             "right": [(15, y) for y in range(16)],
         }
+        direction = by_id.get(bid, {}).get('direction')
+        if direction not in ('left', 'right', 'up', 'down'):
+            continue
+        straight_edges = ('left', 'right') if direction in ('left', 'right') else ('top', 'bottom')
         for side, coords in edges.items():
             tone_count = sum(im.getpixel(xy)[3] == 255 and im.getpixel(xy)[:3] in channel_tones for xy in coords)
-            want_open = side in R16_OPEN_SIDES[bid]
-            c.check(tone_count == 7 if want_open else tone_count == 0,
-                    f"r16 corner {bid}: {side} edge channel coverage {tone_count}, expected {'7 (open)' if want_open else '0 (walled)'}")
-        direction = R16_CORNER_BELTS[bid][1]
+            want_open = side in R16_OPEN_SIDES.get(bid, straight_edges)
+            c.check(tone_count == 8 if want_open else tone_count == 0,
+                    f"r16 belt {bid}: {side} edge channel coverage {tone_count}, expected {'8 (open)' if want_open else '0 (walled)'}")
         toward_exit = {
             "right": lambda x, y: x > 7, "down": lambda x, y: y > 7,
             "left": lambda x, y: x < 8, "up": lambda x, y: y < 8,

@@ -1169,51 +1169,39 @@ def draw_quanyan_awake() -> Art:
 # --------------------------------------------------------------------------
 # 9) 灵渠四向：连续铺装 + 金属导轨 + 流向箭纹
 # --------------------------------------------------------------------------
-def draw_belt_right() -> Art:
+def _jade_channel(corner: bool) -> Art:
     a = Art(*BELT_SIZE)
-    # 连续铺装基底
-    a.rect(0, 0, 15, 15, "night")
-    a.hline(0, 15, 0, "slate_d")
-    a.hline(0, 15, 1, "slate")
-    a.hline(0, 15, 2, "gold_d")
-    a.hline(0, 15, 3, "stone_d")
-    # 渠槽
-    a.hline(0, 15, 4, "jade")
-    a.rect(0, 5, 15, 10, "jade_d")
-    a.hline(0, 15, 5, "jade_d")
-    a.hline(0, 15, 6, "jade")
-    a.hline(0, 15, 10, "night")
-    a.hline(0, 15, 11, "night")
-    a.hline(0, 15, 12, "stone_d")
-    a.hline(0, 15, 13, "gold_d")
-    a.hline(0, 15, 14, "slate_d")
-    a.hline(0, 15, 15, "ink")
-    # 细部高光线
-    a.hline(0, 15, 7, "jade")
-    a.hline(0, 15, 8, "jade_d")
-    # 金属铆钉（两侧）
-    for x in (1, 14):
-        for y in (1, 14):
-            a.px(x, y, "stone_l")
-            a.px(x, y + 1, "gold_d")
-    # 首尾铜接缝（使同向连接自然）
-    a.vline(0, 0, 15, "slate_d")
-    a.vline(15, 4, 12, "ink")
-    a.px(0, 3, "gold_l")
-    a.px(15, 3, "gold_l")
-    # 流向箭纹：每 8px 一枚，共两枚
-    for xc in (1, 9):
-        for dx, dy, c in [
-            (0, 4, "teal_l"), (1, 5, "teal_l"), (2, 6, "foam"), (3, 7, "ice"),
-            (0, 11, "teal_l"), (1, 10, "teal_l"), (2, 9, "foam"), (3, 8, "ice"),
-            (1, 4, "teal"), (2, 5, "teal_l"), (3, 6, "teal_l"),
-            (1, 11, "teal"), (2, 10, "teal_l"), (3, 9, "teal_l"),
-        ]:
-            a.px(xc + dx, dy, c)
-        # 箭尾亮点
-        a.px(xc - 1, 7, "teal_l")
-        a.px(xc - 1, 8, "teal_l")
+    # 偶数宽度以半像素为轴，旋转、镜像后两岸仍逐像素对齐。
+    bands = ('teal', 'jade', 'jade', 'jade_d', 'ink', 'stone', 'slate', 'deep')
+    for y in range(16):
+        for x in range(16):
+            distance = abs(y - 7.5)
+            if corner:
+                dx, dy = max(0, 13 - x), max(0, y - 2)
+                distance = abs((dx * dx + dy * dy) ** 0.5 - 5.5) + max(0, min(x - 13, 2 - y))
+            a.px(x, y, bands[min(int(distance), 7)])
+    if corner:
+        for x, y in [(6, 2), (6, 3), (7, 4), (7, 5), (8, 6), (9, 7)]:
+            a.px(x, y, 'teal_l')
+        for x, y in [(2, 3), (3, 5), (4, 7), (5, 9), (6, 10), (8, 11)]:
+            a.px(x, y, 'stone_l')
+        a.stamp_ascii(['..s..', '.sgs.', 'sgags', '.sgs.', '..s..'],
+                      {'s': 'slate', 'g': 'gold_d', 'a': 'amber'}, 1, 10)
+    else:
+        a.hline(2, 5, 6, 'teal_l')
+        a.hline(6, 8, 7, 'teal_l')
+        a.hline(4, 6, 9, 'teal')
+        for y in (2, 13):
+            a.hline(2, 6, y, 'stone_l')
+            a.px(7, y, 'slate_d')
+            a.px(8, y, 'gold')
+    a.stamp_ascii(['t...', '.if.', '..fi', '..fi', '.if.', 't...'],
+                  {'t': 'teal_l', 'f': 'foam', 'i': 'ice'}, 10, 5)
     return a
+
+
+def draw_belt_right() -> Art:
+    return _jade_channel(False)
 
 
 def _rotated(base: Art, transpose: Image.Transpose) -> Art:
@@ -1235,51 +1223,12 @@ def draw_belt_up() -> Art:
     return _rotated(draw_belt_right(), Image.Transpose.ROTATE_90)
 
 
-def _belt_corner_base() -> Art:
-    """右弯角砖基形：自上方入、向右出；另一基形取其水平镜像。"""
-    a = Art(*BELT_SIZE)
-    a.rect(0, 0, 15, 15, "night")
-    for y, c in [(0, "slate_d"), (1, "slate"), (2, "gold_d"), (3, "stone_d"),
-                 (12, "stone_d"), (13, "gold_d"), (14, "slate_d"), (15, "ink")]:
-        a.hline(0, 15, y, c)
-    for x, c in [(0, "slate_d"), (15, "ink")]:
-        a.vline(x, 0, 15, c)
-    for x, y in [(1, 1), (14, 1), (1, 14), (14, 14)]:
-        a.px(x, y, "stone_l")
-        a.px(x, y + 1, "gold_d")
-    for y in range(16):
-        for x in range(16):
-            # 圆接宽笔：竖臂 x=8、横臂 y=7，肘部在 (8, 7)。
-            d = min(
-                abs(x - 8) if y <= 7 else ((x - 8) ** 2 + (y - 7) ** 2) ** 0.5,
-                abs(y - 7) if x >= 8 else ((x - 8) ** 2 + (y - 7) ** 2) ** 0.5,
-            )
-            if d > 4.8:
-                continue
-            if d > 3.2:
-                a.px(x, y, "gold_d" if d > 4.15 else "stone_d")
-            elif d <= 0.35:
-                a.px(x, y, "teal_l")
-            elif d <= 1.05:
-                a.px(x, y, "teal")
-            elif d <= 2.05:
-                a.px(x, y, "jade")
-            else:
-                a.px(x, y, "jade_d")
-    # 出口方向箭纹：白亮折线自渠心指向右方。
-    for i, c in enumerate(("teal_l", "foam", "ice", "ice")):
-        a.px(10 + i, 4 + i, c)
-        a.px(10 + i, 10 - i, c)
-    a.px(14, 7, "ice")
-    return a
-
-
 def draw_belt_corner_right() -> Art:
-    return _belt_corner_base()
+    return _jade_channel(True)
 
 
 def draw_belt_corner_left() -> Art:
-    return _rotated(_belt_corner_base(), Image.Transpose.FLIP_LEFT_RIGHT)
+    return _rotated(_jade_channel(True), Image.Transpose.FLIP_LEFT_RIGHT)
 
 
 DRAWERS = {

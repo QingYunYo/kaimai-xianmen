@@ -637,7 +637,7 @@ def _draw_belt_r16_preview(pack_dir: Path) -> Path:
             src = pack_dir / "sprites" / "belts" / f"{key}.png"
             sw, sh = _sprite(sheet, src, cx + (card_w - 96) // 2, cy + 16, 6)
             _center_text(d, cx + card_w // 2, cy + 16 + sh + 10, label, f_label, TITLE)
-    note = "弯砖：shape=right 自上方入、出口随 direction；shape=left 为镜像基形。四枚直行砖保留原字节。"
+    note = "弯砖：shape=right 自上方入、出口随 direction；shape=left 为镜像基形。青玉石岸 · 八像素水道 · 白玉流向纹。"
     d.text((42, H - 32), note, font=f_note, fill=DIM)
     out_path = pack_dir / "previews/belts-r16.png"
     out_path.parent.mkdir(parents=True, exist_ok=True)
