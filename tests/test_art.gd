@@ -69,7 +69,7 @@ func _test_wendao_art() -> void:
 func _test_wuxing_art() -> void:
 	# r15：天工阁与两座人工灵田必须各有独立可辨的轮廓，且沿用建筑底锚。
 	var art := ArtLibrary.new()
-	var expected := {"tiangong_ge": [1262, 29], "qingya_lingpu": [1048, 19], "chiyang_lingpu": [1200, 20]}
+	var expected := {"tiangong_ge": [1262, 29], "qingya_lingpu": [1231, 21], "chiyang_lingpu": [1310, 21]}
 	var buffers: Array = []
 	for id in expected:
 		var label: String = str(id)
@@ -92,7 +92,7 @@ func _test_wuxing_art() -> void:
 					clear = -10000
 		_check(image.get_size() == Vector2i(38, 48) and opaque == 38 * 48 - clear and opaque > 0, "%s is an opaque pixel-art silhouette on transparent surroundings" % label)
 		_check(art.structure_anchors.get(id, Vector2.ZERO) == Vector2(19, 48), "%s keeps bottom-centre anchor [19,48]" % label)
-		_check(opaque == int(expected[id][0]) and colors.size() == int(expected[id][1]), "%s r15 silhouette and palette stay intact (%d opaque, %d tones)" % [label, opaque, colors.size()])
+		_check(opaque == int(expected[id][0]) and colors.size() == int(expected[id][1]), "%s r17 silhouette and palette stay intact (%d opaque, %d tones)" % [label, opaque, colors.size()])
 		buffers.append(image.get_data())
 	_check(buffers.size() == 3 and buffers[0] != buffers[1] and buffers[1] != buffers[2] and buffers[0] != buffers[2], "workshop, green sprout garden and red blossom garden have distinct pixel silhouettes")
 

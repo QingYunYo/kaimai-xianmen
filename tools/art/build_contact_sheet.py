@@ -223,8 +223,8 @@ def _draw_garden_preview(pack_dir: Path, manifest: dict) -> Path:
     atlas = Image.open(pack_dir / manifest["assets"]["terrain"]["atlas"]).convert("RGBA")
     tiles = {t["id"]: tuple(t["rect"]) for t in manifest["assets"]["terrain"]["tiles"]}
     entries = [
-        ("qingya_field", "青芽灵田", "QINGYA FIELD  /  cool jade sprouts", "青竹矮篱 · 松软土垄 · 七株带露心形青芽", ACCENT),
-        ("chiyang_field", "赤阳灵田", "CHIYANG GARDEN  /  warm vermilion blooms", "青竹矮篱 · 六片油绿大叶 · 三朵金蕊赤瓣灵花", GOLD),
+        ("qingya_field", "青芽灵田", "QINGYA FIELD  /  cool jade sprouts", "苔石 · 两列三排 · 六株带露青芽", ACCENT),
+        ("chiyang_field", "赤阳灵田", "CHIYANG GARDEN  /  warm vermilion blooms", "苔石 · 两列三排 · 六朵金蕊赤阳花", GOLD),
     ]
     for index, (sid, name, en, caption, accent) in enumerate(entries):
         px = 40 + index * 560
@@ -489,7 +489,7 @@ def _draw_wuxing_preview(pack_dir: Path, manifest: dict) -> Path:
     f_sec, f_group = _font(19, bold=True), _font(15, bold=True)
 
     d.text((40, 24), "五行司职 · r15 新材检视", font=f_title, fill=TITLE)
-    d.text((40, 74), "墨脉灵卷 / inkvein_v1 r15  ·  天工阁、青芽灵田、赤阳灵田  ·  固定 54 色调色板  ·  全原创程序像素，无外图与第三方素材", font=f_sub, fill=DIM)
+    d.text((40, 74), "墨脉灵卷 / inkvein_v1 r17  ·  天工阁、青芽灵田、赤阳灵田  ·  固定 54 色调色板  ·  全原创程序像素，无外图与第三方素材", font=f_sub, fill=DIM)
     pill = "R15  ·  FIVE-PHASE ARTISANS"
     pw = _tw(f_meta, pill) + 24
     d.rounded_rectangle((W - 40 - pw, 34, W - 40, 60), radius=6, fill=PANEL_2, outline=BORDER)
@@ -508,18 +508,18 @@ def _draw_wuxing_preview(pack_dir: Path, manifest: dict) -> Path:
         {
             "id": "qingya_lingpu", "name": "青芽灵田",
             "en": "QINGYA HERB GARDEN  /  cultivated sprouts", "accent": (153, 222, 141),
-            "tagline": "青竹五桩矮篱 · 松软培土垄 · 七株带露心形青芽",
+            "tagline": "苔地散石 · 两列三排 · 六株带露青芽",
             "role": "玩家开垦的灵田 · 培土引种，产出青芽草",
-            "body": ["嫩黄绿心形双叶顶着晨露，三株在后、四株在前，错落成行。", "低矮竹篱与翻松土垄整齐有致，野生与人工同用此图。"],
-            "notes": "竹篱 / 土垄 / 对子叶 / 晨露",
+            "body": ["六株青芽错落成行，层叠的嫩叶间点着晨露。", "根脚露出松土，苔石压住畦边，野生与人工同用此图。"],
+            "notes": "苔石 / 松土 / 嫩叶 / 晨露",
         },
         {
             "id": "chiyang_lingpu", "name": "赤阳灵田",
             "en": "CHIYANG HERB GARDEN  /  solar blossoms", "accent": (240, 152, 124),
-            "tagline": "同款青竹矮篱 · 六片大叶 · 三朵金蕊赤瓣灵花",
+            "tagline": "同款苔地 · 两列三排 · 六朵金蕊赤阳花",
             "role": "同系列玩家开垦灵田 · 沃土养出成熟赤阳花",
-            "body": ["左中右三花高低错落，五枚圆瓣以晨光勾出赤金层次。", "暖金花粉如阳火灵屑轻扬；根叶丰茂，与青芽灵田同成家族。"],
-            "notes": "赤瓣 / 金蕊 / 油绿叶 / 阳火灵屑",
+            "body": ["六朵赤阳花沿用青芽的落点，五瓣圆冠簇拥金蕊。", "前排两朵露出带叶绿茎，野生与人工同用此图。"],
+            "notes": "赤瓣 / 金蕊 / 绿茎 / 苔石",
         },
     ]
 
@@ -588,8 +588,8 @@ def _draw_wuxing_preview(pack_dir: Path, manifest: dict) -> Path:
             cursor += sw + 39
 
     d.line((40, 1250, W - 40, 1250), fill=BORDER, width=1)
-    d.text((40, 1258), "来源：art/inkvein_v1/sprites/buildings/{tiangong_ge,qingya_lingpu,chiyang_lingpu}.png  ·  tools/art/sprites_wuxing.py 逐像素确定性绘制  ·  预览仅作检视", font=f_small, fill=DIM)
-    rt = "M3-alpha r15 — 天工阁 · 青芽灵田 · 赤阳灵田"
+    d.text((40, 1258), "来源：art/inkvein_v1/sprites/buildings/{tiangong_ge,qingya_lingpu,chiyang_lingpu}.png  ·  sprites_wuxing.py + sprites_gardens.py 逐像素确定性绘制  ·  预览仅作检视", font=f_small, fill=DIM)
+    rt = "M3-alpha r17 — 天工阁 · 青芽灵田 · 赤阳灵田"
     d.text((W - 40 - _tw(f_small, rt), 1258), rt, font=f_small, fill=GOLD)
     out_path = pack_dir / "previews/wuxing-r15.png"
     out_path.parent.mkdir(parents=True, exist_ok=True)

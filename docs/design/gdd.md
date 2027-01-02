@@ -1,8 +1,8 @@
 # 开脉仙门 · 总体设计（GDD）
 
-**现行基线：** 0.38（灵渠三形与对位取放） · **存档：** schema 14 · **美术：** r17（墨青灵脉）
+**现行基线：** 0.39（铺渠操作与结丹走查） · **存档：** schema 14 · **美术：** r17（墨青灵脉）
 
-本文只回答「做什么、为什么这样做、各系统如何相接、哪些取舍仍约束设计」。具体规则、数值和边界以 [特性分册](#feature-index) 及 `scripts/sim/game_defs.gd`、`sim_world.gd` 为准；版本沿革、实现汇报与验收证据留在 [阶段记录](../records/v0.38-belt-shapes-and-aligned-ports.md)，未批准方向留在 [待决策池](backlog.md)，都不在本页复写。
+本文只回答「做什么、为什么这样做、各系统如何相接、哪些取舍仍约束设计」。具体规则、数值和边界以 [特性分册](#feature-index) 及 `scripts/sim/game_defs.gd`、`sim_world.gd` 为准；版本沿革、实现汇报与验收证据留在 [阶段记录](../records/v0.39-playtest.md)，未批准方向留在 [待决策池](backlog.md)，都不在本页复写。
 
 ## Summary
 

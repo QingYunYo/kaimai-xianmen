@@ -163,7 +163,7 @@ hud.desc.vein_awake,状态：已苏醒（全图灵眼产出 +25%）
 hud.guide.toggle.expand,展开手札
 hud.guide.toggle.collapse,合上手札
 hud.guide.toggle.tip,只显示下一步提示，留出地图空间
-hud.recipe.hint,丹炉须先手选丹方才会收料开炉；开炉后不可换方，空闲换方会退回未用原料
+hud.recipe.hint,先选丹方才收料，开炉后锁方。空闲换方退余料；共用灵渠先消耗旧丹，避免堵渠。
 hud.recipe.current_mark,（当前）
 hud.recipe.crafting_mark,（炼制中）
 hud.recipe.locked_mark,（锁定）

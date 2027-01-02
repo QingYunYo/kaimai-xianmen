@@ -785,6 +785,8 @@ func start_new_game(demo: bool = false) -> bool:
 	view.visible = true
 	hud.visible = true
 	_reset_interaction_state()
+	belt_shape = "straight"
+	belt_dir = Vector2i.RIGHT
 	speed = 1
 	paused = false
 	_accum = 0.0
@@ -1771,11 +1773,19 @@ func _end_belt_drag() -> void:
 func _drag_belt_to_tile(tile: Vector2i) -> bool:
 	if not _dragging_belt or _last_placed_belt_tile.x == -1 or tile == _last_placed_belt_tile:
 		return false
-	if not can_interact_cell(tile) or world.building_at(tile) != null or not world.can_place_belt(tile):
+	var offset := tile - _last_placed_belt_tile
+	if offset.x != 0 and offset.y != 0:
 		return false
-	var from_tile: Vector2i = _last_placed_belt_tile
-	var delta_cell: Vector2i = tile - from_tile
-	if not Defs.is_cardinal(delta_cell):
+	var step := offset.sign()
+	while _last_placed_belt_tile != tile:
+		if not _extend_belt_one_cell(_last_placed_belt_tile + step, step):
+			return false
+	return true
+
+
+func _extend_belt_one_cell(tile: Vector2i, delta_cell: Vector2i) -> bool:
+	var from_tile := _last_placed_belt_tile
+	if world.belts.has(tile) or not can_interact_cell(tile) or not world.can_place_belt(tile):
 		return false
 	var tail_shape: String = ""
 	if _belt_drag_anchor_pending:

@@ -201,6 +201,13 @@ func _run_main(tree: SceneTree, m) -> void:
 		_check(m.belt_dir == Vector2i.UP, "旋转已有灵渠不改变待铺出口方向")
 		m._hover_tile = Vector2i(-1, -1)
 
+	m._on_left_click_tile(Vector2i(32, 22))
+	_check(not m._drag_belt_to_tile(Vector2i(32, 20)), "续拖遇已有灵渠停住")
+	m._end_belt_drag()
+	m._on_left_click_tile(Vector2i(31, 22))
+	_check(m._drag_belt_to_tile(Vector2i(31, 19)) and w.belts.has(Vector2i(31, 21)) and w.belts.has(Vector2i(31, 20)), "快速直拖逐格补齐跳过的空地")
+	_check(not m._drag_belt_to_tile(Vector2i(34, 19)) and w.belts[Vector2i(32, 19)].dir == Vector2i.UP and not w.belts.has(Vector2i(34, 19)), "快速直拖不覆盖已有渠、不穿越设施")
+	m._end_belt_drag()
 	await _layout_pressure(tree, hud)
 	_check(m.tool_id == "belt" and hud._belt_guide_panel.visible and hud._belt_guide_panel.is_visible_in_tree(), "布局压力取证后仍保留灵渠工具与指导面板")
 
@@ -213,6 +220,8 @@ func run_all(tree: SceneTree) -> int:
 	m.settings_path_override = SETTINGS_PATH
 	tree.root.add_child(m)
 	await _run_main(tree, m)
+	m.belt_shape = "left"
+	_check(m.start_new_game(false) and m.belt_shape == "straight" and m.belt_dir == Vector2i.RIGHT, "新局恢复直行向右，不继承上一局的铺渠设置")
 	_check(Loc.missing_keys().is_empty(), "灵渠三形交互与说明无缺失文案键：" + str(Loc.missing_keys()))
 	m.queue_free()
 	await tree.process_frame

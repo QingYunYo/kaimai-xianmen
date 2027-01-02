@@ -217,9 +217,18 @@ def _check_wendaotai(c: Checker, pack_dir: Path, ent: dict) -> None:
                         f"wendao r13: {label} root sigil lost its {tone} light ({got} < {minimum} px)")
 
 
+WILD_FIELD_SHA256 = {
+    "qingya_lingpu": "e4bcb746f886057f07666cba18ef29da1e0909e4a5f895a9313e57be343a7dcd",
+    "chiyang_lingpu": "b36e913417f58d85a54f6dc03fd136baaa86b2b3f09fad428eef7444bdc47deb",
+}
+
+
 def _check_wuxing(c: Checker, pack_dir: Path, ent: dict) -> None:
-    """r15：三件五行司职新结构共守留白与底锚，再分别校验机枢炉锤砧、青芽竹篱、赤花大叶。"""
     sid = ent["id"]
+    if sid in WILD_FIELD_SHA256:
+        c.check(_sha256(pack_dir / ent['path']) == WILD_FIELD_SHA256[sid],
+                f"{sid} must preserve the original wild field PNG byte for byte")
+        return
     with Image.open(pack_dir / ent["path"]).convert("RGBA") as im:
         def count(xs: range, ys: range, names: tuple[str, ...]) -> int:
             tones = {tuple(PALETTE[n]) for n in names}
@@ -234,64 +243,17 @@ def _check_wuxing(c: Checker, pack_dir: Path, ent: dict) -> None:
         c.check(im.getpixel((19, 47))[3] == 255, f"{sid} r15: entity bottom-center anchor [19,48] is not on an opaque pixel")
         c.check(sum(alpha[47]) >= 24, f"{sid} r15: bottom row must form a broad grounded base (got {sum(alpha[47])} px)")
 
-        if sid == "tiangong_ge":
-            c.check(opaque >= 1180, f"tiangong r15: too little solid machinery detail ({opaque} opaque px)")
-            gear = count(range(1, 26), range(3, 28), ("teal", "teal_l", "cyan_l", "cyan", "jade", "jade_d", "foam"))
-            c.check(gear >= 55, f"tiangong r15: cold teal eight-tooth gear train missing ({gear} px)")
-            fire = count(range(7, 20), range(31, 46), ("gold_l", "white", "amber", "peach", "red_l"))
-            c.check(fire >= 55, f"tiangong r15: warm copper-arch furnace glow missing ({fire} px)")
-            core = count(range(7, 20), range(31, 46), ("gold_l", "white"))
-            c.check(core >= 14, f"tiangong r15: furnace lost its white-hot core ({core} px)")
-            steel = count(range(20, 37), range(12, 28), ("plaster_d", "plaster", "plaster_l"))
-            c.check(steel >= 28, f"tiangong r15: suspended bright steel hammer head missing ({steel} px)")
-            warm = count(range(38), range(48), ("gold_d", "gold", "gold_l", "amber", "peach", "clay_l", "red_l", "white"))
-            c.check(warm >= 330, f"tiangong r15: forged copper anvil and gilded mechanical accents too sparse ({warm} px)")
-        elif sid == "qingya_lingpu":
-            c.check(opaque <= 1100, f"qingya r15: sprouts and fence should leave open air, not fill the tile ({opaque} opaque px)")
-            c.check(all(alpha[y][x] == 0 for y in range(8) for x in range(im.width)),
-                    "qingya r15: top margin must stay open above the low bamboo fence")
-            lime = count(range(38), range(48), ("lime", "lime_l"))
-            c.check(lime >= 120, f"qingya r15: yellow-green tender cotyledons missing ({lime} px)")
-            leaf_l = count(range(38), range(48), ("leaf_l",))
-            c.check(leaf_l >= 130, f"qingya r15: sunlit leaf faces too sparse ({leaf_l} px)")
-            fence = count(range(38), range(48), ("teal", "teal_l", "jade", "jade_d", "foam"))
-            c.check(fence >= 110, f"qingya r15: teal bamboo stake fence missing ({fence} px)")
-            dew = count(range(38), range(48), ("cyan_l", "cyan", "foam", "ice"))
-            c.check(dew >= 8, f"qingya r15: morning dew clusters missing ({dew} px)")
-            soil = count(range(38), range(48), ("brown_d", "brown", "wood", "wood_l"))
-            c.check(soil >= 300, f"qingya r15: loose tilled soil bed too sparse ({soil} px)")
-            warm = count(range(38), range(48), ("gold", "gold_d", "amber"))
-            c.check(warm >= 12, f"qingya r15: warm sunlit dew/spark accents missing ({warm} px)")
-            red = count(range(38), range(48), ("red", "red_d", "red_l"))
-            c.check(red == 0, f"qingya r15: green sprout stage must not contain mature red blossoms ({red} px)")
-        elif sid == "chiyang_lingpu":
-            c.check(opaque >= 1140, f"chiyang r15: mature blossoms and broad foliage unexpectedly sparse ({opaque} opaque px)")
-            c.check(all(alpha[y][x] == 0 for y in range(5) for x in range(im.width)),
-                    "chiyang r15: top margin must stay open above the tall blossoms")
-            red = count(range(38), range(48), ("red", "red_d", "red_l"))
-            c.check(red >= 180, f"chiyang r15: crimson-gold flower crowns missing ({red} px)")
-            cores = {
-                "tall crown": (range(17, 22), range(11, 15)),
-                "left crown": (range(4, 11), range(19, 23)),
-                "right crown": (range(29, 33), range(17, 21)),
-            }
-            for label, (xs, ys) in cores.items():
-                gold_l = count(xs, ys, ("gold_l",))
-                amber = count(xs, ys, ("amber",))
-                c.check(gold_l >= 1 and amber >= 2,
-                        f"chiyang r15: {label} lost its gold center (gold_l={gold_l}, amber={amber})")
-            leaf = count(range(38), range(48), ("leaf", "leaf_d", "leaf_l"))
-            c.check(leaf >= 380, f"chiyang r15: six broad oil-green leaves too sparse ({leaf} px)")
-            leaf_d = count(range(38), range(48), ("leaf_d",))
-            c.check(leaf_d >= 80, f"chiyang r15: deep-green mature leaf shading missing ({leaf_d} px)")
-            lime = count(range(38), range(48), ("lime", "lime_l"))
-            c.check(lime == 0, f"chiyang r15: mature solar garden must keep its deeper leaf palette, not sprout lime ({lime} px)")
-            fence = count(range(38), range(48), ("teal", "teal_l", "jade", "jade_d", "foam"))
-            c.check(fence >= 95, f"chiyang r15: matching teal bamboo enclosure missing ({fence} px)")
-            soil = count(range(38), range(48), ("brown_d", "brown", "wood", "wood_l"))
-            c.check(soil >= 160, f"chiyang r15: matching raised soil bed too sparse ({soil} px)")
-            motes = count(range(38), range(48), ("amber", "gold_l"))
-            c.check(motes >= 25, f"chiyang r15: golden pollen and solar sparks missing ({motes} px)")
+        c.check(opaque >= 1180, f"tiangong r15: too little solid machinery detail ({opaque} opaque px)")
+        gear = count(range(1, 26), range(3, 28), ("teal", "teal_l", "cyan_l", "cyan", "jade", "jade_d", "foam"))
+        c.check(gear >= 55, f"tiangong r15: cold teal eight-tooth gear train missing ({gear} px)")
+        fire = count(range(7, 20), range(31, 46), ("gold_l", "white", "amber", "peach", "red_l"))
+        c.check(fire >= 55, f"tiangong r15: warm copper-arch furnace glow missing ({fire} px)")
+        core = count(range(7, 20), range(31, 46), ("gold_l", "white"))
+        c.check(core >= 14, f"tiangong r15: furnace lost its white-hot core ({core} px)")
+        steel = count(range(20, 37), range(12, 28), ("plaster_d", "plaster", "plaster_l"))
+        c.check(steel >= 28, f"tiangong r15: suspended bright steel hammer head missing ({steel} px)")
+        warm = count(range(38), range(48), ("gold_d", "gold", "gold_l", "amber", "peach", "clay_l", "red_l", "white"))
+        c.check(warm >= 330, f"tiangong r15: forged copper anvil and gilded mechanical accents too sparse ({warm} px)")
 
 
 def _check_sprite(c: Checker, pack_dir: Path, ent: dict, role: str, exp_size: tuple[int, int],
@@ -455,6 +417,7 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
             "generator.sprites must credit the M3 drawers")
     c.check("tools/art/sprites_wendao.py" in gen_sprites, "generator.sprites must credit the r13 wendao drawer")
     c.check("tools/art/sprites_wuxing.py" in gen_sprites, "generator.sprites must credit the r15 wuxing drawers")
+    c.check("tools/art/sprites_gardens.py" in gen_sprites, "generator.sprites must credit the original field drawers")
     integration = m.get("integration", {})
     c.check(isinstance(integration, dict) and integration.get("status") == EXPECTED_STATUS,
             f"integration.status must be {EXPECTED_STATUS}; got {integration.get('status') if isinstance(integration, dict) else integration}")
@@ -466,8 +429,8 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
     c.check(all(tag in str(note) for tag in ("wendaotai", "问道台", "凡阶营造匣")),
             "integration.note must document wendaotai and its mortal-tier rack consumption")
     c.check(all(tag in str(note) for tag in ("五行司职", "tiangong_ge", "天工阁", "玄铁八齿", "营造匣",
-                                              "qingya_lingpu", "青芽灵田", "青芽草", "七株",
-                                              "chiyang_lingpu", "赤阳灵田", "赤阳花", "三朵")),
+                                              "qingya_lingpu", "青芽灵田", "青芽草", "六株",
+                                              "chiyang_lingpu", "赤阳灵田", "赤阳花", "六朵", "共用原野田贴图")),
             "integration.note must document the r15 three facilities, their motifs and outputs")
 
     assets = m.get("assets", {})

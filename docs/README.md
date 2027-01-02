@@ -41,6 +41,7 @@
 | [v0.35 · 整图境界雾](records/v0.35-realm-fog-world.md) | 20×20 → 40×32 → 64×48、雾下禁经营与开局布局 |
 | [v0.36 · 灵田迁植](records/v0.36-wild-field-transplant.md) | 野生田起出、四株同草重种与反复换址 |
 | [v0.37 · 灵泉产液与自然岸线](records/v0.37-spring-and-natural-shore.md) | 醒泉凝液、缓冲与外运、有界岸线与最终真窗证据 |
+| [v0.39 · 铺渠操作与结丹走查](records/v0.39-playtest.md) | 快速直拖补格、新局铺渠重置、真窗与生产链脚本走查；存档 schema 14、美术 r17 |
 | [v0.38 · 灵渠三形与对位取放](records/v0.38-belt-shapes-and-aligned-ports.md) | 直行／左转／右转三形、机器对位取放与渠间三侧汇入；存档 schema 14、美术 r16 |
 
 ## 发布与证据
