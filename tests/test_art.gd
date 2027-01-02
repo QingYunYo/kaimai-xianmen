@@ -67,7 +67,7 @@ func _test_wendao_art() -> void:
 
 
 func _test_wuxing_art() -> void:
-	# r15：天工阁与两座玩家灵圃必须各有独立可辨的轮廓，且沿用建筑底锚。
+	# r15：天工阁与两座人工灵田必须各有独立可辨的轮廓，且沿用建筑底锚。
 	var art := ArtLibrary.new()
 	var expected := {"tiangong_ge": [1262, 29], "qingya_lingpu": [1048, 19], "chiyang_lingpu": [1200, 20]}
 	var buffers: Array = []
@@ -145,16 +145,16 @@ func _test_manifest_integrity() -> void:
 		return
 	_check(str(manifest.get("schema", "")) == ArtLibrary.PACK_SCHEMA, "manifest schema")
 	var counts: Dictionary = manifest.get("counts", {})
-	_check(int(counts.get("structures", -1)) == 17, "seventeen structure sprites counted")
+	_check(int(counts.get("structures", -1)) == 17, "seventeen structure IDs counted")
 	_check(int(counts.get("items", -1)) == 11, "eleven item icons counted")
 	_check(int(counts.get("belts", -1)) == 12 and int(counts.get("terrain_tiles", -1)) == 16, "belt and terrain counts")
 	var files: Array = manifest.get("files", [])
-	_check(files.size() == 51, "file inventory includes seventeen structures, eleven items, twelve belts, terrain and eight previews")
+	_check(files.size() == 49, "file inventory includes fifteen structure PNGs, a license, eleven items, twelve belts, terrain and eight previews")
 	var previews: Array = manifest.get("previews", [])
 	_check(previews.has("previews/gardens.png") and FileAccess.file_exists(dir + "/previews/gardens.png"), "paired ground-garden inspection sheet is part of the pack")
 	_check(previews.has("previews/m3-alpha.png") and FileAccess.file_exists(dir + "/previews/m3-alpha.png"), "M3-alpha new-item and new-field inspection sheet is part of the pack")
 	_check(previews.has("previews/wendao-r13.png") and FileAccess.file_exists(dir + "/previews/wendao-r13.png"), "wendao inspection sheet is part of the r13 pack")
-	_check(str(manifest.get("integration", {}).get("status", "")) == "m3-alpha-art-r16" and str(manifest.get("version", "")) == "1.6.0", "manifest identifies r16 with the twelve belt tiles")
+	_check(str(manifest.get("integration", {}).get("status", "")) == "m3-alpha-art-r17" and str(manifest.get("version", "")) == "1.7.0", "manifest identifies r17 with shared field textures")
 	_check(previews.has("previews/wuxing-r15.png") and FileAccess.file_exists(dir + "/previews/wuxing-r15.png"), "wuxing workshop and garden inspection sheet is part of the r15 pack")
 	_check(previews.has("previews/belts-r16.png") and FileAccess.file_exists(dir + "/previews/belts-r16.png"), "straight and corner belt inspection sheet is part of the r16 pack")
 	var checked: int = 0
@@ -188,7 +188,11 @@ func _test_sprites() -> void:
 		if not art.structures.has(id):
 			old_ids.append(id)
 	_check(old_ids.is_empty(), "all structures needed by Defs are loaded: %s" % str(old_ids))
-	_check(art.structures.has("qingya_field") and art.structures.has("chiyang_field"), "both wild fields have art")
+	for herb in ["qingya", "chiyang"]:
+		var wild: String = herb + "_field"
+		var cultivated: String = herb + "_lingpu"
+		_check(art.structures.get(wild) != null and art.structures.get(wild) == art.structures.get(cultivated), herb + " fields share a single texture")
+		_check(art.structure_anchors.get(wild) == art.structure_anchors.get(cultivated), herb + " fields share an anchor")
 	_check(not art.structures.has("lingtian"), "old player field is not bundled")
 	_check(art.items.size() == 11 and art.required_item_ids().size() == 11, "eleven item icons loaded including four M3 additions")
 	_check(not art.items.has("lingcao"), "old generic herb icon is not bundled")
@@ -258,67 +262,6 @@ func _test_sprites() -> void:
 		if tex.get_width() != 38 or tex.get_height() != 48:
 			wrong_sizes.append("%s:%dx%d" % [str(id), tex.get_width(), tex.get_height()])
 	_check(wrong_sizes.is_empty(), "every building and landmark is 38x48: %s" % str(wrong_sizes))
-	var field_image: Image = (art.structures["chiyang_field"] as Texture2D).get_image()
-	var qing_image: Image = (art.structures["qingya_field"] as Texture2D).get_image()
-	_check(field_image.get_width() == 38 and field_image.get_height() == 48, "sunlit flower bed is drawn at 38x48 on the shared building canvas")
-	_check(qing_image.get_width() == 38 and qing_image.get_height() == 48, "tender herb bed is redrawn at 38x48 on the shared building canvas")
-	var qing_used: Rect2i = qing_image.get_used_rect()
-	var field_used: Rect2i = field_image.get_used_rect()
-	_check(qing_used == Rect2i(0, 0, 38, 48) and field_used == Rect2i(0, 0, 38, 48), "both ground-garden drawings fill the 38x48 canvas edge to edge with their tall three-row, two-column six-plant standard: %s / %s" % [str(qing_used), str(field_used)])
-	var field_red: int = 0
-	var field_green: int = 0
-	var field_stalk_green: int = 0
-	var stalk_light := Color8(82, 155, 79)
-	for y in range(field_image.get_height()):
-		for x in range(field_image.get_width()):
-			var fc: Color = field_image.get_pixel(x, y)
-			if fc.a < 0.1:
-				continue
-			if fc.r > 0.65 and fc.r > fc.g * 1.35 and fc.r > fc.b * 1.4:
-				field_red += 1
-			if fc.g > fc.r * 1.15 and fc.g > fc.b * 1.1:
-				field_green += 1
-			if fc.is_equal_approx(stalk_light):
-				field_stalk_green += 1
-	_check(field_red >= 100 and field_red > field_green / 2, "flower bed is visibly red-accented among its leaves (%d red, %d green)" % [field_red, field_green])
-	_check(field_stalk_green >= 24, "bottom-row blossoms expose bright-green stalks and side leaves beneath the six native flower crowns (%d px)" % field_stalk_green)
-	var brown_soil: int = 0
-	var field_opaque: int = 0
-	for y in range(field_image.get_height()):
-		for x in range(field_image.get_width()):
-			var c: Color = field_image.get_pixel(x, y)
-			if c.a < 0.1:
-				continue
-			field_opaque += 1
-			if c.r > c.g * 1.12 and c.g > c.b * 1.12 and c.r < 0.78 and c.r > 0.2:
-				brown_soil += 1
-	_check(brown_soil >= 6 and float(brown_soil) / float(field_opaque) < 0.12, "small warm soil pockets show at the two lower roots without dominating the garden (%d of %d px)" % [brown_soil, field_opaque])
-	var qing_brown: int = 0
-	var qing_opaque: int = 0
-	var qing_ink: int = 0
-	for y in range(qing_image.get_height()):
-		for x in range(qing_image.get_width()):
-			var c: Color = qing_image.get_pixel(x, y)
-			if c.a < 0.1:
-				continue
-			qing_opaque += 1
-			if c.r > c.g * 1.12 and c.g > c.b * 1.12 and c.r < 0.78 and c.r > 0.2:
-				qing_brown += 1
-			if c.r < 0.12 and c.g < 0.16 and c.b < 0.2:
-				qing_ink += 1
-	_check(qing_brown >= 12 and float(qing_brown) / float(qing_opaque) < 0.12, "tender field shows small soil pockets only at the roots (%d of %d px)" % [qing_brown, qing_opaque])
-	_check(field_opaque >= 1200 and qing_opaque >= 900 and qing_ink > 0, "both gardens fill the larger ground-garden canvas with drawn foliage")
-	# Gardens feather into the ground: only sparse earth touches the two lowest scanlines, unlike a pot rim.
-	for pair in [["tender garden", qing_image], ["sunlit garden", field_image]]:
-		var image: Image = pair[1]
-		var lower_two: Array = []
-		for y in [46, 47]:
-			var opaque_on_line: int = 0
-			for x in range(image.get_width()):
-				if image.get_pixel(x, y).a > 0.1:
-					opaque_on_line += 1
-			lower_two.append(opaque_on_line)
-		_check(lower_two[0] < 24 and lower_two[1] < 16, "%s tapers into sparse, irregular ground contact instead of a wide pot rim: %s" % [str(pair[0]), str(lower_two)])
 	var keys: Array = ArtLibrary.required_belt_keys()
 	_check(keys.size() == 12, "belt art requires four straight tiles and eight corner tiles")
 	_check(ArtLibrary.belt_art_key("", "right") == "right" and ArtLibrary.belt_art_key("straight", "up") == "up", "straight and legacy belt art keys stay direction-only")

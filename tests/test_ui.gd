@@ -789,7 +789,7 @@ func _check_first_jindan_ui(m, w) -> void:
 		m.selected = xuanyin
 		m._refresh_hud()
 		_check(hud._sel_title.text == Defs.building_name("xuanyin_field") and hud._status_label.text == Loc.tf("hud.desc.wild_progress", [mini(100, int(100.0 * float(xuanyin.progress_ticks) / float(Defs.days_to_ticks(Defs.RARE_FIELD_PERIOD_DAYS)))), Defs.item_name("xuanyin_shen"), int(xuanyin.output_buf.get("xuanyin_shen", 0))]), "xuanyin garden inspector shows its own growth percentage, product and stock")
-		_check(hud._detail_label.text == "\n".join([Loc.tf("hud.desc.wild_buffer", [Defs.item_name("xuanyin_shen"), int(xuanyin.output_buf.get("xuanyin_shen", 0)), Defs.OUTPUT_BUFFER_CAP]), Loc.tf("hud.desc.wild_total", [Defs.item_name("xuanyin_shen"), int(xuanyin.total_produced.get("xuanyin_shen", 0))])]), "xuanyin garden detail names the cold ginseng rather than a shared placeholder")
+		_check(hud._detail_label.text == "\n".join([Loc.tf("hud.desc.wild_buffer", [Defs.item_name("xuanyin_shen"), int(xuanyin.output_buf.get("xuanyin_shen", 0)), Defs.OUTPUT_BUFFER_CAP]), Loc.tf("hud.desc.wild_total", [Defs.item_name("xuanyin_shen"), int(xuanyin.total_produced.get("xuanyin_shen", 0))]), Loc.t("hud.desc.fixed_field")]), "玄阴灵田显示玄阴参产量与固定野生来源")
 	if zixia != null:
 		_check(view._building_art_id(zixia) == "zixia_field" and m.art.structures.has(view._building_art_id(zixia)), "view resolves the new zixia garden sprite without aliasing to another building")
 		m.selected = zixia

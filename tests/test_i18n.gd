@@ -60,8 +60,8 @@ func _test_definitions_have_text() -> void:
 		_check(Loc.t("recipe.%s.name" % str(recipe_id)) != "recipe.%s.name" % str(recipe_id), "recipe name text: " + str(recipe_id))
 	for kind in Defs.BUILDING_KINDS:
 		for suffix in ["name", "short", "desc"]:
-			var key: String = "building.%s.%s" % [str(kind), suffix]
-			_check(Loc.t(key) != key, "building text: " + key)
+			var key: String = Defs.BUILDING_KINDS[kind][suffix + "_key"]
+			_check(Loc.has_key(key) and Loc.t(key) != key, "building text: " + key)
 	for guide in Defs.GUIDE:
 		for suffix in ["title", "desc"]:
 			var key: String = "guide.%s.%s" % [str(guide["id"]), suffix]
@@ -88,6 +88,11 @@ func _test_m2_vocabulary() -> void:
 	_check(Defs.item_name("juqi_dan") == "聚气丹" and Defs.item_name("zhuji_dan") == "筑基丹" and Defs.item_name("peiyuan_dan") == "培元丹", "pills keep bare item names in storage and descriptions")
 	_check(Defs.building_name("quanyan") == "地脉·灵泉" and not Defs.building_name("quanyan").contains("泉眼"), "visible landmark name is 灵泉 while its internal id stays quanyan")
 	_check(not Loc.t("hint.quanyan_feed").contains("泉眼") and not Loc.t("toast.vein_awake").contains("泉眼"), "hints and notices consistently use 灵泉")
+	for crop in ["qingya", "chiyang"]:
+		var wild: String = crop + "_field"
+		var planted: String = crop + "_lingpu"
+		_check(Defs.building_name(wild) == Defs.building_name(planted) and Defs.building_name(wild).ends_with("灵田"), crop + " 同草同名")
+		_check(Defs.building_short(wild) == Defs.building_short(planted), crop + " 同草简称一致")
 	for key in ["game.title", "building.quanyan.name", "building.lingyan_a.name", "building.lingyan_b.name"]:
 		_check(Loc.t(key).contains("·"), "named title keeps its intentional separator: " + key)
 	var ordinary_dots: Array = []

@@ -8,7 +8,6 @@ from __future__ import annotations
 from PIL import Image
 
 from pixel_kit import Art
-import sprites_gardens as SG
 
 B_SIZE = (48, 56)
 BUILDING_SIZE = (38, 48)
@@ -332,17 +331,6 @@ def draw_julingzhen() -> Art:
     for x, y, c in [(4, 24, "foam"), (2, 28, "teal_l"), (43, 21, "teal_l"), (45, 26, "foam"), (6, 35, "teal_l"), (41, 34, "foam"), (24, 0, "ice"), (24, 1, "foam"), (29, 6, "teal_l"), (18, 5, "teal_l")]:
         a.px(x, y, c)
     return a.fit_display(*BUILDING_SIZE)
-
-
-# --------------------------------------------------------------------------
-# 3–4) 两片灵田：落地菜畦由独立 sprites_gardens 绘制，与其他建筑同画布同锚点
-# --------------------------------------------------------------------------
-def draw_qingya_field() -> Art:
-    return SG.draw_qingya_field()
-
-
-def draw_chiyang_field() -> Art:
-    return SG.draw_chiyang_field()
 
 
 # --------------------------------------------------------------------------
@@ -1234,7 +1222,6 @@ def draw_belt_corner_left() -> Art:
 DRAWERS = {
     "lingyan_a": draw_lingyan_a,
     "julingzhen": draw_julingzhen,
-    "qingya_field": draw_qingya_field,
     "danlu": draw_danlu,
     "xiulian": draw_xiulian,
     "julingshi": draw_julingshi,
@@ -1242,7 +1229,6 @@ DRAWERS = {
     "lingyan_b_awake": draw_lingyan_b_awake,
     "quanyan_dormant": draw_quanyan_dormant,
     "quanyan_awake": draw_quanyan_awake,
-    "chiyang_field": draw_chiyang_field,
     "belt_right": draw_belt_right,
     "belt_down": draw_belt_down,
     "belt_left": draw_belt_left,

@@ -67,9 +67,9 @@ EXPECTED_ITEMS = [
     "peiyuan_dan", "xuanyin_shen", "zixia_zhi", "ningjin_dan",
 ]
 EXPECTED_COUNTS = {"structures": 17, "belts": 12, "items": 11, "terrain_tiles": 16}
-M3_NEW_STRUCTURES = {"xuanyin_field": "玄阴圃", "zixia_field": "紫霞圃"}
+M3_NEW_STRUCTURES = {"xuanyin_field": "玄阴灵田", "zixia_field": "紫霞灵田"}
 M3_NEW_ITEMS = {"peiyuan_dan": "培元丹", "xuanyin_shen": "玄阴参", "zixia_zhi": "紫霞芝", "ningjin_dan": "凝金丹"}
-R15_NEW_STRUCTURES = {"tiangong_ge": "天工阁", "qingya_lingpu": "青芽灵圃", "chiyang_lingpu": "赤阳灵圃"}
+R15_NEW_STRUCTURES = {"tiangong_ge": "天工阁", "qingya_lingpu": "青芽灵田", "chiyang_lingpu": "赤阳灵田"}
 WENDAO_ID = "wendaotai"
 WENDAO_NAME = "问道台"
 WENDAO_SIZE = (38, 48)
@@ -77,8 +77,8 @@ WENDAO_ANCHOR = [19, 48]
 WENDAO_PREVIEW = "previews/wendao-r13.png"
 R15_PREVIEW = "previews/wuxing-r15.png"
 R16_PREVIEW = "previews/belts-r16.png"
-EXPECTED_VERSION = "1.6.0"
-EXPECTED_STATUS = "m3-alpha-art-r16"
+EXPECTED_VERSION = "1.7.0"
+EXPECTED_STATUS = "m3-alpha-art-r17"
 XUANYIN_REDRAW_PLANTS = ((10, 17), (27, 16), (11, 31), (28, 30), (10, 44), (27, 43))
 EXPECTED_TILE_ORDER = [
     "meadow_a", "meadow_b", "meadow_c", "rocky_a", "rocky_b", "path_a", "cliff_top",
@@ -466,8 +466,8 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
     c.check(all(tag in str(note) for tag in ("wendaotai", "问道台", "凡阶营造匣")),
             "integration.note must document wendaotai and its mortal-tier rack consumption")
     c.check(all(tag in str(note) for tag in ("五行司职", "tiangong_ge", "天工阁", "玄铁八齿", "营造匣",
-                                              "qingya_lingpu", "青芽灵圃", "青芽草", "七株",
-                                              "chiyang_lingpu", "赤阳灵圃", "赤阳花", "三朵")),
+                                              "qingya_lingpu", "青芽灵田", "青芽草", "七株",
+                                              "chiyang_lingpu", "赤阳灵田", "赤阳花", "三朵")),
             "integration.note must document the r15 three facilities, their motifs and outputs")
 
     assets = m.get("assets", {})
@@ -484,6 +484,13 @@ def validate(pack_dir: Path, pack_id: str = PACK_ID) -> Checker:
     c.check(len(structures) == EXPECTED_COUNTS["structures"] and len(belts) == EXPECTED_COUNTS["belts"]
             and len(items) == EXPECTED_COUNTS["items"] and terrain.get("tile_count") == EXPECTED_COUNTS["terrain_tiles"],
             "manifest asset arrays disagree with declared r16 counts")
+    by_id = {ent["id"]: ent for ent in structures}
+    for herb in ("qingya", "chiyang"):
+        wild = by_id.get(herb + "_field", {})
+        cultivated = by_id.get(herb + "_lingpu", {})
+        c.check(all(wild.get(k) == cultivated.get(k) for k in ("path", "anchor", "name_zh")),
+                f"{herb} fields must share sprite, anchor and name")
+    c.check(len({ent["path"] for ent in structures}) == 15, "expected 15 unique structure sprites")
     for ent in structures:
         exp = next((w, h) for i, w, h in EXPECTED_STRUCTURES if i == ent.get("id"))
         is_new = ent.get("id") in M3_NEW_STRUCTURES

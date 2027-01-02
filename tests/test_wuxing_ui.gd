@@ -124,6 +124,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check(hud._hint_label.text == Loc.t("hint.tiangong_build") and hud._wuxing_box.visible and hud._wuxing_box.is_visible_in_tree(), "尚无天工阁时提示按 7 落阁，选中的灵圃显示五行面板")
 	var qingya_expected: String = Loc.tf("hud.wuxing.qi_line", [Defs.root_name("wood"), 5]) + "\n" + Loc.tf("hud.wuxing.efficiency", [5, 100 + 5])
 	_check(hud._wuxing_info_label.text == qingya_expected and hud._wuxing_info_label.text.contains("+5%") and hud._wuxing_info_label.text.contains("105%"), "青芽圃显示木灵根气运加百分之五，总效率百分之一百零五")
+	_check(hud._sel_title.text == "青芽灵田" and hud._detail_label.text.contains("人工开垦"), "灵田标题不含来源，详情标明人工开垦")
 	var garden_buttons_hidden: bool = true
 	for sb in hud._station_buttons:
 		garden_buttons_hidden = garden_buttons_hidden and not sb.visible

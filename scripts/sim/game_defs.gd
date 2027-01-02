@@ -208,13 +208,13 @@ const BUILDING_KINDS := {
 		"fill": Color(0.18, 0.24, 0.26), "edge": Color(1.0, 0.76, 0.42), "desc_key": "building.tiangong_ge.desc",
 	},
 	"qingya_lingpu": {
-		"name_key": "building.qingya_lingpu.name", "short_key": "building.qingya_lingpu.short",
+		"name_key": "building.qingya_field.name", "short_key": "building.qingya_field.short",
 		"size": Vector2i(2, 2), "category": "garden", "output": "qingya_cao", "period_days": 6,
 		"buildable": true, "unlock": WUXING_UNLOCK,
 		"fill": Color(0.11, 0.28, 0.19), "edge": Color(0.62, 0.91, 0.58), "desc_key": "building.qingya_lingpu.desc",
 	},
 	"chiyang_lingpu": {
-		"name_key": "building.chiyang_lingpu.name", "short_key": "building.chiyang_lingpu.short",
+		"name_key": "building.chiyang_field.name", "short_key": "building.chiyang_field.short",
 		"size": Vector2i(2, 2), "category": "garden", "output": "chiyang_hua", "period_days": 8,
 		"buildable": true, "unlock": WUXING_UNLOCK,
 		"fill": Color(0.33, 0.16, 0.13), "edge": Color(1.0, 0.58, 0.42), "desc_key": "building.chiyang_lingpu.desc",

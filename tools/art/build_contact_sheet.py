@@ -86,7 +86,7 @@ def _draw_contact_sheet(pack_dir: Path, manifest: dict) -> Path:
 
     # 顶部标题区
     d.text((36, 26), "墨脉灵卷 · 青岚初稿", font=f_title, fill=TITLE)
-    d.text((36, 68), "inkvein_v1  ·  Ink-vein art pack  ·  16 px  ·  54-color fixed palette  ·  M3-alpha r15 preview", font=f_sub, fill=DIM)
+    d.text((36, 68), "inkvein_v1  ·  Ink-vein art pack  ·  16 px  ·  54-color fixed palette  ·  M3-alpha r17 preview", font=f_sub, fill=DIM)
     pill = "ORIGINAL  ·  NO 3RD-PARTY ASSETS"
     pw = _tw(f_id, pill) + 24
     d.rounded_rectangle((W - 36 - pw, 34, W - 36, 34 + 26), radius=6, fill=PANEL_2, outline=BORDER)
@@ -97,9 +97,9 @@ def _draw_contact_sheet(pack_dir: Path, manifest: dict) -> Path:
         d.text((x + 18, y + 12), zh, font=f_sec, fill=TITLE)
         d.text((x + 18 + _tw(f_sec, zh) + 10, y + 17), en, font=f_sec_en, fill=DIM)
 
-    # A. 建筑与药圃（17 件，9×2；末三位为 r15 天工阁、青芽灵圃、赤阳灵圃）
+    # A. 建筑与药圃（17 件，9×2；末三位为 r15 天工阁、青芽灵田、赤阳灵田）
     sx, sy, sw, sh = 36, 104, W - 72, 372
-    section(sx, sy, sw, sh, "建筑 · 十七件", "STRUCTURES & GARDENS / M3-alpha r15 — all 38×48 px, bottom-center anchors")
+    section(sx, sy, sw, sh, "建筑 · 十七个 ID 共十五张图", "STRUCTURES & GARDENS / M3-alpha r17 — all 38×48 px, bottom-center anchors")
     cells = manifest["assets"]["structures"]
     cols = 9
     inner_x = sx + 16
@@ -171,7 +171,7 @@ def _draw_contact_sheet(pack_dir: Path, manifest: dict) -> Path:
     # 底部脚注
     foot = "Original procedural pixel art generated in-repo · LicenseRef-Project-Original · see art/README.md"
     d.text((36, 942), foot, font=f_small, fill=DIM)
-    rt = "M3-alpha r15 art pack — 17 structures · 11 items · 16 terrain tiles"
+    rt = "M3-alpha r17 art pack — 17 IDs / 15 sprites · 11 items · 16 terrain tiles"
     d.text((W - 36 - _tw(f_small, rt), 942), rt, font=f_small, fill=GOLD)
     d.line((36, 932, W - 36, 932), fill=BORDER, width=1)
 
@@ -216,15 +216,15 @@ def _draw_garden_preview(pack_dir: Path, manifest: dict) -> Path:
     d = ImageDraw.Draw(sheet)
     f_title, f_sub = _font(34, bold=True), _font(16)
     f_name, f_meta, f_cap = _font(28, bold=True), _font(12), _font(15)
-    d.text((40, 30), "两片灵田 · 落地小菜畦", font=f_title, fill=TITLE)
-    d.text((40, 82), "墨青灵脉 / 像素检视稿 r10  ·  38×48 px 满幅  ·  8× 最近邻放大  ·  背景取自环谷真实草地瓦片", font=f_sub, fill=DIM)
+    d.text((40, 30), "两片灵田 · 野生与人工共用", font=f_title, fill=TITLE)
+    d.text((40, 82), "墨青灵脉 / 像素检视稿 r17  ·  38×48 px  ·  8× 最近邻放大  ·  背景取自环谷真实草地瓦片", font=f_sub, fill=DIM)
     d.line((40, 112, W - 40, 112), fill=BORDER, width=1)
 
     atlas = Image.open(pack_dir / manifest["assets"]["terrain"]["atlas"]).convert("RGBA")
     tiles = {t["id"]: tuple(t["rect"]) for t in manifest["assets"]["terrain"]["tiles"]}
     entries = [
-        ("qingya_field", "青芽灵田", "QINGYA FIELD  /  cool jade sprouts", "苔地 · 三排两列六株青芽 · 两列内收 · 根际一小弯松土", ACCENT),
-        ("chiyang_field", "赤阳灵圃", "CHIYANG GARDEN  /  warm vermilion blooms", "苔地 · 六朵原生赤阳花沿用上一版青芽六位 · 两列略内收 · 仅底排露绿茎", GOLD),
+        ("qingya_field", "青芽灵田", "QINGYA FIELD  /  cool jade sprouts", "青竹矮篱 · 松软土垄 · 七株带露心形青芽", ACCENT),
+        ("chiyang_field", "赤阳灵田", "CHIYANG GARDEN  /  warm vermilion blooms", "青竹矮篱 · 六片油绿大叶 · 三朵金蕊赤瓣灵花", GOLD),
     ]
     for index, (sid, name, en, caption, accent) in enumerate(entries):
         px = 40 + index * 560
@@ -243,7 +243,8 @@ def _draw_garden_preview(pack_dir: Path, manifest: dict) -> Path:
                 tid = meadow[((tx // 16) * 5 + (ty // 16) * 3 + index) % len(meadow)]
                 l, t, w, h = tiles[tid]
                 native.alpha_composite(atlas.crop((l, t, l + w, t + h)), (tx, ty))
-        sprite = Image.open(pack_dir / "sprites/buildings" / f"{sid}.png").convert("RGBA")
+        path = next(e["path"] for e in manifest["assets"]["structures"] if e["id"] == sid)
+        sprite = Image.open(pack_dir / path).convert("RGBA")
         native.alpha_composite(sprite, ((40 - sprite.width) // 2, (50 - sprite.height) // 2))
         enlarged = native.resize((320, 400), Image.Resampling.NEAREST)
         sx, sy = px + (pw - 320) // 2, py + 82
@@ -252,7 +253,7 @@ def _draw_garden_preview(pack_dir: Path, manifest: dict) -> Path:
         d.text((px + 30, py + 496), caption, font=f_cap, fill=TEXT)
 
     d.line((40, 690, W - 40, 690), fill=BORDER, width=1)
-    d.text((40, 699), "同源原画：sprites/buildings/qingya_field.png · chiyang_field.png", font=f_cap, fill=DIM)
+    d.text((40, 699), "同源原画：sprites/buildings/qingya_lingpu.png · chiyang_lingpu.png", font=f_cap, fill=DIM)
     rt = "38×48 · bottom-center anchor · original in-repo pixel art"
     d.text((W - 40 - _tw(f_cap, rt), 699), rt, font=f_cap, fill=GOLD)
     out_path = pack_dir / "previews/gardens.png"
@@ -287,9 +288,9 @@ def _draw_m3_preview(pack_dir: Path, manifest: dict) -> Path:
         ("peiyuan_dan", "培元丹", (111, 214, 193),
          ["青玉丹丸 · 鎏金月牙", "筑基日常丹 · 每颗 +25 修为"]),
         ("xuanyin_shen", "玄阴参", (183, 160, 235),
-         ["冷紫分叉参根 · 冰青双叶", "冷星灵光 · 玄阴圃所产"]),
+         ["冷紫弯弧参根 · 冰青双叶", "冷星灵光 · 玄阴灵田所产"]),
         ("zixia_zhi", "紫霞芝", (220, 154, 224),
-         ["金边层叠紫云芝 · 弯柄金足", "紫霞芝盖 · 紫霞圃所产"]),
+         ["金边层叠紫云芝 · 弯柄金足", "紫霞芝盖 · 紫霞灵田所产"]),
         ("ningjin_dan", "凝金丹", (255, 215, 132),
          ["白热金核 · 八向日轮金芒", "筑基→金丹破境丹 · 最高规格"]),
     ]
@@ -308,17 +309,17 @@ def _draw_m3_preview(pack_dir: Path, manifest: dict) -> Path:
         for j, line in enumerate(lines):
             _center_text(d, x + cw // 2, cy + 218 + j * 22, line, f_desc, TEXT)
 
-    # B. 两方新圃：真实环谷草地 + 已落盘原画，整体 8×；右侧为阶段、产物与外观说明。
-    d.text((40, 448), "新圃 · 两方", font=f_sec, fill=TITLE)
+    # B. 两方新灵田：真实环谷草地 + 已落盘原画，整体 8×；右侧为阶段、产物与外观说明。
+    d.text((40, 448), "新灵田 · 两方", font=f_sec, fill=TITLE)
     meta = "38×48 RGBA  ·  底心锚点 [19,48]  ·  真实草地 8× 放大检视"
     d.text((W - 40 - _tw(f_meta, meta), 457), meta, font=f_meta, fill=DIM)
     atlas = Image.open(pack_dir / manifest["assets"]["terrain"]["atlas"]).convert("RGBA")
     tiles = {t["id"]: tuple(t["rect"]) for t in manifest["assets"]["terrain"]["tiles"]}
     gardens = [
-        ("xuanyin_field", "玄阴圃", "XUANYIN FIELD / moonlit ginseng", (183, 160, 235),
-         ["首位弟子筑基后开放", "引种药圃 · 产出玄阴参", "六株冷紫参根 · 半埋土中", "每株一圈翻松暖土", "只露上半参肩 · 冰青短芽", "三排两列 · 细微交错", "月露苔畦 · 无盆无檐"]),
-        ("zixia_field", "紫霞圃", "ZIXIA FIELD / twilight reishi", (255, 196, 122),
-         ["首位弟子筑基后开放", "引种药圃 · 产出紫霞芝", "紫霞层叠云芝 · 金铜镶边", "大云盖叠小芝瓣", "短柄金足 · 桃金霞光", "暮绿苔畦 · 无盆无檐", "贴地融于深绿草地"]),
+        ("xuanyin_field", "玄阴灵田", "XUANYIN FIELD / moonlit ginseng", (183, 160, 235),
+         ["首位弟子筑基后开放", "野生灵田 · 产出玄阴参", "六株冷紫参根 · 半埋土中", "每株一圈翻松暖土", "只露上半参肩 · 冰青短芽", "三排两列 · 细微交错", "月露苔畦 · 无盆无檐"]),
+        ("zixia_field", "紫霞灵田", "ZIXIA FIELD / twilight reishi", (255, 196, 122),
+         ["首位弟子筑基后开放", "野生灵田 · 产出紫霞芝", "紫霞层叠云芝 · 金铜镶边", "大云盖叠小芝瓣", "短柄金足 · 桃金霞光", "暮绿苔畦 · 无盆无檐", "贴地融于深绿草地"]),
     ]
     gy, gh, ggap = 484, 468, 24
     gw = (W - 80 - ggap) // 2
@@ -332,7 +333,8 @@ def _draw_m3_preview(pack_dir: Path, manifest: dict) -> Path:
                 tid = meadow[((tx // 16) * 5 + (ty // 16) * 3 + i + 1) % len(meadow)]
                 l, t, w, h = tiles[tid]
                 native.alpha_composite(atlas.crop((l, t, l + w, t + h)), (tx, ty))
-        sprite = Image.open(pack_dir / "sprites/buildings" / f"{sid}.png").convert("RGBA")
+        path = next(e["path"] for e in manifest["assets"]["structures"] if e["id"] == sid)
+        sprite = Image.open(pack_dir / path).convert("RGBA")
         native.alpha_composite(sprite, ((40 - sprite.width) // 2, (50 - sprite.height) // 2))
         enlarged = native.resize((320, 400), Image.Resampling.NEAREST).convert("RGB")
         ix, iy = gx + 24, gy + 44
@@ -347,7 +349,7 @@ def _draw_m3_preview(pack_dir: Path, manifest: dict) -> Path:
         d.text((tx0, gy + 420), "38×48 RGBA · anchor [19,48]", font=f_gsmall, fill=DIM)
 
     d.line((40, 966, W - 40, 966), fill=BORDER, width=1)
-    d.text((40, 976), "新增图像由 tools/art/sprites_m3.py 与 sprites_m3_fields.py 逐像素生成；r12 仅重绘玄阴圃，余图保留。", font=f_gsmall, fill=DIM)
+    d.text((40, 976), "新增图像由 tools/art/sprites_m3.py 与 sprites_m3_fields.py 逐像素生成；r12 仅重绘玄阴灵田，余图保留。", font=f_gsmall, fill=DIM)
     rt = "M3-alpha r12 — redrawn xuanyin_field · 4 new items · 2 new gardens"
     d.text((W - 40 - _tw(f_gsmall, rt), 976), rt, font=f_gsmall, fill=GOLD)
     out_path = pack_dir / "previews/m3-alpha.png"
@@ -487,7 +489,7 @@ def _draw_wuxing_preview(pack_dir: Path, manifest: dict) -> Path:
     f_sec, f_group = _font(19, bold=True), _font(15, bold=True)
 
     d.text((40, 24), "五行司职 · r15 新材检视", font=f_title, fill=TITLE)
-    d.text((40, 74), "墨脉灵卷 / inkvein_v1 r15  ·  天工阁、青芽灵圃、赤阳灵圃  ·  固定 54 色调色板  ·  全原创程序像素，无外图与第三方素材", font=f_sub, fill=DIM)
+    d.text((40, 74), "墨脉灵卷 / inkvein_v1 r15  ·  天工阁、青芽灵田、赤阳灵田  ·  固定 54 色调色板  ·  全原创程序像素，无外图与第三方素材", font=f_sub, fill=DIM)
     pill = "R15  ·  FIVE-PHASE ARTISANS"
     pw = _tw(f_meta, pill) + 24
     d.rounded_rectangle((W - 40 - pw, 34, W - 40, 60), radius=6, fill=PANEL_2, outline=BORDER)
@@ -504,19 +506,19 @@ def _draw_wuxing_preview(pack_dir: Path, manifest: dict) -> Path:
             "notes": "玄铁 / 暖炉 / 悬锤 / 赤砧",
         },
         {
-            "id": "qingya_lingpu", "name": "青芽灵圃",
+            "id": "qingya_lingpu", "name": "青芽灵田",
             "en": "QINGYA HERB GARDEN  /  cultivated sprouts", "accent": (153, 222, 141),
             "tagline": "青竹五桩矮篱 · 松软培土垄 · 七株带露心形青芽",
-            "role": "玩家开垦的灵圃 · 培土引种，产出青芽草",
-            "body": ["嫩黄绿心形双叶顶着晨露，三株在后、四株在前，错落成行。", "低矮竹篱与翻松土垄整齐有致，区别于野生青芽田的散生草色。"],
+            "role": "玩家开垦的灵田 · 培土引种，产出青芽草",
+            "body": ["嫩黄绿心形双叶顶着晨露，三株在后、四株在前，错落成行。", "低矮竹篱与翻松土垄整齐有致，野生与人工同用此图。"],
             "notes": "竹篱 / 土垄 / 对子叶 / 晨露",
         },
         {
-            "id": "chiyang_lingpu", "name": "赤阳灵圃",
+            "id": "chiyang_lingpu", "name": "赤阳灵田",
             "en": "CHIYANG HERB GARDEN  /  solar blossoms", "accent": (240, 152, 124),
             "tagline": "同款青竹矮篱 · 六片大叶 · 三朵金蕊赤瓣灵花",
-            "role": "同系列玩家开垦灵圃 · 沃土养出成熟赤阳花",
-            "body": ["左中右三花高低错落，五枚圆瓣以晨光勾出赤金层次。", "暖金花粉如阳火灵屑轻扬；根叶丰茂，与青芽圃同成家族。"],
+            "role": "同系列玩家开垦灵田 · 沃土养出成熟赤阳花",
+            "body": ["左中右三花高低错落，五枚圆瓣以晨光勾出赤金层次。", "暖金花粉如阳火灵屑轻扬；根叶丰茂，与青芽灵田同成家族。"],
             "notes": "赤瓣 / 金蕊 / 油绿叶 / 阳火灵屑",
         },
     ]
@@ -587,7 +589,7 @@ def _draw_wuxing_preview(pack_dir: Path, manifest: dict) -> Path:
 
     d.line((40, 1250, W - 40, 1250), fill=BORDER, width=1)
     d.text((40, 1258), "来源：art/inkvein_v1/sprites/buildings/{tiangong_ge,qingya_lingpu,chiyang_lingpu}.png  ·  tools/art/sprites_wuxing.py 逐像素确定性绘制  ·  预览仅作检视", font=f_small, fill=DIM)
-    rt = "M3-alpha r15 — 天工阁 · 青芽灵圃 · 赤阳灵圃"
+    rt = "M3-alpha r15 — 天工阁 · 青芽灵田 · 赤阳灵田"
     d.text((W - 40 - _tw(f_small, rt), 1258), rt, font=f_small, fill=GOLD)
     out_path = pack_dir / "previews/wuxing-r15.png"
     out_path.parent.mkdir(parents=True, exist_ok=True)

@@ -357,7 +357,7 @@ func _run_main(tree: SceneTree, m) -> void:
 	m._drain_events()
 	m._refresh_hud()
 	_check(w.disciples[0].realm_tier == 1 and int(w.stats["second_breakthroughs"]) == 0 and w.pending_cards.size() == 1 and str(w.pending_cards[0]["type"]) == "first_breakthrough", "首次筑基只发首批传承卡，不提前授予双璧")
-	_check(hud._toast.text == Loc.tf("toast.first_unlock", ["青岚"]) and hud._toast.text.contains("可见范围由中心 20×20 扩至 40×32") and hud._toast.text.contains("灵眼·乙、玄阴圃、紫霞圃与灵泉已显现") and not hud._toast.text.contains("双璧") and not hud._honor_unlocked(w) and hud._card_title.text == Loc.tf("card.first.title", ["青岚"]), "首批提示写明墨雾扩至筑基环且与卡片均不是双璧雅号")
+	_check(hud._toast.text == Loc.tf("toast.first_unlock", ["青岚"]) and hud._toast.text.contains("可见范围由中心 20×20 扩至 40×32") and hud._toast.text.contains("灵眼·乙、玄阴灵田、紫霞灵田与灵泉已显现") and not hud._toast.text.contains("双璧") and not hud._honor_unlocked(w) and hud._card_title.text == Loc.tf("card.first.title", ["青岚"]), "首批提示写明墨雾扩至筑基环且与卡片均不是双璧雅号")
 	hud._on_card_confirm_pressed()
 	m._drain_events()
 	m._refresh_hud()

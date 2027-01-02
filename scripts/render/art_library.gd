@@ -284,6 +284,7 @@ func _load_structures(dir_path: String, defs: Variant) -> void:
 	if typeof(defs) != TYPE_ARRAY:
 		_issue("assets:structures:not_array")
 		return
+	var by_path := {}
 	for entry in defs:
 		if typeof(entry) != TYPE_DICTIONARY:
 			_issue("asset:structures:entry_not_object")
@@ -295,7 +296,7 @@ func _load_structures(dir_path: String, defs: Variant) -> void:
 		if structures.has(sid):
 			_issue("asset:structures:" + sid + ":duplicate_id")
 			continue
-		var loaded := _load_png_entry(dir_path, entry, "asset:structures:" + sid)
+		var loaded := _load_png_entry(dir_path, entry, "asset:structures:" + sid, by_path)
 		if loaded["texture"] == null:
 			continue
 		if not entry.has("size"):
@@ -369,7 +370,7 @@ func _vec2i(value: Variant, fallback: Vector2i) -> Vector2i:
 	return fallback
 
 
-func _load_png_entry(dir_path: String, entry: Dictionary, issue_prefix: String) -> Dictionary:
+func _load_png_entry(dir_path: String, entry: Dictionary, issue_prefix: String, by_path: Dictionary = {}) -> Dictionary:
 	var rel := str(entry.get("path", ""))
 	if rel == "" or rel.begins_with("/") or rel.contains("..") or rel.contains("\\"):
 		_issue(issue_prefix + ":bad_path")
@@ -381,21 +382,26 @@ func _load_png_entry(dir_path: String, entry: Dictionary, issue_prefix: String) 
 	if typeof(size_arr) != TYPE_ARRAY or size_arr.size() != 2 or int(size_arr[0]) <= 0 or int(size_arr[1]) <= 0:
 		_issue(issue_prefix + ":bad_size_field")
 		return {"texture": null, "image": null}
-	var abs_path := _abs_path(dir_path.path_join(rel))
-	if not FileAccess.file_exists(abs_path):
-		_issue(issue_prefix + ":missing")
-		return {"texture": null, "image": null}
-	var img := Image.load_from_file(abs_path)
-	if img == null or img.is_empty():
-		_issue(issue_prefix + ":decode_failed")
-		return {"texture": null, "image": null}
-	var expected := _vec2i(entry.get("size", []), img.get_size())
+	var expected := Vector2i(int(size_arr[0]), int(size_arr[1]))
+	var img: Image
+	if by_path.has(rel):
+		img = by_path[rel]["image"]
+	else:
+		var abs_path := _abs_path(dir_path.path_join(rel))
+		if not FileAccess.file_exists(abs_path):
+			_issue(issue_prefix + ":missing")
+			return {"texture": null, "image": null}
+		img = Image.load_from_file(abs_path)
+		if img == null or img.is_empty():
+			_issue(issue_prefix + ":decode_failed")
+			return {"texture": null, "image": null}
 	if img.get_size() != expected:
 		_issue(issue_prefix + ":bad_size:" + str(img.get_width()) + "x" + str(img.get_height()))
 		return {"texture": null, "image": null}
-	img.convert(Image.FORMAT_RGBA8)
-	var tex := ImageTexture.create_from_image(img)
-	return {"texture": tex, "image": img}
+	if not by_path.has(rel):
+		img.convert(Image.FORMAT_RGBA8)
+		by_path[rel] = {"texture": ImageTexture.create_from_image(img), "image": img}
+	return by_path[rel]
 
 
 func _load_terrain(dir_path: String, terrain_def: Variant) -> void:

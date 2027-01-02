@@ -2183,6 +2183,8 @@ func _describe(b, w) -> Dictionary:
 		lines.append(Loc.tf("hud.desc.wild_total", [Defs.item_name(out_id), int(b.total_produced.get(out_id, 0))]))
 		if Defs.TRANSPLANT_FIELD_ITEMS.has(str(b.kind)):
 			lines.append(Loc.t("hud.desc.wild_rule"))
+		else:
+			lines.append(Loc.t("hud.desc.fixed_field"))
 		color = Defs.COL_OK
 	elif cat == "machine":
 		var rid: String = str(b.active_recipe_id) if b.crafting and str(b.active_recipe_id) != "" else str(b.recipe_id)
