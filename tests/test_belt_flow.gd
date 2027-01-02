@@ -316,7 +316,7 @@ func _test_save_roundtrip_and_migration() -> void:
 		var p: Array = placements[i]
 		_put(p[0], p[1], p[2], "qi" if i == 1 else "", 2 if i == 1 else 0)
 	var snapshot: Dictionary = _w.to_save_dict()
-	_check(int(snapshot["schema"]) == 14, "当前存档 schema 为 14")
+	_check(int(snapshot["schema"]) == 15, "当前存档 schema 为 15")
 	var restored = SimWorld.new()
 	_check(restored.restore_from_save_dict(snapshot.duplicate(true)), "含三种砖形的存档可读回")
 	for p in placements:
@@ -336,8 +336,8 @@ func _test_save_roundtrip_and_migration() -> void:
 	var corrupt: Dictionary = snapshot.duplicate(true)
 	corrupt["belts"][0]["shape"] = "diagonal"
 	var refused = SimWorld.new()
-	_check(not refused.restore_from_save_dict(corrupt), "schema 14 非法砖形判为损坏并拒绝")
+	_check(not refused.restore_from_save_dict(corrupt), "当前存档 非法砖形判为损坏并拒绝")
 	var missing: Dictionary = snapshot.duplicate(true)
 	missing["belts"][0].erase("shape")
 	refused = SimWorld.new()
-	_check(not refused.restore_from_save_dict(missing), "schema 14 缺少砖形字段判为损坏并拒绝")
+	_check(not refused.restore_from_save_dict(missing), "当前存档 缺少砖形字段判为损坏并拒绝")

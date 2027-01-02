@@ -52,16 +52,16 @@ building.quanyan.short,灵泉
 building.quanyan.desc,向沉睡的地脉投入灵石；集齐 20 份后永久唤醒，全图灵眼产出 +25%。苏醒后每 4 天凝成 1 份灵液，仅经入口正对灵泉的相邻灵渠外运，不享灵眼加速。
 building.qingya_field.name,青芽灵田
 building.qingya_field.short,青芽田
-building.qingya_field.desc,野生灵田，可迁植，每 6 天生长青芽草×1。需由入口正对田位的相邻空渠输出；不耗营造匣，不可建造或拆除。
+building.qingya_field.desc,可移除并备种，每 6 天生长青芽草×1。需由入口正对田位的相邻空渠输出；每块耗 4 株同草种植，不耗营造匣。
 building.chiyang_field.name,赤阳灵田
 building.chiyang_field.short,赤阳田
-building.chiyang_field.desc,野生灵田，可迁植，每 8 天开花产出赤阳花×1。需由入口正对田位的相邻空渠输出；不耗营造匣，不可建造或拆除。
+building.chiyang_field.desc,可移除并备种，每 8 天开花产出赤阳花×1。需由入口正对田位的相邻空渠输出；每块耗 4 株同草种植，不耗营造匣。
 building.xuanyin_field.name,玄阴灵田
 building.xuanyin_field.short,玄阴田
-building.xuanyin_field.desc,位于筑基环的固定野生灵田。首位弟子筑基后随外圈显形，开放后每 12 天产出玄阴参×1。需由入口正对田位的相邻空渠输出；不耗营造匣，不可建造或拆除。
+building.xuanyin_field.desc,原生田随筑基环显形，可移除并备种。每 12 天产出玄阴参×1。需由入口正对田位的相邻空渠输出；每块耗 4 株同草种植，不耗营造匣。
 building.zixia_field.name,紫霞灵田
 building.zixia_field.short,紫霞田
-building.zixia_field.desc,位于筑基环的固定野生灵田。首位弟子筑基后随外圈显形，开放后每 12 天产出紫霞芝×1。需由入口正对田位的相邻空渠输出；不耗营造匣，不可建造或拆除。
+building.zixia_field.desc,原生田随筑基环显形，可移除并备种。每 12 天产出紫霞芝×1。需由入口正对田位的相邻空渠输出；每块耗 4 株同草种植，不耗营造匣。
 disciple.qinglan.name,青岚
 disciple.qinglan.spirit_root,木灵根
 disciple.yanzhou.name,砚舟
@@ -70,7 +70,7 @@ realm.lianqi,炼气
 realm.zhuji,筑基
 realm.jindan,金丹
 hud.keys_help.line1,数字键建造：1 灵渠、2 聚灵阵、3 丹炉、4 修炼室、5 聚灵石阵、6 问道台、7 天工阁、8 青芽灵田、9 赤阳灵田、0 取消
-hud.keys_help.line2,右键取消，滚轮缩放，WASD 或方向键平移，中键拖动。F 全图，H 归位 1×，P 暂停
+hud.keys_help.line2,底栏「灵田」，R 切换品种，右键取消。滚轮缩放，WASD 或方向键平移，中键拖动。F 全图，H 归位 1×，P 暂停
 hud.keys_help.line3,初始仅中心 20×20 格可见可操作；墨雾域外不可选用、铺渠或拆除，筑基与金丹会逐圈开放；后三项司职设施需先落成问道台；空格跳过演出
 hud.speed.pause,暂停
 hud.speed.resume,继续
@@ -174,7 +174,7 @@ hud.actions_note.room_occupied,此修炼室已有弟子入驻。要先让当前�
 hud.actions_note.elsewhere,灰色按钮的弟子已在另一间修炼室修炼并享用丹药。请先到该修炼室让他离开，再安排到这里。
 hud.caskets,凡阶营造匣 ×%d
 hud.caskets_hint_pending,%s 另有 %d 枚营造匣等待入戒；腾出空位后会自动收入。
-hud.caskets_hint,凡阶营造匣直接存放在储物戒里：每建一座建筑耗 1 枚，整座拆除返还 1 枚。天工阁制成的新匣自动入戒，满格时暂存等待空位。
+hud.caskets_hint,凡阶营造匣直接存放在储物戒里：建造耗 1 枚，整座拆除返还 1 枚。灵田移除只回收灵草，种植不耗匣。天工阁制成的新匣自动入戒，满格时暂存等待空位。
 hud.codex.open,宗门志
 hud.codex.title,宗门志
 hud.codex.subtitle,宗门纪事、弟子名录、灵物图鉴
@@ -249,7 +249,7 @@ guide.lingqi.desc,从灵眼·甲旁铺出灵渠，让第一份灵气沿渠流动
 guide.lingye.title,凝出第一滴灵液
 guide.lingye.desc,建一座聚灵阵，用灵渠送入灵气×2；4 天后凝成灵液×1。
 guide.lingcao.title,收获第一株灵草
-guide.lingcao.desc,灵田无需播种：让灵渠入口正对青芽灵田或赤阳灵田，接住第一份灵草。
+guide.lingcao.desc,让灵渠入口正对青芽灵田或赤阳灵田，接住第一份灵草。储物戒有 4 株同草时，点底栏「灵田」可增种一块。
 guide.juqi_dan.title,制出第一炉聚气丹
 guide.juqi_dan.desc,建一座丹炉，用灵渠接通灵液与青芽草两路；6 天后凝成聚气丹×1。
 guide.room.title,弟子入驻修炼室
@@ -487,8 +487,8 @@ toast.wendao_demolished,问道台已拆除，返还凡阶营造匣×1与台内�
 building.tiangong_ge.name,天工阁
 building.tiangong_ge.short,天工阁
 building.tiangong_ge.desc,问道台落成后开放。耗凡阶营造匣×1建 2×2 设施；以灵石×2 经 24 天造凡阶营造匣×1，炼成后收入储物戒；满格时暂存等待空位。金、火灵根取较高气运；可驻派弟子提高效率。
-building.qingya_lingpu.desc,问道台落成后开放。耗凡阶营造匣×1人工开垦 2×2 灵田；每 6 天产青芽草×1，暂存田中，需灵渠接出。借木灵根气运可加快生长。
-building.chiyang_lingpu.desc,问道台落成后开放。耗凡阶营造匣×1人工开垦 2×2 灵田；每 8 天产赤阳花×1，暂存田中，需灵渠接出。借木灵根气运可加快生长。
+building.qingya_lingpu.desc,问道台落成后开放。耗凡阶营造匣×1人工开垦 2×2 灵田；每 6 天产青芽草×1，暂存田中，需灵渠接出。木灵根气运可加快生长。移除并备种回收 4 株同草和待收灵草，不返匣。
+building.chiyang_lingpu.desc,问道台落成后开放。耗凡阶营造匣×1人工开垦 2×2 灵田；每 8 天产赤阳花×1，暂存田中，需灵渠接出。木灵根气运可加快生长。移除并备种回收 4 株同草和待收灵草，不返匣。
 recipe.zaoxia.name,凡阶营造匣
 item.creation_casket.name,凡阶营造匣
 item.creation_casket.short,营造匣
@@ -506,7 +506,7 @@ toast.disciple_stationed,%s 已驻派%s。工作加成生效；驻派期间不�
 toast.disciple_unstationed,%s 已离岗待命，修为保留。
 toast.casket_crafted,天工阁礼成：凡阶营造匣 +%d 已入储物戒，现有 %d 枚。
 hud.status.stationed,驻派%s（%s）
-hud.desc.garden_base,人工开垦：可拆除，不可迁植或驻派。每 %d 天一株，木气运可加速。
+hud.desc.garden_base,人工开垦：移除并备种不返匣，不可驻派。每 %d 天一株，木气运可加速。
 hud.wuxing.qi_line,%s气运：+%d%%。
 hud.wuxing.qi_dual,%s气运 +%d%%；%s气运 +%d%%，取较高者 +%d%%。
 hud.wuxing.worker_line,驻派：%s（%s，%s）　勤勉 +%d%%，同源 +%d%%。
@@ -631,24 +631,23 @@ hint.wendao_capacity_unpaid,问道台候补%s（%s）正候缘，但炼气名额
 hud.ring.pending_refund,另有 %d 枚问道旧档退款灵石待入；腾出一格后会自动收入储物戒。
 toast.wendao_refund_waiting,旧档问道保底已退回 %d 枚灵石；储物戒已满，待腾出空位后自动入戒。
 hud.ring.used_pending_refund,已用 %d/%d 格，待入 %d 灵石
-hud.wild.uproot_button,起出并备种（回收 %d 株）
-hud.wild.relocate_button,起出换位（回收 %d 株）
-hud.wild.pending_button,待重种·%s（戒内 %d 株，耗 %d）
-hud.wild.pending_tip,为已起出的原田另选可见空地重种，耗 %s×%d；不耗营造匣。
-hud.desc.wild_initial,初始野生田：可起出，基础回收 %d 株%s（未送出的已收缓冲一并入戒；未成熟进度不折现），并获一块同草迁植名额，可耗 %d 株同草另址重种。
-hud.desc.wild_transplanted,迁植田：可再次起出换位，回收 %s×%d（含已收缓冲）；在可见空地重种耗 %d 株同草，生长从头开始。
-hud.desc.wild_rule,野生灵田可迁植，不可直接拆除或驻派，不享木气运加成。
-hud.desc.fixed_field,野生灵田：位置固定，不可迁植、拆除或驻派。
-hint.transplant_site,正在为%s选新址：在已揭示的空地左键种下，耗 %d 株同草；右键可取消，之后可从底部待重种栏继续。
-toast.wild_field_uprooted,已起出%s：%s×%d 已收入储物戒（含已收缓冲）；请耗 4 株同草在可见空地重种。
-toast.wild_field_sowed,已在所选空地耗 %d 株%s重种%s，生长从头开始；迁植田可再次起出换位。
-toast.wild_uproot_ring_full,储物戒已满，无法起出灵田；田块、生长进度与产出均未改变。请先腾出至少一格。
+hud.toolbar.plant,灵田
+hud.toolbar.plant_tip,选择品种，在可见空地种植。每块耗储物戒中同种灵草 4 株，不耗营造匣。
+hud.wild.uproot_button,移除并备种（回收 %d 株＋待收）
+hud.wild.pending_button,%s 库存%d 需%d
+hud.wild.pending_tip,每块耗%s×%d，不耗营造匣。R 循环切换品种，右键取消。
+hud.desc.wild_initial,原生田首次移除回收 %d 株%s，另收全部待收灵草。每种一块耗 %d 株同草，不耗营造匣。
+hud.desc.wild_transplanted,移除回收%s×%d，另收全部待收灵草。每种一块耗 %d 株同草，不耗营造匣。
+hud.desc.wild_rule,可移除并备种，不可驻派，不享木气运加成。
+hint.transplant_site,种植%s：左键点可见空地，耗 %d 株同草。R 循环切换，右键取消。
+toast.wild_field_uprooted,已移除%s，%s×%d 入戒（含待收）。可继续种植，右键取消。
+toast.wild_field_sowed,已耗 %d 株%s种下%s，生长从头开始。
+toast.wild_uproot_ring_full,储物戒空间不足，无法移除灵田。田块、生长进度与产出均未改变。
 toast.wild_sow_occupied,此处已有建筑或灵渠，不能种下；四株同草未扣除。
 toast.wild_sow_terrain,此处是不可种植的地形，四株同草未扣除。
-toast.wild_sow_fogged,墨雾未散，不能在此重种；四株同草未扣除。
-toast.wild_sow_need_herbs,储物戒中的%s不足 %d 株，未种下；普通库存或未起出的原田不能凭空增加迁植田。
-toast.wild_no_pending,%s没有待重种的迁植名额；未起出原田不能直接迁植。
-toast.wild_use_panel,野生灵田不能直接拆除。请左键选中灵田，再用右侧的起出或换位按钮；原田需耗四株同草另址重种。
+toast.wild_sow_fogged,墨雾未散，不能在此种植；四株同草未扣除。
+toast.wild_sow_need_herbs,储物戒中的%s不足 %d 株，未种下。按 R 可切换品种。
+toast.wild_use_panel,请左键选中灵田，点击「移除并备种」。也可直接用底栏「灵田」，每块耗 4 株同草。
 hud.desc.vein_remaining,唤醒还差 %d 份灵石（集齐 %d 份即醒）。
 hud.desc.vein_wake_rule,灵石经出口正对灵泉的相邻灵渠送入灵泉；唤醒后每 %d 天凝成 1 份灵液，仅经入口正对灵泉的相邻灵渠外运，不享灵眼加速。
 hud.desc.vein_awake_rate,已苏醒：每 %d 天凝成 1 份%s。

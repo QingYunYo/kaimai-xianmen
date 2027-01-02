@@ -1408,7 +1408,10 @@ func _handle_key(key: InputEventKey) -> void:
 		KEY_F:
 			_toggle_overview()
 		KEY_R:
-			if tool_id == "belt":
+			if transplant_kind != "":
+				var next := (Defs.PLANT_KINDS.find(transplant_kind) + 1) % Defs.PLANT_KINDS.size()
+				_begin_transplant(Defs.PLANT_KINDS[next])
+			elif tool_id == "belt":
 				_rotate_belt_action()
 		KEY_H, KEY_HOME:
 			reset_view()
@@ -1460,13 +1463,9 @@ func _on_left_click_tile(tile: Vector2i) -> void:
 			return
 		var sowed = world.sow_transplanted_field(transplant_kind, tile)
 		if sowed != null:
-			var sowed_kind: String = transplant_kind
-			transplant_kind = ""
 			if view != null:
-				view.transplant_kind = ""
 				view._spawn_fx("tap", Vector2(tile) * Defs.TILE + Vector2(8, 8))
-			selected = sowed
-			hud.show_toast(Loc.tf("toast.wild_field_sowed", [Defs.TRANSPLANT_PLANT_COST, Defs.item_name(str(Defs.TRANSPLANT_FIELD_ITEMS[sowed_kind])), Defs.building_name(sowed_kind)]))
+			hud.show_toast(Loc.tf("toast.wild_field_sowed", [Defs.TRANSPLANT_PLANT_COST, Defs.item_name(str(Defs.TRANSPLANT_FIELD_ITEMS[transplant_kind])), Defs.building_name(transplant_kind)]))
 			_refresh_hud()
 		return
 	if tool_id == "":
@@ -2097,17 +2096,11 @@ func _on_hud_tool_selected(tid: String) -> void:
 func _begin_transplant(kind: String) -> void:
 	if not is_world_interactive() or world == null:
 		return
-	if not world.can_sow_transplant_kind(kind):
-		hud.show_toast(_transplant_block_text(kind, "need_herbs"))
+	if kind not in Defs.PLANT_KINDS:
 		return
-	if _demolish_mode:
-		_exit_demolish_mode()
-	tool_id = ""
+	_set_tool("")
 	transplant_kind = kind
 	selected = null
-	_dragging_belt = false
-	_drag_prev_tile = Vector2i(-1, -1)
-	_last_placed_belt_tile = Vector2i(-1, -1)
 	if view != null:
 		view.tool_id = ""
 		view.transplant_kind = kind
@@ -2116,7 +2109,6 @@ func _begin_transplant(kind: String) -> void:
 
 
 func _transplant_block_text(kind: String, reason: String) -> String:
-	var building: String = Defs.building_name(kind)
 	var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS.get(kind, ""))
 	match reason:
 		"need_herbs":
@@ -2127,8 +2119,6 @@ func _transplant_block_text(kind: String, reason: String) -> String:
 			return Loc.t("toast.wild_sow_terrain")
 		"fogged":
 			return _fog_hint()
-		"already_planted", "not_uprooted", "not_field":
-			return Loc.tf("toast.wild_no_pending", [building])
 		_:
 			return Loc.t("toast.wild_uproot_ring_full")
 
@@ -2150,7 +2140,10 @@ func _on_hud_wild_field_action(kind: String, origin: Vector2i, action: String) -
 	if view != null:
 		view._spawn_fx("remove", Vector2(origin) * Defs.TILE + Vector2(8, 8))
 	hud.show_toast(Loc.tf("toast.wild_field_uprooted", [Defs.building_name(kind), Defs.item_name(item), returned]))
-	_begin_transplant(kind)
+	for plant_kind in Defs.PLANT_KINDS:
+		if Defs.TRANSPLANT_FIELD_ITEMS[plant_kind] == item:
+			_begin_transplant(plant_kind)
+			break
 
 
 func _on_hud_transplant_resume(kind: String) -> void:

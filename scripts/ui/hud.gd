@@ -90,6 +90,7 @@ var _wendao_note: Label
 var _wild_box: VBoxContainer
 var _wild_action_button: Button
 var _wild_note: Label
+var plant_button: Button
 var _transplant_toolbar: HBoxContainer
 var _transplant_buttons: Dictionary = {}
 var _transplant_active_kind: String = ""
@@ -306,6 +307,7 @@ func _build_top_left() -> void:
 	# 手札书页不随入口行（含量词较长的营造匣位）一起被撑宽。
 	var panel := PanelContainer.new()
 	_guide_panel = panel
+	panel.minimum_size_changed.connect(panel.reset_size)
 	panel.position = Vector2(8.0, 8.0)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -493,33 +495,34 @@ func _build_toolbar() -> void:
 	hbox.offset_bottom = -8.0
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	hbox.add_theme_constant_override("separation", 3)
-	var idx: int = 1
 	for tid in Defs.BUILD_ORDER:
 		var btn := Button.new()
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.text = Loc.tf("hud.toolbar.button", [idx, Defs.tool_label(str(tid))])
-		btn.custom_minimum_size = Vector2(71.0, 28.0)
-		btn.add_theme_font_size_override("font_size", 10)
 		btn.pressed.connect(_on_tool_pressed.bind(str(tid)))
 		hbox.add_child(btn)
 		_tool_buttons[str(tid)] = btn
-		idx += 1
+	plant_button = Button.new()
+	plant_button.name = "PlantButton"
+	plant_button.focus_mode = Control.FOCUS_NONE
+	plant_button.add_theme_font_size_override("font_size", 10)
+	plant_button.pressed.connect(_on_transplant_resume_pressed.bind(Defs.PLANT_KINDS[0]))
+	hbox.add_child(plant_button)
 	_transplant_toolbar = HBoxContainer.new()
 	_transplant_toolbar.name = "TransplantBar"
 	_root.add_child(_transplant_toolbar)
 	_transplant_toolbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_transplant_toolbar.offset_left = -180.0
-	_transplant_toolbar.offset_right = 180.0
+	_transplant_toolbar.offset_left = -240.0
+	_transplant_toolbar.offset_right = 240.0
 	_transplant_toolbar.offset_top = -69.0
 	_transplant_toolbar.offset_bottom = -43.0
 	_transplant_toolbar.alignment = BoxContainer.ALIGNMENT_CENTER
 	_transplant_toolbar.add_theme_constant_override("separation", 4)
 	_transplant_toolbar.visible = false
-	for kind in Defs.TRANSPLANT_FIELD_ITEMS.keys():
+	for kind in Defs.PLANT_KINDS:
 		var tb := Button.new()
 		tb.name = "Transplant_" + str(kind)
 		tb.focus_mode = Control.FOCUS_NONE
-		tb.custom_minimum_size = Vector2(172.0, 24.0)
+		tb.custom_minimum_size = Vector2(117.0, 24.0)
 		tb.add_theme_font_size_override("font_size", 10)
 		tb.pressed.connect(_on_transplant_resume_pressed.bind(str(kind)))
 		_transplant_toolbar.add_child(tb)
@@ -532,23 +535,25 @@ func _build_toolbar() -> void:
 func _layout_toolbar() -> void:
 	if _toolbar == null or _root == null:
 		return
-	var shown: Array[Button] = []
-	for tid in Defs.BUILD_ORDER:
-		var tb: Button = _tool_buttons.get(str(tid), null)
-		if tb != null and tb.visible:
-			shown.append(tb)
-	if shown.is_empty():
-		_toolbar.offset_left = 0.0
-		_toolbar.offset_right = 0.0
-		return
+	var shown := 1
+	for tb in _tool_buttons.values():
+		if tb.visible:
+			shown += 1
 	var gap: float = 3.0
 	var edge_margin: float = 8.0
-	var usable: float = maxf(0.0, _root.size.x - edge_margin * 2.0 - gap * float(shown.size() - 1))
-	var cell_width: float = floorf(clampf(usable / float(shown.size()), 40.0, 71.0))
-	for tb in shown:
-		tb.custom_minimum_size = Vector2(cell_width, 28.0)
-	var content_width: float = cell_width * float(shown.size()) + gap * float(shown.size() - 1)
-	var bar_width: float = minf(680.0, maxf(content_width, _root.size.x - edge_margin * 2.0))
+	var usable: float = maxf(0.0, _root.size.x - edge_margin * 2.0 - gap * (shown - 1))
+	var cell_width: float = floorf(clampf(usable / shown, 40.0, 71.0))
+	var compact := cell_width < 56.0
+	plant_button.custom_minimum_size = Vector2(cell_width, 28.0)
+	for i in range(Defs.BUILD_ORDER.size()):
+		var tid: String = Defs.BUILD_ORDER[i]
+		var tb: Button = _tool_buttons[tid]
+		var label: String = Defs.building_short(tid) if compact and tid != "belt" else Defs.tool_label(tid)
+		tb.text = Loc.tf("hud.toolbar.button", [i + 1, label])
+		tb.custom_minimum_size = plant_button.custom_minimum_size
+		tb.add_theme_font_size_override("font_size", 9 if compact else 10)
+	var content_width: float = cell_width * shown + gap * (shown - 1)
+	var bar_width: float = maxf(content_width, minf(680.0, _root.size.x - edge_margin * 2.0))
 	_toolbar.offset_left = -bar_width * 0.5
 	_toolbar.offset_right = bar_width * 0.5
 
@@ -1170,12 +1175,9 @@ func _apply_static_texts() -> void:
 		_title_label.text = Loc.t("game.title")
 	if _keys_label != null:
 		_keys_label.text = Loc.t("hud.keys_help.line1") + "\n" + Loc.t("hud.keys_help.line2") + "\n" + Loc.t("hud.keys_help.line3")
-	var idx: int = 1
-	for tid in Defs.BUILD_ORDER:
-		var tb: Button = _tool_buttons.get(str(tid), null)
-		if tb != null:
-			tb.text = Loc.tf("hud.toolbar.button", [idx, Defs.tool_label(str(tid))])
-		idx += 1
+	plant_button.text = Loc.t("hud.toolbar.plant")
+	plant_button.tooltip_text = Loc.t("hud.toolbar.plant_tip")
+	_layout_toolbar()
 	for i in range(_assign_buttons.size()):
 		var ab: Button = _assign_buttons[i]
 		var who: String = _disciple_choice_label(world, i) if world != null and i < world.disciples.size() else Defs.disciple_name(i)
@@ -1467,11 +1469,16 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int, 
 			parts.append(Loc.t("hud.status.needs_pill"))
 		_disciple_labels[i].text = "，".join(parts)
 
+	var tools_changed := false
 	for tid in _tool_buttons:
 		var tb: Button = _tool_buttons[tid]
-		tb.visible = w.can_build(str(tid))
+		var available: bool = w.can_build(str(tid))
+		if tb.visible != available:
+			tb.visible = available
+			tools_changed = true
 		tb.modulate = Color(1.0, 0.86, 0.55) if str(tid) == current_tool else Color(1.0, 1.0, 1.0)
-	_layout_toolbar()
+	if tools_changed:
+		_layout_toolbar()
 	_refresh_transplant_bar(w)
 	var g: Dictionary = w.current_guide()
 	if g.is_empty():
@@ -1653,21 +1660,16 @@ func refresh(w, sel, hint_text: String, current_tool: String, speed_state: int, 
 
 
 func _refresh_transplant_bar(w) -> void:
-	var any_pending: bool = false
-	for kind in Defs.TRANSPLANT_FIELD_ITEMS.keys():
-		var tb: Button = _transplant_buttons.get(str(kind), null)
-		if tb == null:
-			continue
-		var pending: bool = w.pending_transplant_kinds().has(str(kind))
-		tb.visible = pending
-		any_pending = any_pending or pending
-		if not pending:
-			continue
+	_transplant_toolbar.visible = not _transplant_active_kind.is_empty()
+	plant_button.modulate = Color(1.0, 0.86, 0.55) if _transplant_toolbar.visible else Color.WHITE
+	if not _transplant_toolbar.visible:
+		return
+	for kind in Defs.PLANT_KINDS:
+		var tb: Button = _transplant_buttons[kind]
 		var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS[kind])
-		tb.text = Loc.tf("hud.wild.pending_button", [Defs.building_name(str(kind)), w.storage_ring.count(item), Defs.TRANSPLANT_PLANT_COST])
-		tb.modulate = Color(1.0, 0.86, 0.55) if _transplant_active_kind == str(kind) else Color(1.0, 1.0, 1.0)
+		tb.text = Loc.tf("hud.wild.pending_button", [Defs.item_name(item), w.storage_ring.count(item), Defs.TRANSPLANT_PLANT_COST])
+		tb.modulate = Color(1.0, 0.86, 0.55) if _transplant_active_kind == str(kind) else Color.WHITE
 		tb.tooltip_text = Loc.tf("hud.wild.pending_tip", [Defs.item_name(item), Defs.TRANSPLANT_PLANT_COST])
-	_transplant_toolbar.visible = any_pending
 
 
 func _refresh_wild_field_panel(w, sel) -> void:
@@ -1677,14 +1679,13 @@ func _refresh_wild_field_panel(w, sel) -> void:
 		return
 	var kind: String = str(sel.kind)
 	var item: String = str(Defs.TRANSPLANT_FIELD_ITEMS[kind])
-	var base_return: int = Defs.TRANSPLANT_PLANT_COST if bool(sel.transplanted) else Defs.FIELD_UPROOT_RETURN
+	var base_return: int = Defs.TRANSPLANT_PLANT_COST if action == "relocate" else Defs.FIELD_UPROOT_RETURN
 	_wild_action_button.disabled = false
 	_wild_action_button.modulate = Color(1.0, 0.86, 0.55)
+	_wild_action_button.text = Loc.tf("hud.wild.uproot_button", [base_return])
 	if action == "relocate":
-		_wild_action_button.text = Loc.tf("hud.wild.relocate_button", [base_return])
 		_wild_note.text = Loc.tf("hud.desc.wild_transplanted", [Defs.item_name(item), base_return, Defs.TRANSPLANT_PLANT_COST])
 	else:
-		_wild_action_button.text = Loc.tf("hud.wild.uproot_button", [base_return])
 		_wild_note.text = Loc.tf("hud.desc.wild_initial", [base_return, Defs.item_name(item), Defs.TRANSPLANT_PLANT_COST])
 	_wild_action_button.tooltip_text = _wild_note.text
 
@@ -2181,10 +2182,7 @@ func _describe(b, w) -> Dictionary:
 		status = Loc.tf("hud.desc.wild_progress", [mini(grow_pct, 100), Defs.item_name(out_id), int(b.output_buf.get(out_id, 0))])
 		lines.append(Loc.tf("hud.desc.wild_buffer", [Defs.item_name(out_id), int(b.output_buf.get(out_id, 0)), Defs.OUTPUT_BUFFER_CAP]))
 		lines.append(Loc.tf("hud.desc.wild_total", [Defs.item_name(out_id), int(b.total_produced.get(out_id, 0))]))
-		if Defs.TRANSPLANT_FIELD_ITEMS.has(str(b.kind)):
-			lines.append(Loc.t("hud.desc.wild_rule"))
-		else:
-			lines.append(Loc.t("hud.desc.fixed_field"))
+		lines.append(Loc.t("hud.desc.wild_rule"))
 		color = Defs.COL_OK
 	elif cat == "machine":
 		var rid: String = str(b.active_recipe_id) if b.crafting and str(b.active_recipe_id) != "" else str(b.recipe_id)

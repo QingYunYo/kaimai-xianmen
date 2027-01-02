@@ -31,8 +31,8 @@ const ZOOM_WHEEL_FACTOR := 1.15
 const XUANYIN_FIELD_ORIGIN := Vector2i(32, 10)
 const ZIXIA_FIELD_ORIGIN := Vector2i(27, 36)
 const RARE_FIELD_PERIOD_DAYS := 12
-# 初始青芽／赤阳野生田可连根起出；四株同草重种为可再次无损移址的迁植田。
-const TRANSPLANT_FIELD_ITEMS := {"qingya_field": "qingya_cao", "chiyang_field": "chiyang_hua"}
+static var PLANT_KINDS: Array[String] = []
+static var TRANSPLANT_FIELD_ITEMS: Dictionary = {}
 const FIELD_UPROOT_RETURN := 6
 const TRANSPLANT_PLANT_COST := 4
 const LINGYAN_A_ORIGIN := Vector2i(30, 16)
@@ -303,6 +303,17 @@ const RECRUIT_NAMES := [
 	{"id": "zhixia", "name_key": "wendao.name.zhixia"},
 	{"id": "yanqing", "name_key": "wendao.name.yanqing"},
 ]
+
+
+static func _static_init() -> void:
+	for kind in BUILDING_KINDS:
+		var definition: Dictionary = BUILDING_KINDS[kind]
+		if definition.category in ["wild", "garden"]:
+			TRANSPLANT_FIELD_ITEMS[kind] = definition.output
+			if definition.category == "wild":
+				PLANT_KINDS.append(kind)
+	PLANT_KINDS.make_read_only()
+	TRANSPLANT_FIELD_ITEMS.make_read_only()
 
 
 static func days_to_ticks(days: float) -> int:
