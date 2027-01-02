@@ -757,6 +757,7 @@ func _check_post_unlock_controls_and_descriptions(m, w, danlu) -> void:
 	m._handle_key(_key(KEY_1))
 	_check(m.tool_id == "belt", "key 1 selects belt")
 	m._on_left_click_tile(Vector2i(19, 21))
+	m._end_belt_drag()
 	_check(w.belts.has(Vector2i(19, 21)) and w.casket_count() == 10, "placing a belt tile costs no casket")
 	m._cancel_mouse_mode()
 	_check(m._demolish_single_tile(Vector2i(19, 21)) and not w.belts.has(Vector2i(19, 21)), "belt tile can be removed through UI")

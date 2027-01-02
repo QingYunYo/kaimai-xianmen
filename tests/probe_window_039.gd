@@ -52,7 +52,7 @@ func _tile(t: Vector2i) -> Vector2:
 func _shot(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
-	_check(img.get_size() == root.size and img.save_png("res://docs/screenshots/v0.39-%d-%s.png" % [root.size.x, label]) == OK, label)
+	_check(img.get_size() == root.size and img.save_png("res://_tmp/smart-%d-%s.png" % [root.size.x, label]) == OK, label)
 
 func _run() -> void:
 	main = ProbeMain.new()
@@ -78,7 +78,7 @@ func _run() -> void:
 			_check(btn.button_pressed and main.belt_shape == shape and rect.encloses(btn.get_global_rect()), shape)
 		var start := Vector2i(32,19)
 		var bend := start + Vector2i.DOWN
-		var end := bend + Vector2i.RIGHT
+		var end := bend + Vector2i.LEFT * 2
 		await _mouse(_tile(start))
 		var before: Vector2i = main.belt_dir
 		await _key(KEY_R)
@@ -86,12 +86,18 @@ func _run() -> void:
 		for i in 3:
 			if main.belt_dir != Vector2i.DOWN:
 				await _key(KEY_R)
+		main.world.place_building("julingzhen", Vector2i(33, 19))
+		var furnace = main.world.place_building("danlu", Vector2i(28, 19))
+		main.world.set_danlu_recipe(furnace, "juqi_dan")
 		await _mouse(_tile(start), MOUSE_BUTTON_LEFT, true)
 		await _mouse(_tile(bend), MOUSE_BUTTON_NONE, true)
 		await _mouse(_tile(end), MOUSE_BUTTON_NONE, true)
+		_check(main._belt_route.tiles.size() == 4 and main._belt_route.ports.get(Vector2i(29, 20)) == "target" and not main.world.belts.has(bend), "preview before release")
+		_check(main._belt_route.ports.get(Vector2i(33, 19)) == "source", "source preview")
+		await _shot("preview")
 		await _mouse(_tile(end), MOUSE_BUTTON_LEFT)
 		var belts = main.world.belts
-		_check(belts.has(start) and belts.has(bend) and belts.has(end) and belts[bend].dir == Vector2i.RIGHT and belts[bend].shape == Defs.belt_shape_for(Vector2i.UP, Vector2i.RIGHT) and not main._dragging_belt, "drag %s" % [belts.keys()])
+		_check(belts.has(start) and belts.has(bend) and belts.has(end) and belts[bend].dir == Vector2i.LEFT and belts[bend].shape == Defs.belt_shape_for(Vector2i.UP, Vector2i.LEFT) and not main._dragging_belt, "drag %s" % [belts.keys()])
 		await _shot("bend")
 		var default_scale: float = hud.ui_scale_factor()
 		hud.set_ui_scale(1.0)
@@ -103,7 +109,7 @@ func _run() -> void:
 		await _settle()
 		await _mouse(_tile(bend))
 		await _key(KEY_R)
-		_check(belts.has(bend) and belts[bend].dir == Vector2i.DOWN, "R placed")
+		_check(belts.has(bend) and belts[bend].dir == Vector2i.UP, "R placed")
 		await _mouse(_tile(bend), MOUSE_BUTTON_RIGHT, true)
 		await _mouse(_tile(bend), MOUSE_BUTTON_RIGHT)
 		_check(main.tool_id != "belt" and not panel.visible, "cancel")

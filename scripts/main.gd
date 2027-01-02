@@ -91,11 +91,9 @@ var _overview_return_position: Vector2 = Vector2.ZERO
 
 var _dragging_belt: bool = false
 var _drag_prev_tile: Vector2i = Vector2i(-1, -1)
-var _last_placed_belt_tile: Vector2i = Vector2i(-1, -1)
+var _belt_route := preload("res://scripts/sim/belt_route.gd").new()
 var belt_shape: String = "straight"
 var belt_dir: Vector2i = Vector2i.RIGHT
-var _belt_drag_entry_dir: Vector2i = Vector2i.LEFT
-var _belt_drag_anchor_pending: bool = false
 var _hover_tile: Vector2i = Vector2i(-1, -1)
 var _pan_dragging: bool = false
 var _pan_last_mouse: Vector2 = Vector2.ZERO
@@ -127,6 +125,7 @@ func _ready() -> void:
 	art = ArtLibrary.new(art_base_dir, false)
 	art.load_pack(_art_pack_dir(_active_art_pack))
 	view = ViewScript.new()
+	view.belt_route = _belt_route
 	view.world = world
 	view.art = art
 	view.visible = false
@@ -449,10 +448,7 @@ func _reset_interaction_state() -> void:
 	tool_id = ""
 	transplant_kind = ""
 	selected = null
-	_dragging_belt = false
-	_belt_drag_anchor_pending = false
-	_drag_prev_tile = Vector2i(-1, -1)
-	_last_placed_belt_tile = Vector2i(-1, -1)
+	_cancel_belt_drag()
 	_hover_tile = Vector2i(-1, -1)
 	_pan_dragging = false
 	_demolish_mode = false
@@ -712,9 +708,7 @@ func _hide_gameplay() -> void:
 		view.hover_tile = Vector2i(-1, -1)
 		view.demolish_mode = false
 		view.demolish_box = Rect2i()
-	_dragging_belt = false
-	_belt_drag_anchor_pending = false
-	_drag_prev_tile = Vector2i(-1, -1)
+	_cancel_belt_drag()
 	_hover_tile = Vector2i(-1, -1)
 	_pan_dragging = false
 	_demolish_selecting = false
@@ -939,6 +933,8 @@ func _quit_game() -> void:
 ## 窗口 X / Alt+F4：Godot 默认直接退出不经过 _quit_game，这里统一拦截。
 ## 首次保存失败：留在游戏并提示（窗口不关）；用户看到提示后再次关闭才强制退出，避免静默丢档。
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _dragging_belt:
+		_cancel_belt_drag()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_on_window_close_requested()
 
@@ -1315,6 +1311,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					_handle_left_click()
 				get_viewport().set_input_as_handled()
+			elif _dragging_belt:
+				_drag_belt_to_tile(_mouse_tile())
+				_end_belt_drag()
+				get_viewport().set_input_as_handled()
 			elif _demolish_mode and _demolish_press_active:
 				_handle_demolish_release()
 				get_viewport().set_input_as_handled()
@@ -1429,7 +1429,7 @@ func _set_tool(id: String) -> void:
 	transplant_kind = ""
 	if view != null:
 		view.transplant_kind = ""
-	_end_belt_drag()
+	_cancel_belt_drag()
 	if id != "":
 		selected = null
 
@@ -1475,21 +1475,9 @@ func _on_left_click_tile(tile: Vector2i) -> void:
 		if hb != null:
 			selected = hb
 			return
-		var existing = world.belts.get(tile, null)
-		if existing != null:
-			_last_placed_belt_tile = tile
-			_belt_drag_entry_dir = Defs.belt_entry_dir(existing.dir, existing.shape)
-			_belt_drag_anchor_pending = false
-			_drag_prev_tile = tile
-			_dragging_belt = true
-			return
-		if world.can_place_belt(tile) and world.place_belt(tile, belt_dir, belt_shape):
-			view._spawn_fx("tap", Vector2(tile) * Defs.TILE + Vector2(8, 8))
-			_last_placed_belt_tile = tile
-			_belt_drag_entry_dir = Defs.belt_entry_dir(belt_dir, belt_shape)
-			_belt_drag_anchor_pending = true
-			_drag_prev_tile = tile
-			_dragging_belt = true
+		_belt_route.begin(world, tile, belt_dir, belt_shape)
+		_drag_prev_tile = tile
+		_dragging_belt = not _belt_route.path.is_empty()
 		return
 	if hb != null:
 		selected = hb
@@ -1524,9 +1512,7 @@ func _cancel_mouse_mode() -> void:
 	tool_id = ""
 	transplant_kind = ""
 	selected = null
-	_dragging_belt = false
-	_drag_prev_tile = Vector2i(-1, -1)
-	_last_placed_belt_tile = Vector2i(-1, -1)
+	_cancel_belt_drag()
 	_pan_dragging = false
 	if view != null:
 		view.tool_id = ""
@@ -1560,9 +1546,7 @@ func _toggle_demolish_mode() -> void:
 	tool_id = ""
 	transplant_kind = ""
 	selected = null
-	_dragging_belt = false
-	_drag_prev_tile = Vector2i(-1, -1)
-	_last_placed_belt_tile = Vector2i(-1, -1)
+	_cancel_belt_drag()
 	if view != null:
 		view.tool_id = ""
 		view.transplant_kind = ""
@@ -1754,6 +1738,8 @@ func _handle_belt_drag() -> void:
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end_belt_drag()
 		return
+	if get_viewport().gui_get_hovered_control() != null:
+		return
 	var tile: Vector2i = _mouse_tile()
 	if tile == _drag_prev_tile:
 		return
@@ -1762,67 +1748,22 @@ func _handle_belt_drag() -> void:
 
 
 func _end_belt_drag() -> void:
+	if _dragging_belt and tool_id == "belt" and is_world_interactive():
+		for tile in _belt_route.tiles:
+			var brick: Dictionary = _belt_route.tiles[tile]
+			if world.place_belt(tile, brick.dir, brick.shape) and view != null:
+				view._spawn_fx("tap", Vector2(tile) * Defs.TILE + Vector2(8, 8))
+	_cancel_belt_drag()
+
+
+func _cancel_belt_drag() -> void:
 	_dragging_belt = false
 	_drag_prev_tile = Vector2i(-1, -1)
-	_last_placed_belt_tile = Vector2i(-1, -1)
-	_belt_drag_anchor_pending = false
+	_belt_route.clear()
 
 
-## 与鼠标解耦的拖拽单步：返回尾格是否推进。遇机器或已有渠即停，倒走 U 形不合法。
 func _drag_belt_to_tile(tile: Vector2i) -> bool:
-	if not _dragging_belt or _last_placed_belt_tile.x == -1 or tile == _last_placed_belt_tile:
-		return false
-	var offset := tile - _last_placed_belt_tile
-	if offset.x != 0 and offset.y != 0:
-		return false
-	var step := offset.sign()
-	while _last_placed_belt_tile != tile:
-		if not _extend_belt_one_cell(_last_placed_belt_tile + step, step):
-			return false
-	return true
-
-
-func _extend_belt_one_cell(tile: Vector2i, delta_cell: Vector2i) -> bool:
-	var from_tile := _last_placed_belt_tile
-	if world.belts.has(tile) or not can_interact_cell(tile) or not world.can_place_belt(tile):
-		return false
-	var tail_shape: String = ""
-	if _belt_drag_anchor_pending:
-		_belt_drag_anchor_pending = false
-		tail_shape = belt_shape if delta_cell == belt_dir else Defs.belt_shape_for(_belt_drag_entry_dir, delta_cell)
-	else:
-		tail_shape = Defs.belt_shape_for(_belt_drag_entry_dir, delta_cell)
-	if tail_shape == "":
-		return false
-	if not world.place_belt(from_tile, delta_cell, tail_shape):
-		return false
-	if not world.place_belt(tile, delta_cell, "straight"):
-		return false
-	view._spawn_fx("tap", Vector2(tile) * Defs.TILE + Vector2(8, 8))
-	_last_placed_belt_tile = tile
-	_belt_drag_entry_dir = -delta_cell
-	_orient_drag_tail_for_machine(tile, _belt_drag_entry_dir, delta_cell)
-	return true
-
-
-## 新拖到的尾格若邻接机器，立即把出口弯向机器；继续拖离时该格会按新方向重新定形。
-func _orient_drag_tail_for_machine(tile: Vector2i, entry_dir: Vector2i, travel_dir: Vector2i) -> void:
-	var candidates: Array[Vector2i] = [
-		travel_dir,
-		Defs.rotate_dir_cw(travel_dir),
-		Vector2i(travel_dir.y, -travel_dir.x),
-	]
-	for out_dir in candidates:
-		if world.building_at(tile + out_dir) == null:
-			continue
-		var shape: String = Defs.belt_shape_for(entry_dir, out_dir)
-		if shape == "":
-			continue
-		var belt = world.belts.get(tile, null)
-		if belt != null:
-			belt.dir = out_dir
-			belt.shape = shape
-		return
+	return _dragging_belt and _belt_route.extend(world, tile)
 
 
 func _belt_rotate_target() -> Vector2i:
@@ -1837,16 +1778,14 @@ func _belt_rotate_target() -> Vector2i:
 
 ## R：悬停已有灵渠则整体顺时针转向；否则只转待铺砖，不改变已铺网络。
 func _rotate_belt_action() -> void:
-	if world == null or tool_id != "belt":
+	if world == null or tool_id != "belt" or _dragging_belt:
 		return
 	var target: Vector2i = _belt_rotate_target()
 	if target.x != -1:
 		var belt = world.belts.get(target, null)
 		if belt != null:
 			belt.dir = Defs.rotate_dir_cw(belt.dir)
-			if _dragging_belt and target == _last_placed_belt_tile:
-				_belt_drag_entry_dir = Defs.belt_entry_dir(belt.dir, belt.shape)
-				_belt_drag_anchor_pending = false
+
 	else:
 		belt_dir = Defs.rotate_dir_cw(belt_dir)
 	_refresh_hud()

@@ -25,6 +25,7 @@ const TestTransplantUI := preload("res://tests/test_transplant_ui.gd")
 const TestSpring := preload("res://tests/test_spring.gd")
 const TestSpringUI := preload("res://tests/test_spring_ui.gd")
 const TestBeltFlow := preload("res://tests/test_belt_flow.gd")
+const TestBeltRoute := preload("res://tests/test_belt_route.gd")
 const TestBeltUI := preload("res://tests/test_belt_ui.gd")
 
 
@@ -58,6 +59,7 @@ func _run() -> void:
 	suites.append(TestSpring.new())
 	suites.append(TestSpringUI.new())
 	suites.append(TestBeltFlow.new())
+	suites.append(TestBeltRoute.new())
 	suites.append(TestBeltUI.new())
 	var failed: int = 0
 	var total_passed: int = 0

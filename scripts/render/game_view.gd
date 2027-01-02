@@ -11,6 +11,7 @@ const RealmFogPainter := preload("res://scripts/render/realm_fog_painter.gd")
 var world = null
 var art = null
 var tool_id: String = ""
+var belt_route = null
 var transplant_kind: String = ""
 var hover_tile: Vector2i = Vector2i(-1, -1)
 var hover_footprint: Vector2i = Vector2i.ONE
@@ -89,10 +90,39 @@ func _draw() -> void:
 		draw_texture_rect(_terrain_mask, Rect2(0.0, 0.0, ts * Defs.MAP_SIZE.x, ts * Defs.MAP_SIZE.y), false)
 	_draw_realm_fog()
 	_draw_belts(ts)
+	var preview: bool = tool_id == "belt" and belt_route != null and not demolish_mode
+	if preview:
+		for cell: Vector2i in belt_route.tiles:
+			var tile: Dictionary = belt_route.tiles[cell]
+			var key := ArtLibrary.belt_art_key(tile.shape, _dir_name(tile.dir))
+			var rect := Rect2(Vector2(cell) * ts, Vector2.ONE * ts)
+			draw_texture_rect(art.belts[key], rect, false, Color(1, 1, 1, 0.88))
+			draw_rect(rect, Color(Defs.COL_OK, 0.16))
+			draw_rect(rect.grow(-0.5), Defs.COL_OK, false, 1.0)
 	_draw_objects(ts)
 	_draw_fx(ts)
 	_draw_breakthrough_fx(ts)
 	_draw_ghost_and_cursor(ts)
+	if preview:
+		_draw_belt_ports(ts)
+
+
+func _draw_belt_ports(ts: float) -> void:
+	for cell: Vector2i in belt_route.ports:
+		var source: bool = belt_route.ports[cell] == "source"
+		var color := Defs.COL_OK if source else Defs.COL_GOLD
+		var rect := Rect2(Vector2(cell) * ts, Vector2.ONE * ts)
+		draw_rect(rect, Color(0.04, 0.10, 0.12, 0.78))
+		draw_rect(rect.grow(-1.0), color, false, 2.0)
+		if belt_route.path.is_empty():
+			continue
+		var end_cell: Vector2i = belt_route.path.front() if source else belt_route.path.back()
+		var flow := Vector2(end_cell - cell if source else cell - end_cell)
+		var center := rect.get_center()
+		var tip := center + flow * 4.0
+		var wing := flow.orthogonal() * 3.0
+		draw_line(center - flow * 4.0, tip, color, 2.0)
+		draw_polyline(PackedVector2Array([center + wing, tip, center - wing]), color, 2.0)
 
 
 ## 重置新局画面状态：清粒子、清灵渠缓存、把跟随镜头拉回初始位置与缩放。
@@ -592,7 +622,7 @@ func _draw_ghost_and_cursor(ts: float) -> void:
 		if hb != null:
 			_outline_building(hb, ts, Color(Defs.COL_TEXT, 0.8), 1.5)
 	elif tool_id == "belt":
-		if hb == null:
+		if hb == null and (belt_route == null or not belt_route.tiles.has(hover_tile)):
 			var ok: bool = world.can_place_belt(hover_tile)
 			var col: Color = Defs.COL_OK if ok else Defs.COL_BAD
 			var rr := Rect2(hover_tile.x * ts + 1.0, hover_tile.y * ts + 1.0, ts - 2.0, ts - 2.0)

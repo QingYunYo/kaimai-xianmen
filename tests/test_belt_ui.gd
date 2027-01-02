@@ -134,11 +134,13 @@ func _run_main(tree: SceneTree, m) -> void:
 	_check_hud_state(m, "left", Vector2i.DOWN, "R 旋转待铺出口")
 	_check(w.belts.is_empty(), "无悬停灵渠时 R 只旋转待铺砖，不施工也不改已有网络")
 
-	# 单击空地：用当前待铺的左弯/向下落砖；随后释放拖拽。
-	m._on_left_click_tile(Vector2i(34, 22))
-	var tapped = w.belts.get(Vector2i(34, 22), null)
-	_check(tapped != null and tapped.shape == "left" and tapped.dir == Vector2i.DOWN, "单击空地按 HUD/R 选定的左弯与向下方向落砖")
+	var tap := Vector2i(34, 22)
+	m._on_left_click_tile(tap)
+	_check(w.belts.is_empty(), "按下空地不施工")
+	_check(m._belt_route.tiles.has(tap) and m._belt_route.tiles[tap].shape == "left" and m._belt_route.tiles[tap].dir == Vector2i.DOWN, "单格预览采用 HUD/R 选定的左弯与向下方向")
 	m._end_belt_drag()
+	var tapped = w.belts.get(tap)
+	_check(tapped != null and tapped.shape == "left" and tapped.dir == Vector2i.DOWN, "单击松手后按预览落砖")
 
 	hud._belt_shape_buttons["straight"].pressed.emit()
 	m._refresh_hud()
@@ -151,7 +153,8 @@ func _run_main(tree: SceneTree, m) -> void:
 	# 从 (32,22) 向上拖到机器左侧 (32,19)；尾格到达时自动弯向右边机器。
 	var anchor_tile := Vector2i(32, 22)
 	m._on_left_click_tile(anchor_tile)
-	var anchor = w.belts.get(anchor_tile, null)
+	_check(not w.belts.has(anchor_tile), "起点仅预览")
+	var anchor = m._belt_route.tiles.get(anchor_tile)
 	_check(anchor != null and anchor.shape == "straight" and anchor.dir == Vector2i.UP and m._dragging_belt, "向上直行作为拖拽起点")
 	var drag_ok: bool = true
 	for tile in [Vector2i(32, 21), Vector2i(32, 20), Vector2i(32, 19)]:
@@ -159,19 +162,20 @@ func _run_main(tree: SceneTree, m) -> void:
 			drag_ok = false
 	_check(drag_ok, "拖拽可以连续沿空地上行")
 	if drag_ok:
-		_check(w.belts[Vector2i(32, 22)].shape == "straight" and w.belts[Vector2i(32, 22)].dir == Vector2i.UP, "拖拽中起点保留所选的向上直行")
-		_check(w.belts[Vector2i(32, 21)].shape == "straight" and w.belts[Vector2i(32, 21)].dir == Vector2i.UP, "直行经过的中段自动保持直行")
-		_check(w.belts[Vector2i(32, 20)].shape == "straight" and w.belts[Vector2i(32, 20)].dir == Vector2i.UP, "新尾格之前的中段按入口与行进方向保持向上直行")
+		_check(w.belts.size() == 1 and w.belts.has(tap), "拖动不写入真实地图")
+		for y in range(20, 23):
+			var straight = m._belt_route.tiles.get(Vector2i(32, y))
+			_check(straight != null and straight.shape == "straight" and straight.dir == Vector2i.UP, "预览起点及中段保持向上直行 y=%d" % y)
 		var bend_shape: String = Defs.belt_shape_for(Vector2i.DOWN, Vector2i.RIGHT)
-		var tail = w.belts[Vector2i(32, 19)]
+		var tail = m._belt_route.tiles[Vector2i(32, 19)]
 		_check(tail.dir == Vector2i.RIGHT and tail.shape == bend_shape and tail.shape != "straight", "尾格到机器左侧自动从向上行弯向右边机器，不要求玩家先选弯砖")
 
 		# 继续向上拖离机器：原尾格重算为直行，新尾格继续向上。
 		var continued: bool = m._drag_belt_to_tile(Vector2i(32, 18))
 		_check(continued, "尾格对机后仍可继续向上拖离")
 		if continued:
-			var passed_tail = w.belts[Vector2i(32, 19)]
-			var new_tail = w.belts[Vector2i(32, 18)]
+			var passed_tail = m._belt_route.tiles[Vector2i(32, 19)]
+			var new_tail = m._belt_route.tiles[Vector2i(32, 18)]
 			_check(passed_tail.dir == Vector2i.UP and passed_tail.shape == "straight", "继续拖离后原自动弯砖重算为向上直行，不遗留错误出口")
 			_check(new_tail.dir == Vector2i.UP and new_tail.shape == "straight", "离开机器后的新尾格恢复所选向上直行")
 		m._end_belt_drag()
@@ -181,12 +185,13 @@ func _run_main(tree: SceneTree, m) -> void:
 		_check(m._dragging_belt and Defs.belt_entry_dir(w.belts[Vector2i(32, 18)].dir, w.belts[Vector2i(32, 18)].shape) == Vector2i.DOWN, "点击已有灵渠进入拖拽时从它自身反推入口边")
 		var extended: bool = m._drag_belt_to_tile(Vector2i(33, 18))
 		_check(extended, "已有向上直渠可向右拖出下一格")
+		_check(w.belts[Vector2i(32, 18)].dir == Vector2i.UP and not w.belts.has(Vector2i(33, 18)), "旧渠续拖松手前不改变原出口、不新建尾砖")
+		m._end_belt_drag()
 		if extended:
 			var turn = w.belts[Vector2i(32, 18)]
 			var auto_tail = w.belts[Vector2i(33, 18)]
 			_check(turn.dir == Vector2i.RIGHT and turn.shape == Defs.belt_shape_for(Vector2i.DOWN, Vector2i.RIGHT), "从已有渠向右拖出时，原格按“下入右出”自动成弯")
 			_check(auto_tail.dir == Vector2i.DOWN and auto_tail.shape == Defs.belt_shape_for(Vector2i.LEFT, Vector2i.DOWN), "新尾格位于机器正上方时自动弯向下贴机，入口随行进方向为左")
-		m._end_belt_drag()
 
 		# R 悬停已有灵渠：只整体顺时针转该格并保留形状，不改待铺方向或邻格。
 		m._hover_tile = Vector2i(32, 18)
@@ -201,15 +206,76 @@ func _run_main(tree: SceneTree, m) -> void:
 		_check(m.belt_dir == Vector2i.UP, "旋转已有灵渠不改变待铺出口方向")
 		m._hover_tile = Vector2i(-1, -1)
 
-	m._on_left_click_tile(Vector2i(32, 22))
-	_check(not m._drag_belt_to_tile(Vector2i(32, 20)), "续拖遇已有灵渠停住")
-	m._end_belt_drag()
-	m._on_left_click_tile(Vector2i(31, 22))
-	_check(m._drag_belt_to_tile(Vector2i(31, 19)) and w.belts.has(Vector2i(31, 21)) and w.belts.has(Vector2i(31, 20)), "快速直拖逐格补齐跳过的空地")
-	_check(not m._drag_belt_to_tile(Vector2i(34, 19)) and w.belts[Vector2i(32, 19)].dir == Vector2i.UP and not w.belts.has(Vector2i(34, 19)), "快速直拖不覆盖已有渠、不穿越设施")
-	m._end_belt_drag()
+	_check_drag_controls(m)
+	_check_ports(m)
 	await _layout_pressure(tree, hud)
 	_check(m.tool_id == "belt" and hud._belt_guide_panel.visible and hud._belt_guide_panel.is_visible_in_tree(), "布局压力取证后仍保留灵渠工具与指导面板")
+
+
+func _check_drag_controls(m) -> void:
+	var belts: Dictionary = m.world.belts
+	var start := Vector2i(31, 22)
+	var old := Vector2i(32, 21)
+	var count := belts.size()
+	_check(belts.has(old), "上行拖铺提交后中段存在")
+	if not belts.has(old):
+		return
+	belts[old].item = "qi"
+	belts[old].steps = 2
+	m._on_left_click_tile(old)
+	m._end_belt_drag()
+	_check(belts[old].dir == Vector2i.UP and belts[old].shape == "straight" and belts[old].item == "qi" and belts[old].steps == 2, "单击旧砖保留原砖与在途货物")
+
+	m._on_left_click_tile(start)
+	m._drag_belt_to_tile(Vector2i(33, 21))
+	var path: Array = m._belt_route.path
+	_check(path.size() == 4 and path.front() == start and path.back() == Vector2i(33, 21), "斜向快拖按曼哈顿距离补齐起终点之间的格子")
+	for i in range(1, path.size()):
+		_check(path[i].distance_squared_to(path[i - 1]) == 1, "斜向补格后相邻两砖共边")
+	m._drag_belt_to_tile(start)
+	_check(m._belt_route.tiles.is_empty(), "回退至空地起点后不留预览砖")
+	m._end_belt_drag()
+	_check(belts.size() == count and not belts.has(start), "回退后松手不视作单击施工")
+
+	m._on_left_click_tile(start)
+	m._drag_belt_to_tile(Vector2i(31, 19))
+	_check(m._belt_route.tiles.has(Vector2i(31, 21)) and m._belt_route.tiles.has(Vector2i(31, 20)), "快速直拖逐格补齐空地")
+	m._drag_belt_to_tile(Vector2i(31, 21))
+	_check(m._belt_route.tiles.size() == 2 and not m._belt_route.tiles.has(Vector2i(31, 20)), "部分回退截去末段")
+	m._drag_belt_to_tile(Vector2i(33, 21))
+	_check(m._belt_route.tiles.has(old) and m._belt_route.tiles[old].dir == Vector2i.RIGHT and belts[old].dir == Vector2i.UP, "横穿带货旧渠仅预览新出口")
+	m._hover_tile = old
+	m._handle_key(_key(KEY_R))
+	_check(belts[old].dir == Vector2i.UP and m.belt_dir == Vector2i.UP and m._belt_route.tiles.has(old) and m._belt_route.tiles[old].dir == Vector2i.RIGHT, "拖中 R 不旋转旧砖、待铺砖或预览")
+	m._hover_tile = Vector2i(-1, -1)
+	m._handle_right_click()
+	_check(not m._dragging_belt and m._belt_route.tiles.is_empty(), "右键取消并清空预览")
+	m._end_belt_drag()
+	_check(belts.size() == count and belts[old].dir == Vector2i.UP and belts[old].item == "qi" and belts[old].steps == 2, "取消后再松手不施工，货物与进度不变")
+	if m.tool_id != "belt":
+		m._handle_key(_key(KEY_1))
+	m._on_left_click_tile(Vector2i(31, 21))
+	m._drag_belt_to_tile(Vector2i(33, 21))
+	m._end_belt_drag()
+	_check(belts[old].dir == Vector2i.RIGHT and belts[old].shape == "straight" and belts[old].item == "qi" and belts[old].steps == 2, "提交覆盖带货旧渠只改走向，不丢货或重置进度")
+
+
+func _check_ports(m) -> void:
+	var w = m.world
+	var source := Vector2i(33, 19)
+	var target := Vector2i(29, 19)
+	var furnace = w.place_building("danlu", Vector2i(28, 19))
+	_check(furnace != null and w.set_danlu_recipe(furnace, "juqi_dan"), "布置目标丹炉并选择聚气丹")
+	m._on_left_click_tile(source + Vector2i.LEFT)
+	m._drag_belt_to_tile(target)
+	var ports: Dictionary = m._belt_route.ports
+	_check(ports.get(source) == "source" and ports.get(target) == "target", "预览标记起点建筑出料口与终点建筑进料口")
+	_check(m._belt_route.tiles.size() == 3 and not m._belt_route.tiles.has(source) and not m._belt_route.tiles.has(target), "建筑格不铺砖")
+	m._end_belt_drag()
+	var first = w.belts.get(Vector2i(32, 19))
+	var last = w.belts.get(Vector2i(30, 19))
+	_check(first != null and Defs.belt_entry_dir(first.dir, first.shape) == Vector2i.RIGHT and last != null and last.dir == Vector2i.LEFT, "提交后首砖入口贴聚灵阵、尾砖出口指向丹炉")
+	_check(not w.belts.has(source) and not w.belts.has(target), "提交不覆盖建筑")
 
 
 func run_all(tree: SceneTree) -> int:

@@ -424,9 +424,9 @@ hud.advice.cultivation_daily_waiting,室内已有 %d 份%s待服，将自动开�
 hud.advice.cultivation_needs_breakthrough,修为已满，室内尚无%s。请让丹炉炼成%s后，经灵渠送到修炼室旁。
 hud.advice.cultivation_breakthrough_ready,破境丹药%s已送入修炼室，随后便会开始冲关。
 hud.belt_guide.title,灵渠引导
-hud.belt_guide.drag,按住左键拖动可连续铺渠；尾格邻接设施会自动转弯。
-hud.belt_guide.tap,单击空地按所选砖形铺一段；按 R 旋转，右键取消。
-hud.belt_guide.flow,机器只向入口正对自身的空渠送货，只从出口正对自身的灵渠取料；渠间仅目标格的出口侧不能灌入。
+hud.belt_guide.drag,长按左键拖动预览，原路拖回撤销，松手铺渠。
+hud.belt_guide.tap,单击空地铺一格，按 R 旋转，右键取消退出。
+hud.belt_guide.flow,两端自动对接高亮接口：入口接货，出口送料。渠间除出口侧外，三侧可汇入。
 hud.belt_guide.shape.straight,直行
 hud.belt_guide.shape.left,左转
 hud.belt_guide.shape.right,右转
